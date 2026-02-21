@@ -1,0 +1,124 @@
+
+package com.rakkibento.pos
+
+import android.annotation.SuppressLint
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.entities.UserSessionEntity
+import com.rakkibento.pos.data.sync.SyncManager
+import com.rakkibento.pos.data.sync.SyncTestRunner
+import com.rakkibento.pos.ui.PosViewModelFactory
+import com.rakkibento.pos.ui.auth.LoginScreen
+import com.rakkibento.pos.ui.auth.LoginViewModel
+import com.rakkibento.pos.ui.dashboard.DashboardScreen
+import com.rakkibento.pos.ui.settings.SettingsScreen
+import com.rakkibento.pos.ui.settings.SettingsViewModel
+import com.rakkibento.pos.ui.add_order.AddOrderScreen
+import com.rakkibento.pos.ui.theme.RakkiBentoTheme
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+class MainActivity : ComponentActivity() {
+    @SuppressLint("HardwareIds")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val database = AppDatabase.getDatabase(this)
+        val userDao = database.userDao()
+        val sessionDao = database.userSessionDao()
+        val syncManager = SyncManager(database)
+        val viewModelFactory = PosViewModelFactory(database)
+
+        // Start automatic sync on startup
+        SyncTestRunner.startAutoSync(this)
+
+        val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+
+        enableEdgeToEdge()
+        setContent {
+            RakkiBentoTheme {
+                var isLoggedIn by remember { mutableStateOf(false) }
+                var showSettings by remember { mutableStateOf(false) }
+                var showAddOrder by remember { mutableStateOf(false) }
+                var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
+                var currentUserName by remember { mutableStateOf("") }
+
+                val loginViewModel: LoginViewModel = viewModel(factory = viewModelFactory)
+                val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
+
+                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    Box(modifier = Modifier.padding(innerPadding)) {
+                        if (!isLoggedIn) {
+                            LoginScreen(
+                                viewModel = loginViewModel,
+                                onLoginSuccess = { firebaseUid ->
+                                    lifecycleScope.launch {
+                                        val user = userDao.getUserByFirebaseId(firebaseUid)
+
+                                        currentFirebaseUid = firebaseUid
+                                        currentUserName = user?.username ?: "Unknown"
+                                        isLoggedIn = true
+
+                                        sessionDao.insertOrUpdate(
+                                            UserSessionEntity(
+                                                sessionId = UUID.randomUUID().toString(),
+                                                firebaseUid = firebaseUid,
+                                                loginTime = System.currentTimeMillis(),
+                                                deviceId = deviceId,
+                                                lastUpdated = System.currentTimeMillis()
+                                            )
+                                        )
+                                        
+                                        // Trigger sync after login to get latest data for the user
+                                        syncManager.syncAll()
+                                    }
+                                }
+                            )
+                        } else if (showSettings) {
+                            SettingsScreen(
+                                viewModel = settingsViewModel,
+                                onBack = { showSettings = false }
+                            )
+                        } else if (showAddOrder) {
+                            AddOrderScreen(
+                                userName = currentUserName,
+                                onBack = { showAddOrder = false }
+                            )
+                        } else {
+                            DashboardScreen(
+                                userName = currentUserName,
+                                onLogout = {
+                                    isLoggedIn = false
+                                    // End session
+                                    lifecycleScope.launch {
+                                        currentFirebaseUid?.let { uid ->
+                                            sessionDao.getLastSessionForUser(uid)?.let { session ->
+                                                sessionDao.endSession(session.sessionId, System.currentTimeMillis())
+                                                // Sync after logout to push session data
+                                                syncManager.syncAll()
+                                            }
+                                        }
+                                    }
+                                },
+                                onNavigateToSettings = { showSettings = true },
+                                onNavigateToAddOrder = { showAddOrder = true }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

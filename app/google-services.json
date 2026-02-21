@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "917460644027",
+    "project_id": "rakkibento",
+    "storage_bucket": "rakkibento.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:917460644027:android:11554db50b3115029b399e",
+        "android_client_info": {
+          "package_name": "com.rakkibento.pos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCCWWNDxCnhRWzV5E5D_8O6vkq4wiTZsYo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
