@@ -22,9 +22,19 @@ fun SettingsScreen(
     viewModel: SettingsViewModel
 ) {
     val lastSyncDate by viewModel.lastSyncDate.collectAsState()
+    val syncState by viewModel.syncState.collectAsState()
+
     var isSyncing by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(syncState) {
+        if (syncState is SyncState.Error) {
+            snackbarHostState.showSnackbar((syncState as SyncState.Error).message)
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Settings", fontWeight = FontWeight.Bold) },
@@ -76,16 +86,18 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Manual Sync", fontWeight = FontWeight.Bold)
-                        Text("Last synced: ${lastSyncDate ?: "Never"}", fontSize = 12.sp, color = Color.Gray)
+                        val statusText = when(syncState) {
+                            is SyncState.Syncing -> "Syncing data..."
+                            is SyncState.Success -> "Sync complete!"
+                            else -> "Last synced: $lastSyncDate"
+                        }
+                        Text(statusText, fontSize = 12.sp, color = if (syncState is SyncState.Success) Color.Green else Color.Gray)
                     }
                     
                     Button(
-                        onClick = { 
-                            isSyncing = true
-                            viewModel.syncNow()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
-                        enabled = !isSyncing
+                        onClick = { viewModel.syncNow() },
+                        enabled = !isSyncing,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F))
                     ) {
                         if (isSyncing) {
                             CircularProgressIndicator(
@@ -98,19 +110,6 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Sync Now")
                         }
-                    }
-                }
-            }
-            
-            // Temporary indicator for testing
-            if (isSyncing) {
-                LaunchedEffect(lastSyncDate) {
-                    if (isSyncing) {
-                        // If lastSyncDate changed, we assume sync is done
-                        // but since syncNow is a suspend function in VM we can't easily track completion without a state
-                        // For now keep this simple or add a syncStatus state to VM
-                        kotlinx.coroutines.delay(1000) 
-                        isSyncing = false
                     }
                 }
             }
