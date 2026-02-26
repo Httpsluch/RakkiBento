@@ -3,10 +3,12 @@ package com.rakkibento.pos.ui.menu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -20,34 +22,40 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rakkibento.pos.ui.menu.Header
-import com.rakkibento.pos.ui.menu.NavigationItem
-import com.rakkibento.pos.ui.menu.Sidebar
+import com.rakkibento.pos.data.local.entities.MenuItemEntity
+import com.rakkibento.pos.ui.add_order.CategoryChip
 
 @Composable
 fun MenuScreen(
     userName: String,
     userRole: String,
+    viewModel: MenuViewModel,
     onNavigateToSettings: () -> Unit = {},
-    onNavigateToDashboard: () -> Unit = {}
+    onNavigateToDashboard: () -> Unit = {},
 ) {
     val lightGrayBg = Color(0xFFF8F9FA)
+    val userIsAdmin = userRole.equals("admin", ignoreCase = true)
 
-    val userIsAdmin = userRole == "admin"
+    var selectedCategory by remember { mutableStateOf("Bento Bowls") }
+    val categories = listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks")
+
+    val menuItems by viewModel.menuItems.collectAsState()
+    
+    val filteredItems = remember(selectedCategory, menuItems) {
+        menuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
-        val screenHeight = maxHeight
-        val isCompact = screenWidth < 900.dp
-        val isLowHeight = screenHeight < 480.dp
         val isMobile = screenWidth < 600.dp
+        val isCompact = screenWidth < 900.dp
 
         Row(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.White)
         ) {
-            // 1. Sidebar - Independent scrolling, hidden on mobile
+            // 1. Sidebar
             if (!isMobile) {
                 Sidebar(
                     modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
@@ -56,6 +64,7 @@ fun MenuScreen(
                     userIsAdmin = userIsAdmin
                 )
             }
+
             // 2. Main Content
             Column(
                 modifier = Modifier
@@ -67,6 +76,105 @@ fun MenuScreen(
                 Header(userName = userName)
 
                 Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = "MENU",
+                    fontSize = 40.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Category Chips
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        categories.forEach { category ->
+                            CategoryChip(
+                                label = category.uppercase(),
+                                isSelected = selectedCategory.equals(category, ignoreCase = true),
+                                onClick = { selectedCategory = category }
+                            )
+                        }
+                    }
+
+                    // Admin Action: EDIT button
+                    if (userIsAdmin) {
+                        Button(
+                            onClick = { /* Edit Logic */ },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Edit, 
+                                    contentDescription = null, 
+                                    modifier = Modifier.size(18.dp),
+                                    tint = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("EDIT", fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Menu Grid
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(if (isMobile) 2 else if (isCompact) 3 else 4),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(filteredItems) { item ->
+                        MenuGridItem(item)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MenuGridItem(item: MenuItemEntity) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            // Image Placeholder
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp))
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = item.name.uppercase(),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "₱${item.price.toInt()}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
             }
         }
     }
@@ -153,6 +261,13 @@ fun Header(userName: String) {
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 30.sp)
+        Icon(
+            Icons.Default.Notifications,
+            contentDescription = null,
+            tint = Color(0xFFFF751F),
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 18.sp)
     }
 }

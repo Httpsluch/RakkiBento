@@ -26,7 +26,7 @@ interface UserDao {
     @Query("UPDATE users SET last_login = :timestamp, last_updated = :timestamp WHERE firebase_uid = :firebaseUid")
     suspend fun updateLastLogin(firebaseUid: String, timestamp: Long)
 
-    @Query("UPDATE settings SET synced = 0, last_updated = :timestamp WHERE `key` = 'database_synced'")
+    @Query("UPDATE settings SET last_updated = :timestamp WHERE `key` = 'database_synced'")
     suspend fun markDatabaseAsUnsynced(timestamp: Long = System.currentTimeMillis())
 
     @Query("SELECT * FROM users WHERE last_synced IS NULL OR last_updated > last_synced")

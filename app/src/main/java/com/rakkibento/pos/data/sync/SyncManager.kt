@@ -327,8 +327,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                     key = key,
                     value = doc.getString("value"),
                     lastUpdated = remoteLastUpdated,
-                    lastSynced = System.currentTimeMillis(),
-                    synced = true
+                    lastSynced = System.currentTimeMillis()
                 ))
             }
         }

@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,7 +24,6 @@ fun SettingsScreen(
     val lastSyncDate by viewModel.lastSyncDate.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
 
-    var isSyncing by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(syncState) {
@@ -97,10 +95,10 @@ fun SettingsScreen(
                     
                     Button(
                         onClick = { viewModel.syncNow() },
-                        enabled = !isSyncing,
+                        enabled = syncState !is SyncState.Syncing,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F))
                     ) {
-                        if (isSyncing) {
+                        if (syncState is SyncState.Syncing) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 color = Color.White,

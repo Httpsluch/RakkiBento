@@ -16,15 +16,25 @@ interface SettingDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveSetting(setting: SettingEntity)
 
-    @Query("SELECT * FROM settings WHERE synced = 0 OR last_synced IS NULL OR last_updated > last_synced")
+    @Query("SELECT * FROM settings WHERE last_synced IS NULL OR last_updated > last_synced")
     suspend fun getUnsyncedSettings(): List<SettingEntity>
 
-    @Query("UPDATE settings SET last_synced = :timestamp, synced = 1 WHERE `key` = :key")
+    @Query("UPDATE settings SET last_synced = :timestamp WHERE `key` = :key")
     suspend fun updateLastSynced(key: String, timestamp: Long)
 
-    @Query("UPDATE settings SET synced = 0, last_updated = :timestamp WHERE `key` = 'database_synced'")
-    suspend fun markDatabaseAsUnsynced(timestamp: Long = System.currentTimeMillis())
+    @Transaction
+    suspend fun prepareForSync(timestamp: Long = System.currentTimeMillis()) {
+        val existing = getSetting("database_synced")
+        if (existing == null) {
+            saveSetting(SettingEntity("database_synced", timestamp.toString(), lastUpdated = timestamp, lastSynced = null))
+        } else {
+            updateSettingValueAndTimestamp("database_synced", timestamp.toString(), timestamp)
+        }
+    }
 
-    @Query("UPDATE settings SET synced = 1, last_synced = :timestamp, last_updated = :timestamp WHERE `key` = 'database_synced'")
+    @Query("UPDATE settings SET value = :value, last_updated = :timestamp WHERE `key` = :key")
+    suspend fun updateSettingValueAndTimestamp(key: String, value: String, timestamp: Long)
+
+    @Query("UPDATE settings SET last_synced = :timestamp, last_updated = :timestamp WHERE `key` = 'database_synced'")
     suspend fun markDatabaseAsSynced(timestamp: Long = System.currentTimeMillis())
 }

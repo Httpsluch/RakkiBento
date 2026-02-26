@@ -28,6 +28,7 @@ import com.rakkibento.pos.ui.settings.SettingsViewModel
 import com.rakkibento.pos.ui.menu.MenuScreen
 import com.rakkibento.pos.ui.add_order.AddOrderScreen
 import com.rakkibento.pos.ui.add_order.AddOrderViewModel
+import com.rakkibento.pos.ui.menu.MenuViewModel
 import com.rakkibento.pos.ui.theme.RakkiBentoTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 val loginViewModel: LoginViewModel = viewModel(factory = viewModelFactory)
                 val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
                 val addOrderViewModel: AddOrderViewModel = viewModel(factory = viewModelFactory)
+                val menuViewModel: MenuViewModel = viewModel(factory = viewModelFactory)
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
@@ -104,6 +106,8 @@ class MainActivity : ComponentActivity() {
                                                 sessionDao.endSession(session.sessionId, System.currentTimeMillis())
                                                 // Sync after logout to push session data
                                                 syncManager.syncAll()
+                                                showSettings = false
+                                                showMenu = false
                                             }
                                         }
                                     }
@@ -117,10 +121,11 @@ class MainActivity : ComponentActivity() {
                             )
                         } else if (showMenu){
                             MenuScreen(
+                                viewModel = menuViewModel,
                                 userName = currentUserName,
                                 userRole = userRole,
                                 onNavigateToSettings = { showSettings = true },
-                                onNavigateToDashboard = { showMenu = false },
+                                onNavigateToDashboard = { showMenu = false }
                             )
                         } else {
                             DashboardScreen(

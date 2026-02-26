@@ -4,7 +4,6 @@ package com.rakkibento.pos.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.SettingDao
-import com.rakkibento.pos.data.local.entities.SettingEntity
 import com.rakkibento.pos.data.sync.SyncManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,10 +45,16 @@ class SettingsViewModel(
             _syncState.value = SyncState.Syncing
 
             try {
+                // 1. Prepare local setting for sync (last_updated > last_synced)
+                val currentTimestamp = System.currentTimeMillis()
+                settingDao.prepareForSync(currentTimestamp)
+                
+                // 2. Perform synchronization
                 syncManager.syncAll()
-                val newTimestamp = System.currentTimeMillis()
-                settingDao.markDatabaseAsSynced(newTimestamp)
-                _lastSyncDate.value = formatTimestamp(newTimestamp)
+                
+                // 3. Update local display (fetching the result from DAO)
+                loadLastSyncTime()
+                _syncState.value = SyncState.Success
             } catch (e: Exception) {
                 _syncState.value = SyncState.Error(e.message ?: "Unknown error")
             } finally {
