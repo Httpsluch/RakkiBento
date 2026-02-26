@@ -3,6 +3,7 @@ package com.rakkibento.pos.data.local.dao
 import androidx.room.*
 import com.rakkibento.pos.data.local.entities.MenuRecipeEntity
 import com.rakkibento.pos.data.local.entities.IngredientEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MenuRecipeDao {
@@ -21,4 +22,7 @@ interface MenuRecipeDao {
 
     @Query("SELECT * FROM menu_recipes WHERE item_id = :itemId")
     suspend fun getRecipesForItem(itemId: String): List<MenuRecipeEntity>
+
+    @Query("SELECT * FROM menu_recipes")
+    fun getAllRecipes(): Flow<List<MenuRecipeEntity>>
 }

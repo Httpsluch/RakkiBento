@@ -2,6 +2,8 @@ package com.rakkibento.pos.data.local.dao
 
 import androidx.room.*
 import com.rakkibento.pos.data.local.entities.SaleEntity
+import com.rakkibento.pos.data.local.entities.SaleItemCustomizationEntity
+import com.rakkibento.pos.data.local.entities.SaleItemEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -15,8 +17,17 @@ interface SaleDao {
     @Query("SELECT * FROM sales WHERE sale_id = :saleId")
     suspend fun getSaleById(saleId: String): SaleEntity?
 
-    @Query("SELECT * FROM sales WHERE synced = 0")
+    @Query("SELECT * FROM sales WHERE last_synced IS NULL")
     suspend fun getUnsyncedSales(): List<SaleEntity>
+
+    @Query("UPDATE sales SET last_synced = :timestamp WHERE sale_id = :saleId")
+    suspend fun markAsSynced(saleId: String, timestamp: Long)
+
+    @Query("SELECT * FROM sale_items WHERE sale_id = :saleId")
+    suspend fun getSaleItemsForSale(saleId: String): List<SaleItemEntity>
+
+    @Query("SELECT * FROM sale_item_customizations WHERE sale_item_id = :saleItemId")
+    suspend fun getCustomizationsForSaleItem(saleItemId: String): List<SaleItemCustomizationEntity>
 
     @Update
     suspend fun updateSale(sale: SaleEntity)

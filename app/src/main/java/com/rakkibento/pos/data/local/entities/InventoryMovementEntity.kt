@@ -27,5 +27,5 @@ data class InventoryMovementEntity(
     @ColumnInfo(name = "reference_id") val referenceId: String? = null,
     val reason: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
-    val synced: Int = 0
+    @ColumnInfo(name = "last_synced") val lastSynced: Long? = null
 )

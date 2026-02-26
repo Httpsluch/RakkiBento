@@ -12,5 +12,5 @@ data class DailyReportEntity(
     @ColumnInfo(name = "file_path") val filePath: String,
     @ColumnInfo(name = "total_sales") val totalSales: Double,
     @ColumnInfo(name = "generated_at") val generatedAt: Long = System.currentTimeMillis(),
-    val synced: Int = 0
+    @ColumnInfo(name = "last_synced") val lastSynced: Long? = null
 )

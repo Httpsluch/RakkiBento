@@ -26,5 +26,5 @@ data class SaleEntity(
     @ColumnInfo(name = "status") val status: String, // 'paid', 'voided', 'refunded'
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "user_id") val userId: String,
-    @ColumnInfo(name = "synced") val synced: Int = 0
+    @ColumnInfo(name = "last_synced") val lastSynced: Long? = null
 )

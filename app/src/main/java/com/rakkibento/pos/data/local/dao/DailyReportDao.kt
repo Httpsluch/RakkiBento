@@ -15,6 +15,9 @@ interface DailyReportDao {
     @Query("SELECT * FROM daily_reports WHERE report_date = :date")
     suspend fun getReportByDate(date: String): DailyReportEntity?
 
-    @Query("SELECT * FROM daily_reports WHERE synced = 0")
+    @Query("SELECT * FROM daily_reports WHERE last_synced IS NULL")
     suspend fun getUnsyncedReports(): List<DailyReportEntity>
+
+    @Query("UPDATE daily_reports SET last_synced = :timestamp WHERE report_id = :reportId")
+    suspend fun markAsSynced(reportId: String, timestamp: Long)
 }

@@ -2,6 +2,7 @@ package com.rakkibento.pos.data.local.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -20,5 +21,14 @@ data class MenuItemEntity(
     @ColumnInfo(name = "is_active") val isActive: Int = 1,
     @ColumnInfo(name = "sort_order") val sortOrder: Int? = null,
     @ColumnInfo(name = "last_updated") val lastUpdated: Long,
-    @ColumnInfo(name = "last_synced") val lastSynced: Long? = null
-)
+    @ColumnInfo(name = "last_synced") val lastSynced: Long? = null,
+) {
+    @Ignore
+    var stockStatus: StockStatus = StockStatus.IN_STOCK
+}
+
+enum class StockStatus {
+    IN_STOCK,
+    LOW_STOCK,
+    NO_STOCK
+}

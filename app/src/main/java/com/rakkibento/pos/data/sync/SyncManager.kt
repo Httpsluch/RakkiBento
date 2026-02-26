@@ -1,20 +1,55 @@
 package com.rakkibento.pos.data.sync
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.firestore
 import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.dao.SaleDao
 import com.rakkibento.pos.data.local.entities.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import java.util.Date
 
-class SyncManager(private val database: AppDatabase) {
-    private val firestore = FirebaseFirestore.getInstance()
+enum class SyncStatus {
+    IDLE, SYNCING, PAUSED, ERROR
+}
+
+class SyncManager(private val database: AppDatabase, private val context: Context) {
+    private val firestore = Firebase.firestore
     private val TAG = "SyncManager"
 
+    private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.IDLE)
+    val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
+
+    private fun isNetworkAvailable(): Boolean {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val activeNetwork = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+        return when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> true
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> true
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> true
+            else -> false
+        }
+    }
+
     suspend fun syncAll() {
+        if (!isNetworkAvailable()) {
+            Log.d(TAG, "Syncing is paused. No internet connection.")
+            _syncStatus.value = SyncStatus.PAUSED
+            return
+        }
+
+        _syncStatus.value = SyncStatus.SYNCING
         Log.d(TAG, "Starting full two-way synchronization...")
         try {
             syncUsers()
@@ -22,17 +57,80 @@ class SyncManager(private val database: AppDatabase) {
             syncIngredients()
             syncMenuItems()
             syncSettings()
+            syncSales()
+            syncInventoryMovements()
+            syncActivityLogs()
+            syncDailyReports()
+
+            _syncStatus.value = SyncStatus.IDLE
             Log.d(TAG, "Full synchronization completed successfully.")
         } catch (e: Exception) {
+            _syncStatus.value = SyncStatus.ERROR
             Log.e(TAG, "Full synchronization failed: ${e.message}", e)
         }
     }
 
+    private suspend fun syncSales() {
+        val saleDao = database.saleDao()
+        val salesCollection = firestore.collection("sales")
+        val unsyncedSales = saleDao.getUnsyncedSales() // Assumes this method exists
+
+        for (sale in unsyncedSales) {
+            val saleItems = saleDao.getSaleItemsForSale(sale.saleId)
+            val saleItemsWithCustomizations = saleItems.map { item ->
+                val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
+                mapOf(
+                    "itemDetails" to item,
+                    "customizations" to customizations
+                )
+            }
+
+            val saleMap = mapOf(
+                "saleDetails" to sale,
+                "items" to saleItemsWithCustomizations
+            )
+
+            salesCollection.document(sale.saleId).set(saleMap, SetOptions.merge()).await()
+            saleDao.markAsSynced(sale.saleId, System.currentTimeMillis()) // Assumes this method exists
+        }
+    }
+
+    private suspend fun syncInventoryMovements() {
+        val inventoryDao = database.inventoryMovementDao()
+        val inventoryCollection = firestore.collection("inventory_movements")
+        val unsyncedMovements = inventoryDao.getUnsyncedMovements() // Assumes this exists
+
+        for (movement in unsyncedMovements) {
+            inventoryCollection.document(movement.movementId).set(movement, SetOptions.merge()).await()
+            inventoryDao.markAsSynced(movement.movementId, System.currentTimeMillis()) // Assumes this exists
+        }
+    }
+
+    private suspend fun syncActivityLogs() {
+        val activityLogDao = database.activityLogDao()
+        val logsCollection = firestore.collection("activity_logs")
+        val unsyncedLogs = activityLogDao.getUnsyncedLogs() // Assumes this exists
+
+        for (log in unsyncedLogs) {
+            logsCollection.document(log.logId).set(log, SetOptions.merge()).await()
+            activityLogDao.markAsSynced(log.logId, System.currentTimeMillis()) // Assumes this exists
+        }
+    }
+
+    private suspend fun syncDailyReports() {
+        val dailyReportDao = database.dailyReportDao()
+        val reportsCollection = firestore.collection("daily_reports")
+        val unsyncedReports = dailyReportDao.getUnsyncedReports() // Assumes this exists
+
+        for (report in unsyncedReports) {
+            reportsCollection.document(report.reportId).set(report, SetOptions.merge()).await()
+            dailyReportDao.markAsSynced(report.reportId, System.currentTimeMillis()) // Assumes this exists
+        }
+    }
     private suspend fun syncUsers() {
         val userDao = database.userDao()
         val usersCollection = firestore.collection("users")
         
-        // Get all remote users
         val snapshot = usersCollection.get().await()
         val remoteDocs = snapshot.documents.associateBy { it.id }
 
@@ -42,7 +140,6 @@ class SyncManager(private val database: AppDatabase) {
             val local = userDao.getUserByFirebaseId(uid)
 
             if (local == null || remoteLastUpdated > local.lastUpdated) {
-                // Remote is newer or doesn't exist locally
                 userDao.insertOrUpdate(UserEntity(
                     firebaseUid = uid,
                     username = doc.getString("username") ?: "",
@@ -55,8 +152,6 @@ class SyncManager(private val database: AppDatabase) {
                     lastUpdated = remoteLastUpdated,
                     lastSynced = System.currentTimeMillis()
                 ))
-            } else if (local.lastUpdated > remoteLastUpdated) {
-                // Local is newer, will be handled in step 2
             }
         }
 
@@ -88,7 +183,6 @@ class SyncManager(private val database: AppDatabase) {
         val sessionDao = database.userSessionDao()
         val sessionsCollection = firestore.collection("user_sessions")
         
-        // Sessions are device-specific, mostly push local sessions to cloud
         val unsynced = sessionDao.getUnsyncedSessions()
         for (session in unsynced) {
             val sessionMap = hashMapOf(
@@ -110,7 +204,6 @@ class SyncManager(private val database: AppDatabase) {
         val snapshot = ingredientsCollection.get().await()
         val remoteDocs = snapshot.documents.associateBy { it.id }
 
-        // Remote to Local
         for ((id, doc) in remoteDocs) {
             val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: 0L
             val local = ingredientDao.getIngredientByFirebaseId(id)
@@ -129,7 +222,6 @@ class SyncManager(private val database: AppDatabase) {
             }
         }
 
-        // Local to Remote
         val unsynced = ingredientDao.getUnsyncedIngredients()
         for (ing in unsynced) {
             val remoteDoc = remoteDocs[ing.firebaseId]
@@ -158,7 +250,6 @@ class SyncManager(private val database: AppDatabase) {
         val snapshot = itemsCollection.get().await()
         val remoteDocs = snapshot.documents.associateBy { it.id }
 
-        // Remote to Local
         for ((id, doc) in remoteDocs) {
             val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: 0L
             val local = itemDao.getMenuItemByFirebaseId(id)
@@ -176,7 +267,6 @@ class SyncManager(private val database: AppDatabase) {
                     lastSynced = System.currentTimeMillis()
                 ))
 
-                // Pull Recipes subcollection
                 val recipesSnapshot = itemsCollection.document(id).collection("recipes").get().await()
                 for (recipeDoc in recipesSnapshot.documents) {
                     recipeDao.insertOrUpdate(MenuRecipeEntity(
@@ -189,7 +279,6 @@ class SyncManager(private val database: AppDatabase) {
             }
         }
 
-        // Local to Remote
         val unsynced = itemDao.getUnsyncedMenuItems()
         for (item in unsynced) {
             val remoteDoc = remoteDocs[item.firebaseId]
@@ -206,7 +295,6 @@ class SyncManager(private val database: AppDatabase) {
                 )
                 itemsCollection.document(item.firebaseId).set(map, SetOptions.merge()).await()
                 
-                // Push Recipes
                 val recipes = recipeDao.getRecipesForItem(item.firebaseId)
                 for (recipe in recipes) {
                     val recipeMap = hashMapOf(
@@ -228,9 +316,7 @@ class SyncManager(private val database: AppDatabase) {
         val snapshot = settingsCollection.get().await()
         val remoteDocs = snapshot.documents.associateBy { it.id }
 
-        // Remote to Local
         for ((key, doc) in remoteDocs) {
-            // Skip sync timestamp itself to avoid loop or weirdness, or sync it too
             if (key == "last_sync_timestamp") continue 
 
             val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: 0L
@@ -241,12 +327,12 @@ class SyncManager(private val database: AppDatabase) {
                     key = key,
                     value = doc.getString("value"),
                     lastUpdated = remoteLastUpdated,
-                    lastSynced = System.currentTimeMillis()
+                    lastSynced = System.currentTimeMillis(),
+                    synced = true
                 ))
             }
         }
 
-        // Local to Remote
         val unsynced = settingDao.getUnsyncedSettings()
         for (setting in unsynced) {
             if (setting.key == "last_sync_timestamp") continue

@@ -23,24 +23,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rakkibento.pos.data.local.entities.MenuItemEntity
+import com.rakkibento.pos.data.local.entities.StockStatus
+import com.rakkibento.pos.ui.PosViewModelFactory
 
 @Composable
 fun AddOrderScreen(
     userName: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: AddOrderViewModel
 ) {
-    var selectedCategory by remember { mutableStateOf("BENTO BOWLS") }
-    val categories = listOf("BENTO BOWLS", "DONBURI BOWLS", "SAUCES", "EXTRAS")
+    var selectedCategory by remember { mutableStateOf("Bento Bowls") }
+    val categories = listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks")
 
-    // Placeholder data
-    val menuItems = listOf(
-        MenuData("TONKATSU", 79.0, false),
-        MenuData("KATSU CURRY", 89.0, true),
-        MenuData("SHANGHAI", 89.0, false),
-        MenuData("SHANGHAI", 89.0, false),
-        MenuData("SHANGHAI", 89.0, false),
-        MenuData("SHANGHAI", 89.0, false)
-    )
+    val menuItems by viewModel.menuItems.collectAsState()
+
+    val filteredItems = remember(selectedCategory, menuItems) {
+        menuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true }
+    }
 
     Column(
         modifier = Modifier
@@ -117,8 +118,8 @@ fun AddOrderScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     categories.forEach { category ->
                         CategoryChip(
-                            label = category,
-                            isSelected = selectedCategory == category,
+                            label = category.uppercase(),
+                            isSelected = selectedCategory.equals(category, ignoreCase = true),
                             onClick = { selectedCategory = category }
                         )
                     }
@@ -133,7 +134,7 @@ fun AddOrderScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(menuItems) { item ->
+                    items(filteredItems) { item ->
                         MenuItemCard(item)
                     }
                 }
@@ -144,8 +145,6 @@ fun AddOrderScreen(
         }
     }
 }
-
-data class MenuData(val name: String, val price: Double, val lowStock: Boolean)
 
 @Composable
 fun CategoryChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
@@ -166,7 +165,7 @@ fun CategoryChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun MenuItemCard(item: MenuData) {
+fun MenuItemCard(item: MenuItemEntity) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(12.dp),
@@ -189,7 +188,7 @@ fun MenuItemCard(item: MenuData) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(text = if (item.name.length > 20) item.name.take(20) + "..." else item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
 
@@ -218,16 +217,22 @@ fun MenuItemCard(item: MenuData) {
                 }
             }
 
-            // Low Stock Indicator (Visible only if lowStock is true)
-            if (item.lowStock) {
+            // Low Stock Indicator
+            val (icon, color, contentDescription) = when (item.stockStatus) {
+                StockStatus.LOW_STOCK -> Triple(Icons.Default.Warning, Color(0xFFFFBD59), "Low Stock")
+                StockStatus.NO_STOCK -> Triple(Icons.Default.Warning, Color.Red, "No Stock")
+                else -> Triple(null, null, null)
+            }
+
+            if (icon != null && color != null && contentDescription != null) {
                 Surface(
-                    color = Color(0xFFFFBD59),
+                    color = color,
                     shape = CircleShape,
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp)
                 ) {
                     Icon(
-                        Icons.Default.Warning,
-                        contentDescription = "Low Stock",
+                        icon,
+                        contentDescription = contentDescription,
                         tint = Color.White,
                         modifier = Modifier.padding(4.dp)
                     )

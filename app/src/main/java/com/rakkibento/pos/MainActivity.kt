@@ -1,9 +1,9 @@
-
 package com.rakkibento.pos
 
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,7 +25,9 @@ import com.rakkibento.pos.ui.auth.LoginViewModel
 import com.rakkibento.pos.ui.dashboard.DashboardScreen
 import com.rakkibento.pos.ui.settings.SettingsScreen
 import com.rakkibento.pos.ui.settings.SettingsViewModel
+import com.rakkibento.pos.ui.menu.MenuScreen
 import com.rakkibento.pos.ui.add_order.AddOrderScreen
+import com.rakkibento.pos.ui.add_order.AddOrderViewModel
 import com.rakkibento.pos.ui.theme.RakkiBentoTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -38,8 +40,8 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getDatabase(this)
         val userDao = database.userDao()
         val sessionDao = database.userSessionDao()
-        val syncManager = SyncManager(database)
-        val viewModelFactory = PosViewModelFactory(database)
+        val syncManager = SyncManager(database, this)
+        val viewModelFactory = PosViewModelFactory(database, this)
 
         // Start automatic sync on startup
         SyncTestRunner.startAutoSync(this)
@@ -52,11 +54,14 @@ class MainActivity : ComponentActivity() {
                 var isLoggedIn by remember { mutableStateOf(false) }
                 var showSettings by remember { mutableStateOf(false) }
                 var showAddOrder by remember { mutableStateOf(false) }
+                var showMenu by remember { mutableStateOf(false) }
                 var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
                 var currentUserName by remember { mutableStateOf("") }
+                var userRole by remember { mutableStateOf("") }
 
                 val loginViewModel: LoginViewModel = viewModel(factory = viewModelFactory)
                 val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
+                val addOrderViewModel: AddOrderViewModel = viewModel(factory = viewModelFactory)
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
@@ -69,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
                                         currentFirebaseUid = firebaseUid
                                         currentUserName = user?.username ?: "Unknown"
+                                        userRole = user?.role ?: "Unknown"
                                         isLoggedIn = true
 
                                         sessionDao.insertOrUpdate(
@@ -80,7 +86,6 @@ class MainActivity : ComponentActivity() {
                                                 lastUpdated = System.currentTimeMillis()
                                             )
                                         )
-                                        
                                         // Trigger sync after login to get latest data for the user
                                         syncManager.syncAll()
                                     }
@@ -89,16 +94,7 @@ class MainActivity : ComponentActivity() {
                         } else if (showSettings) {
                             SettingsScreen(
                                 viewModel = settingsViewModel,
-                                onBack = { showSettings = false }
-                            )
-                        } else if (showAddOrder) {
-                            AddOrderScreen(
-                                userName = currentUserName,
-                                onBack = { showAddOrder = false }
-                            )
-                        } else {
-                            DashboardScreen(
-                                userName = currentUserName,
+                                onBack = { showSettings = false },
                                 onLogout = {
                                     isLoggedIn = false
                                     // End session
@@ -111,8 +107,27 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                },
+                                }
+                            )
+                        } else if (showAddOrder) {
+                            AddOrderScreen(
+                                userName = currentUserName,
+                                onBack = { showAddOrder = false },
+                                viewModel = addOrderViewModel
+                            )
+                        } else if (showMenu){
+                            MenuScreen(
+                                userName = currentUserName,
+                                userRole = userRole,
                                 onNavigateToSettings = { showSettings = true },
+                                onNavigateToDashboard = { showMenu = false },
+                            )
+                        } else {
+                            DashboardScreen(
+                                userName = currentUserName,
+                                userRole = userRole,
+                                onNavigateToSettings = { showSettings = true },
+                                onNavigateToMenu = { showMenu = true },
                                 onNavigateToAddOrder = { showAddOrder = true }
                             )
                         }

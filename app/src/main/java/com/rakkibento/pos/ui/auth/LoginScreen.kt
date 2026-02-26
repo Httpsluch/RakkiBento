@@ -1,3 +1,4 @@
+
 package com.rakkibento.pos.ui.auth
 
 import androidx.compose.foundation.background
@@ -13,16 +14,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable
+@Composable 
 fun LoginScreen(
     viewModel: LoginViewModel,
     onLoginSuccess: (String) -> Unit
 ) {
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     val loginState by viewModel.loginState.collectAsState()
 
     LaunchedEffect(loginState) {
@@ -31,6 +31,20 @@ fun LoginScreen(
             viewModel.resetState()
         }
     }
+
+    LoginContent(
+        loginState = loginState,
+        onLoginClick = { username, password -> viewModel.login(username, password) }
+    )
+}
+
+@Composable
+fun LoginContent(
+    loginState: LoginState,
+    onLoginClick: (String, String) -> Unit
+) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
 
     // Colors based on the provided image
     val backgroundGradient = Brush.radialGradient(
@@ -58,6 +72,7 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
+
         ) {
             Card(
                 modifier = Modifier
@@ -80,7 +95,7 @@ fun LoginScreen(
                         fontSize = 40.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    
+
                     Text(
                         text = "Log in to begin today's sales.",
                         color = Color.Black,
@@ -131,7 +146,7 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Button(
-                        onClick = { viewModel.login(username, password) },
+                        onClick = { onLoginClick(username, password) },
                         modifier = Modifier
                             .fillMaxWidth(0.7f)
                             .height(40.dp),
@@ -167,4 +182,22 @@ fun LoginScreen(
             }
         }
     }
+}
+
+@Preview(showBackground = true, device = "spec:width=1280dp,height=800dp,orientation=landscape")
+@Composable
+fun LoginPreview() {
+    LoginContent(
+        loginState = LoginState.Idle,
+        onLoginClick = { _, _ -> }
+    )
+}
+
+@Preview(showBackground = true, device = "spec:width=1280dp,height=800dp,orientation=landscape")
+@Composable
+fun LoginLoadingPreview() {
+    LoginContent(
+        loginState = LoginState.Loading,
+        onLoginClick = { _, _ -> }
+    )
 }

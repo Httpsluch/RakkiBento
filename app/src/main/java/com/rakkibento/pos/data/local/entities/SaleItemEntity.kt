@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
-    tableName = "sales_items",
+    tableName = "sale_items",
     foreignKeys = [
         ForeignKey(
             entity = SaleEntity::class,

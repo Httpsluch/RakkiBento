@@ -9,6 +9,6 @@ interface SaleItemDao {
     @Insert
     suspend fun insertSaleItems(items: List<SaleItemEntity>)
 
-    @Query("SELECT * FROM sales_items WHERE sale_id = :saleId")
+    @Query("SELECT * FROM sale_items WHERE sale_id = :saleId")
     fun getItemsForSale(saleId: String): Flow<List<SaleItemEntity>>
 }

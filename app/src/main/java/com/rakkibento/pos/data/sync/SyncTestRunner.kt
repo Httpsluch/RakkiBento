@@ -16,7 +16,7 @@ object SyncTestRunner {
 
     fun startAutoSync(context: Context) {
         val database = AppDatabase.getDatabase(context)
-        val syncManager = SyncManager(database)
+        val syncManager = SyncManager(database, context)
 
         CoroutineScope(Dispatchers.IO).launch {
             Log.d(TAG, "Initiating automatic sync from Firestore to SQLite...")

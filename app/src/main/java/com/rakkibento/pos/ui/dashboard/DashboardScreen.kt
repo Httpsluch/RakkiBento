@@ -26,11 +26,14 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun DashboardScreen(
     userName: String,
-    onLogout: () -> Unit = {},
+    userRole: String,
     onNavigateToSettings: () -> Unit = {},
+    onNavigateToMenu: () -> Unit = {},
     onNavigateToAddOrder: () -> Unit = {}
 ) {
     val lightGrayBg = Color(0xFFF8F9FA)
+
+    val userIsAdmin = userRole == "admin"
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
@@ -48,8 +51,9 @@ fun DashboardScreen(
             if (!isMobile) {
                 Sidebar(
                     modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
-                    onLogout = onLogout,
-                    onNavigateToSettings = onNavigateToSettings
+                    onNavigateToSettings = onNavigateToSettings,
+                    onNavigateToMenu = onNavigateToMenu,
+                    userIsAdmin = userIsAdmin
                 )
             }
 
@@ -63,15 +67,14 @@ fun DashboardScreen(
                 // Header
                 Header(userName = userName)
                 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 // Shared scrollable area for summary, orders, dishes, and date
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (isLowHeight) Modifier.verticalScroll(rememberScrollState())
-                            else Modifier
+                            Modifier.verticalScroll(rememberScrollState())
                         )
                 ) {
                     // Summary Cards Grid - Responsive
@@ -84,20 +87,20 @@ fun DashboardScreen(
                         onNavigateToAddOrder = onNavigateToAddOrder
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     if (isCompact) {
                         // Stacked layout for smaller screens
-                        CurrentOrdersSection(modifier = Modifier.fillMaxWidth().height(400.dp))
+                        CurrentOrdersSection(modifier = Modifier.fillMaxWidth().height(300.dp))
                         Spacer(modifier = Modifier.height(24.dp))
-                        PopularDishesSection(modifier = Modifier.fillMaxWidth().height(400.dp))
+                        PopularDishesSection(modifier = Modifier.fillMaxWidth().height(300.dp))
                         Spacer(modifier = Modifier.height(24.dp))
                         DateCard()
                     } else {
                         // Side-by-side layout for large screens
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             // Middle Section
-                            CurrentOrdersSection(modifier = Modifier.weight(3f).height(500.dp))
+                            CurrentOrdersSection(modifier = Modifier.weight(3f).height(460.dp))
 
                             // Right Section
                             Column(modifier = Modifier.weight(1.2f)) {
@@ -107,8 +110,6 @@ fun DashboardScreen(
                             }
                         }
                     }
-                    
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
         }
@@ -141,10 +142,10 @@ fun SummaryCardsGrid(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1.2f), true, isLowHeight, onClick = onNavigateToAddOrder)
-            SummaryCard("New Orders", newOrder.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1.2f), false, isLowHeight)
-            SummaryCard("Preparing", preparing.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1.2f), false, isLowHeight)
-            SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1.2f), false, isLowHeight)
+            SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, isLowHeight, onClick = onNavigateToAddOrder)
+            SummaryCard("New Orders", newOrder.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight)
+            SummaryCard("Preparing", preparing.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight)
+            SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isLowHeight)
         }
     }
 }
@@ -152,8 +153,9 @@ fun SummaryCardsGrid(
 @Composable
 fun Sidebar(
     modifier: Modifier = Modifier,
-    onLogout: () -> Unit,
-    onNavigateToSettings: () -> Unit
+    onNavigateToSettings: () -> Unit,
+    onNavigateToMenu: () -> Unit,
+    userIsAdmin: Boolean
 ) {
     Column(
         modifier = modifier
@@ -179,15 +181,17 @@ fun Sidebar(
             )
 
         NavigationItem("Dashboard", Icons.Default.Home, true)
-        NavigationItem("Menu", Icons.Default.Book, false)
+        NavigationItem("Menu", Icons.Default.Book, false, onClick = onNavigateToMenu)
         NavigationItem("Orders", Icons.Default.ListAlt, false)
         NavigationItem("Inventory", Icons.Default.Storage, false)
         NavigationItem("Sales", Icons.Default.TrendingUp, false)
         NavigationItem("Settings", Icons.Default.Settings, false, onClick = onNavigateToSettings)
+
+        if (userIsAdmin) {
+            NavigationItem("Admin Panel", Icons.Default.AdminPanelSettings, false)
+        }
         
         Spacer(modifier = Modifier.weight(1f))
-        
-        NavigationItem("Logout", Icons.Default.Logout, false, onClick = onLogout)
     }
 }
 
@@ -266,7 +270,7 @@ fun Header(userName: String) {
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 30.sp)
+        Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 18.sp)
     }
 }
 
@@ -282,7 +286,7 @@ fun SummaryCard(
     onClick: (() -> Unit)? = null
 ) {
     val cardModifier = Modifier
-        .height(if (isLowHeight) 140.dp else 180.dp)
+        .height(140.dp)
         .let { baseModifier ->
             if (onClick != null) {
                 baseModifier.clickable { onClick() }
@@ -298,11 +302,11 @@ fun SummaryCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(text = title, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(text = title, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = value, color = contentColor, fontSize = if (isAdd) 48.sp else 40.sp, fontWeight = FontWeight.ExtraBold)
         }
@@ -345,11 +349,11 @@ fun DateCard() {
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE21A22))
     ) {
         Column(
-            modifier = Modifier.padding(16.dp).fillMaxWidth().padding(20.dp),
+            modifier = Modifier.padding(16.dp).fillMaxWidth().padding(5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = now.format(dayFormatter), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-            Text(text = now.format(dateFormatter), color = Color.White, fontSize = 18.sp)
+            Text(text = now.format(dayFormatter), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(text = now.format(dateFormatter), color = Color.White, fontSize = 14.sp)
         }
     }
 }
