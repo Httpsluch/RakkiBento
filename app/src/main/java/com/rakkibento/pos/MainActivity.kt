@@ -30,6 +30,10 @@ import com.rakkibento.pos.ui.add_order.AddOrderViewModel
 import com.rakkibento.pos.ui.inventory.InventoryScreen
 import com.rakkibento.pos.ui.inventory.InventoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
+import com.rakkibento.pos.ui.orders.OrderScreen
+import com.rakkibento.pos.ui.orders.OrderViewModel
+import com.rakkibento.pos.ui.sales.SalesScreen
+import com.rakkibento.pos.ui.sales.SalesViewModel
 import com.rakkibento.pos.ui.theme.RakkiBentoTheme
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.launch
@@ -58,6 +62,8 @@ class MainActivity : ComponentActivity() {
                 var showAddOrder by remember { mutableStateOf(false) }
                 var showMenu by remember { mutableStateOf(false) }
                 var showInventory by remember { mutableStateOf(false) }
+                var showOrders by remember { mutableStateOf(false) }
+                var showSales by remember { mutableStateOf(false) }
                 var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
                 var currentUserName by remember { mutableStateOf("") }
                 var userRole by remember { mutableStateOf("") }
@@ -67,6 +73,8 @@ class MainActivity : ComponentActivity() {
                 val addOrderViewModel: AddOrderViewModel = viewModel(factory = viewModelFactory)
                 val menuViewModel: MenuViewModel = viewModel(factory = viewModelFactory)
                 val inventoryViewModel: InventoryViewModel = viewModel(factory = viewModelFactory)
+                val orderViewModel: OrderViewModel = viewModel(factory = viewModelFactory)
+                val salesViewModel: SalesViewModel = viewModel(factory = viewModelFactory)
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
@@ -118,6 +126,9 @@ class MainActivity : ComponentActivity() {
                                                 showSettings = false
                                                 showMenu = false
                                                 showInventory = false
+                                                showOrders = false
+                                                showSales = false
+                                                showAddOrder = false
                                             }
                                         }
                                     }
@@ -136,11 +147,19 @@ class MainActivity : ComponentActivity() {
                                 userRole = userRole,
                                 onNavigateToSettings = { showSettings = true },
                                 onNavigateToDashboard = { showMenu = false },
-                                onNavigateToMenu = { /* already here */ },
                                 onNavigateToInventory = { 
                                     showMenu = false
                                     showInventory = true 
-                                }
+                                },
+                                onNavigateToOrders = {
+                                    showMenu = false
+                                    showOrders = true
+                                },
+                                onNavigateToSales = {
+                                    showMenu = false
+                                    showSales = true
+                                },
+                                onNavigateToMenu = { /* already here */ },
                             )
                         } else if (showInventory) {
                             InventoryScreen(
@@ -153,7 +172,57 @@ class MainActivity : ComponentActivity() {
                                     showInventory = false
                                     showMenu = true
                                 },
+                                onNavigateToOrders = {
+                                    showInventory = false
+                                    showOrders = true
+                                },
+                                onNavigateToSales = {
+                                    showInventory = false
+                                    showSales = true
+                                },
                                 onNavigateToInventory = { /* already here */ }
+                            )
+                        } else if (showOrders){
+                            OrderScreen(
+                                viewModel = orderViewModel,
+                                userName = currentUserName,
+                                userRole = userRole,
+                                onNavigateToSettings = { showSettings = true },
+                                onNavigateToDashboard = { showOrders = false },
+                                onNavigateToMenu = {
+                                    showOrders = false
+                                    showMenu = true
+                                },
+                                onNavigateToInventory = {
+                                    showOrders = false
+                                    showInventory = true
+                                },
+                                onNavigateToSales = {
+                                    showOrders = false
+                                    showSales = true
+                                },
+                                onNavigateToOrders = { /* already here */ }
+                            )
+                        } else if (showSales) {
+                            SalesScreen(
+                                viewModel = salesViewModel,
+                                userName = currentUserName,
+                                userRole = userRole,
+                                onNavigateToSettings = { showSettings = true },
+                                onNavigateToDashboard = { showSales = false },
+                                onNavigateToMenu = {
+                                    showSales = false
+                                    showMenu = true
+                                },
+                                onNavigateToInventory = {
+                                    showSales = false
+                                    showInventory = true
+                                },
+                                onNavigateToOrders = {
+                                    showSales = false
+                                    showOrders = true },
+                                onNavigateToSales = {/* already here */}
+
                             )
                         } else {
                             DashboardScreen(
@@ -162,7 +231,10 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToSettings = { showSettings = true },
                                 onNavigateToMenu = { showMenu = true },
                                 onNavigateToAddOrder = { showAddOrder = true },
-                                onNavigateToInventory = { showInventory = true }
+                                onNavigateToInventory = { showInventory = true },
+                                onNavigateToOrders = {showOrders = true},
+                                onNavigateToSales = {showSales = true},
+                                onNavigateToDashboard = {/* already here */}
                             )
                         }
                     }

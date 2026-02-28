@@ -35,7 +35,9 @@ fun InventoryScreen(
     onNavigateToSettings: () -> Unit = {},
     onNavigateToDashboard: () -> Unit = {},
     onNavigateToMenu: () -> Unit = {},
-    onNavigateToInventory: () -> Unit = {}
+    onNavigateToInventory: () -> Unit = {},
+    onNavigateToOrders: () -> Unit = {},
+    onNavigateToSales: () -> Unit = {}
 ) {
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
     val ingredients by viewModel.ingredients.collectAsState()
@@ -63,6 +65,8 @@ fun InventoryScreen(
                         onNavigateToDashboard = onNavigateToDashboard,
                         onNavigateToMenu = onNavigateToMenu,
                         onNavigateToInventory = onNavigateToInventory,
+                        onNavigateToOrders = onNavigateToOrders,
+                        onNavigateToSales = onNavigateToSales,
                         userIsAdmin = userIsAdmin
                     )
                 }
@@ -423,6 +427,8 @@ fun Sidebar(
     onNavigateToDashboard: () -> Unit,
     onNavigateToMenu: () -> Unit,
     onNavigateToInventory: () -> Unit,
+    onNavigateToOrders: () -> Unit,
+    onNavigateToSales: () -> Unit,
     userIsAdmin: Boolean
 ) {
     Column(
@@ -434,9 +440,9 @@ fun Sidebar(
     ) {
         NavigationItem("Dashboard", Icons.Default.Home, false, onClick = onNavigateToDashboard)
         NavigationItem("Menu", Icons.Default.Book, false, onClick = onNavigateToMenu)
-        NavigationItem("Orders", Icons.Default.ListAlt, false)
+        NavigationItem("Orders", Icons.Default.ListAlt, false, onClick = onNavigateToOrders)
         NavigationItem("Inventory", Icons.Default.Storage, true, onClick = onNavigateToInventory)
-        NavigationItem("Sales", Icons.Default.TrendingUp, false)
+        NavigationItem("Sales", Icons.Default.TrendingUp, false, onClick = onNavigateToSales)
         NavigationItem("Settings", Icons.Default.Settings, false, onClick = onNavigateToSettings)
 
         if (userIsAdmin) {
@@ -497,13 +503,6 @@ fun Header(userName: String) {
                 fontSize = 24.sp
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Notifications,
-                    contentDescription = null,
-                    tint = Color(0xFFFF751F),
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = userName,
                     fontWeight = FontWeight.Bold,

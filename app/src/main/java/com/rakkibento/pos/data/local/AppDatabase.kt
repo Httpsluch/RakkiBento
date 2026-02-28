@@ -22,7 +22,7 @@ import com.rakkibento.pos.data.local.entities.*
         SettingEntity::class, 
         DailyReportEntity::class
     ],
-    version = 14,
+    version = 16,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

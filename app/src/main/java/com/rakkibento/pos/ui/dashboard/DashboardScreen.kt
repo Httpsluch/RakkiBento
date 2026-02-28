@@ -32,7 +32,10 @@ fun DashboardScreen(
     onNavigateToSettings: () -> Unit = {},
     onNavigateToMenu: () -> Unit = {},
     onNavigateToInventory: () -> Unit = {},
-    onNavigateToAddOrder: () -> Unit = {}
+    onNavigateToAddOrder: () -> Unit = {},
+    onNavigateToOrders: () -> Unit = {},
+    onNavigateToDashboard: () -> Unit,
+    onNavigateToSales: () -> Unit
 ) {
     val userIsAdmin = userRole == "admin"
 
@@ -58,6 +61,9 @@ fun DashboardScreen(
                         onNavigateToSettings = onNavigateToSettings,
                         onNavigateToMenu = onNavigateToMenu,
                         onNavigateToInventory = onNavigateToInventory,
+                        onNavigateToOrders = onNavigateToOrders,
+                        onNavigateToSales = onNavigateToSales,
+                        onNavigateToDashboard = onNavigateToDashboard,
                         userIsAdmin = userIsAdmin
                     )
                 }
@@ -170,6 +176,9 @@ fun Sidebar(
     onNavigateToSettings: () -> Unit,
     onNavigateToMenu: () -> Unit,
     onNavigateToInventory: () -> Unit,
+    onNavigateToOrders: () -> Unit,
+    onNavigateToSales: () -> Unit,
+    onNavigateToDashboard: () -> Unit,
     userIsAdmin: Boolean
 ) {
     Column(
@@ -181,11 +190,11 @@ fun Sidebar(
     ) {
 
 
-        NavigationItem("Dashboard", Icons.Default.Home, true)
+        NavigationItem("Dashboard", Icons.Default.Home, true, onClick = onNavigateToDashboard)
         NavigationItem("Menu", Icons.Default.Book, false, onClick = onNavigateToMenu)
-        NavigationItem("Orders", Icons.Default.ListAlt, false)
+        NavigationItem("Orders", Icons.Default.ListAlt, false, onClick = onNavigateToOrders)
         NavigationItem("Inventory", Icons.Default.Storage, false, onClick = onNavigateToInventory)
-        NavigationItem("Sales", Icons.Default.TrendingUp, false)
+        NavigationItem("Sales", Icons.Default.TrendingUp, false, onNavigateToSales)
         NavigationItem("Settings", Icons.Default.Settings, false, onClick = onNavigateToSettings)
 
         if (userIsAdmin) {

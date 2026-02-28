@@ -1,4 +1,3 @@
-
 package com.rakkibento.pos.ui
 
 import android.content.Context
@@ -10,39 +9,54 @@ import com.rakkibento.pos.ui.add_order.AddOrderViewModel
 import com.rakkibento.pos.ui.auth.LoginViewModel
 import com.rakkibento.pos.ui.inventory.InventoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
+import com.rakkibento.pos.ui.orders.OrderViewModel
 import com.rakkibento.pos.ui.settings.SettingsViewModel
+import com.rakkibento.pos.ui.sales.SalesViewModel
+
 
 class PosViewModelFactory(private val appDatabase: AppDatabase, private val context: Context) : ViewModelProvider.Factory {
 
+    @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return LoginViewModel(appDatabase.userDao()) as T
+        return when {
+            modelClass.isAssignableFrom(LoginViewModel::class.java) -> {
+                LoginViewModel(appDatabase.userDao()) as T
+            }
+            modelClass.isAssignableFrom(SettingsViewModel::class.java) -> {
+                SettingsViewModel(SyncManager(appDatabase, context), appDatabase.settingDao()) as T
+            }
+            modelClass.isAssignableFrom(AddOrderViewModel::class.java) -> {
+                AddOrderViewModel(
+                    appDatabase.menuItemDao(),
+                    appDatabase.menuRecipeDao(),
+                    appDatabase.ingredientDao()
+                ) as T
+            }
+            modelClass.isAssignableFrom(MenuViewModel::class.java) -> {
+                MenuViewModel(
+                    appDatabase.menuItemDao(),
+                    appDatabase.menuRecipeDao(),
+                    appDatabase.ingredientDao()
+                ) as T
+            }
+            modelClass.isAssignableFrom(InventoryViewModel::class.java) -> {
+                InventoryViewModel(appDatabase.ingredientDao()) as T
+            }
+            modelClass.isAssignableFrom(OrderViewModel::class.java) -> {
+                OrderViewModel(
+                    appDatabase.saleDao(),
+                    appDatabase.saleItemDao(),
+                    appDatabase.saleItemCustomizationDao()
+                ) as T
+            }
+            modelClass.isAssignableFrom(SalesViewModel::class.java) -> {
+                SalesViewModel(
+                    appDatabase.saleDao(),
+                    appDatabase.saleItemDao(),
+                    appDatabase.saleItemCustomizationDao()
+                ) as T
+            }
+            else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
-        if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return SettingsViewModel(SyncManager(appDatabase, context), appDatabase.settingDao()) as T
-        }
-        if (modelClass.isAssignableFrom(AddOrderViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return AddOrderViewModel(
-                appDatabase.menuItemDao(),
-                appDatabase.menuRecipeDao(),
-                appDatabase.ingredientDao()
-            ) as T
-        }
-        if (modelClass.isAssignableFrom(MenuViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return MenuViewModel(
-                appDatabase.menuItemDao(),
-                appDatabase.menuRecipeDao(),
-                appDatabase.ingredientDao()
-            ) as T
-        }
-        if (modelClass.isAssignableFrom(InventoryViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return InventoryViewModel(appDatabase.ingredientDao()) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

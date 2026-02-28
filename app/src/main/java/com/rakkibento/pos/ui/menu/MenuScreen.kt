@@ -31,10 +31,11 @@ fun MenuScreen(
     viewModel: MenuViewModel,
     onNavigateToSettings: () -> Unit = {},
     onNavigateToDashboard: () -> Unit = {},
-    onNavigateToInventory: () -> Unit,
-    onNavigateToMenu: () -> Unit
+    onNavigateToInventory: () -> Unit = {},
+    onNavigateToOrders: () -> Unit = {},
+    onNavigateToMenu: () -> Unit = {},
+    onNavigateToSales: () -> Unit = {}
 ) {
-    val lightGrayBg = Color(0xFFF8F9FA)
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
 
     var selectedCategory by remember { mutableStateOf("Bento Bowls") }
@@ -66,6 +67,9 @@ fun MenuScreen(
                         onNavigateToSettings = onNavigateToSettings,
                         onNavigateToDashboard = onNavigateToDashboard,
                         onNavigateToInventory = onNavigateToInventory,
+                        onNavigateToOrders = onNavigateToOrders,
+                        onNavigateToMenu = onNavigateToMenu,
+                        onNavigateToSales = onNavigateToSales,
                         userIsAdmin = userIsAdmin
                     )
                 }
@@ -201,6 +205,9 @@ fun Sidebar(
     onNavigateToSettings: () -> Unit,
     onNavigateToDashboard: () -> Unit,
     onNavigateToInventory: () -> Unit,
+    onNavigateToOrders: () -> Unit,
+    onNavigateToMenu: () -> Unit,
+    onNavigateToSales: () -> Unit,
     userIsAdmin: Boolean
 ) {
     Column(
@@ -211,10 +218,10 @@ fun Sidebar(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         NavigationItem("Dashboard", Icons.Default.Home, false, onClick = onNavigateToDashboard)
-        NavigationItem("Menu", Icons.Default.Book, true)
-        NavigationItem("Orders", Icons.Default.ListAlt, false)
+        NavigationItem("Menu", Icons.Default.Book, true, onClick = onNavigateToMenu)
+        NavigationItem("Orders", Icons.Default.ListAlt, false, onClick = onNavigateToOrders)
         NavigationItem("Inventory", Icons.Default.Storage, false, onClick = onNavigateToInventory)
-        NavigationItem("Sales", Icons.Default.TrendingUp, false)
+        NavigationItem("Sales", Icons.Default.TrendingUp, false, onClick = onNavigateToSales)
         NavigationItem("Settings", Icons.Default.Settings, false, onClick = onNavigateToSettings)
 
         if (userIsAdmin) {
