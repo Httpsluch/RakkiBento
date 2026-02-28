@@ -3,7 +3,6 @@ package com.rakkibento.pos
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,7 +17,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.local.entities.UserSessionEntity
 import com.rakkibento.pos.data.sync.SyncManager
-import com.rakkibento.pos.data.sync.SyncTestRunner
+import com.rakkibento.pos.data.sync.SyncAutoRunner
 import com.rakkibento.pos.ui.PosViewModelFactory
 import com.rakkibento.pos.ui.auth.LoginScreen
 import com.rakkibento.pos.ui.auth.LoginViewModel
@@ -28,10 +27,12 @@ import com.rakkibento.pos.ui.settings.SettingsViewModel
 import com.rakkibento.pos.ui.menu.MenuScreen
 import com.rakkibento.pos.ui.add_order.AddOrderScreen
 import com.rakkibento.pos.ui.add_order.AddOrderViewModel
+import com.rakkibento.pos.ui.inventory.InventoryScreen
+import com.rakkibento.pos.ui.inventory.InventoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
 import com.rakkibento.pos.ui.theme.RakkiBentoTheme
+import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     @SuppressLint("HardwareIds")
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity() {
         val viewModelFactory = PosViewModelFactory(database, this)
 
         // Start automatic sync on startup
-        SyncTestRunner.startAutoSync(this)
+        SyncAutoRunner.startAutoSync(this)
 
         val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
 
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
                 var showSettings by remember { mutableStateOf(false) }
                 var showAddOrder by remember { mutableStateOf(false) }
                 var showMenu by remember { mutableStateOf(false) }
+                var showInventory by remember { mutableStateOf(false) }
                 var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
                 var currentUserName by remember { mutableStateOf("") }
                 var userRole by remember { mutableStateOf("") }
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
                 val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
                 val addOrderViewModel: AddOrderViewModel = viewModel(factory = viewModelFactory)
                 val menuViewModel: MenuViewModel = viewModel(factory = viewModelFactory)
+                val inventoryViewModel: InventoryViewModel = viewModel(factory = viewModelFactory)
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
@@ -79,9 +82,15 @@ class MainActivity : ComponentActivity() {
                                         userRole = user?.role ?: "Unknown"
                                         isLoggedIn = true
 
+                                        var newId: String
+                                        do {
+                                            newId = FirebaseUUIDGenerator.generateFirestoreId()
+                                            val alreadyExists = sessionDao.isUidTaken(newId)
+                                        } while(alreadyExists)
+
                                         sessionDao.insertOrUpdate(
                                             UserSessionEntity(
-                                                sessionId = UUID.randomUUID().toString(),
+                                                sessionId = newId,
                                                 firebaseUid = firebaseUid,
                                                 loginTime = System.currentTimeMillis(),
                                                 deviceId = deviceId,
@@ -108,6 +117,7 @@ class MainActivity : ComponentActivity() {
                                                 syncManager.syncAll()
                                                 showSettings = false
                                                 showMenu = false
+                                                showInventory = false
                                             }
                                         }
                                     }
@@ -125,7 +135,25 @@ class MainActivity : ComponentActivity() {
                                 userName = currentUserName,
                                 userRole = userRole,
                                 onNavigateToSettings = { showSettings = true },
-                                onNavigateToDashboard = { showMenu = false }
+                                onNavigateToDashboard = { showMenu = false },
+                                onNavigateToMenu = { /* already here */ },
+                                onNavigateToInventory = { 
+                                    showMenu = false
+                                    showInventory = true 
+                                }
+                            )
+                        } else if (showInventory) {
+                            InventoryScreen(
+                                viewModel = inventoryViewModel,
+                                userName = currentUserName,
+                                userRole = userRole,
+                                onNavigateToSettings = { showSettings = true },
+                                onNavigateToDashboard = { showInventory = false },
+                                onNavigateToMenu = {
+                                    showInventory = false
+                                    showMenu = true
+                                },
+                                onNavigateToInventory = { /* already here */ }
                             )
                         } else {
                             DashboardScreen(
@@ -133,7 +161,8 @@ class MainActivity : ComponentActivity() {
                                 userRole = userRole,
                                 onNavigateToSettings = { showSettings = true },
                                 onNavigateToMenu = { showMenu = true },
-                                onNavigateToAddOrder = { showAddOrder = true }
+                                onNavigateToAddOrder = { showAddOrder = true },
+                                onNavigateToInventory = { showInventory = true }
                             )
                         }
                     }

@@ -1,0 +1,520 @@
+package com.rakkibento.pos.ui.inventory
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.rakkibento.pos.data.local.entities.IngredientEntity
+import java.text.SimpleDateFormat
+import java.util.*
+
+@Composable
+fun InventoryScreen(
+    userName: String,
+    userRole: String,
+    viewModel: InventoryViewModel,
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToDashboard: () -> Unit = {},
+    onNavigateToMenu: () -> Unit = {},
+    onNavigateToInventory: () -> Unit = {}
+) {
+    val userIsAdmin = userRole.equals("admin", ignoreCase = true)
+    val ingredients by viewModel.ingredients.collectAsState()
+    var showRestockDialog by remember { mutableStateOf(false) }
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
+        val isMobile = screenWidth < 600.dp
+        val isCompact = screenWidth < 900.dp
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            Header(userName = userName)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White)
+            ) {
+                // 1. Sidebar
+                if (!isMobile) {
+                    Sidebar(
+                        modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
+                        onNavigateToSettings = onNavigateToSettings,
+                        onNavigateToDashboard = onNavigateToDashboard,
+                        onNavigateToMenu = onNavigateToMenu,
+                        onNavigateToInventory = onNavigateToInventory,
+                        userIsAdmin = userIsAdmin
+                    )
+                }
+
+                // 2. Main Content
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFFf3f4f0))
+                        .padding(horizontal = if (isMobile) 16.dp else 24.dp).padding(top = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "INVENTORY",
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.Black
+                        )
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (userIsAdmin) {
+                                Button(
+                                    onClick = { showAddDialog = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                    shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                                ){
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Add", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            Button(
+                                onClick = { showRestockDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                shape = RoundedCornerShape(20.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("RESTOCK", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // Inventory Table
+                    Card(
+                        modifier = Modifier.fillMaxSize(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            // Table Header
+                            Surface(
+                                color = Color(0xFFf3f4f0),
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(
+                                        vertical = 12.dp,
+                                        horizontal = 24.dp
+                                    ),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        "Name",
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Start),
+                                        color = Color.Black
+                                    )
+                                    Text(
+                                        "Quantity",
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                        color = Color.Black
+                                    )
+                                    Text(
+                                        "Modified",
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.End),
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                items(ingredients) { ingredient ->
+                                    InventoryRow(ingredient)
+                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showRestockDialog) {
+        RestockDialog(
+            ingredients = ingredients,
+            onDismiss = { showRestockDialog = false },
+            onRestock = { id, qty ->
+                viewModel.restockIngredient(id, qty)
+                showRestockDialog = false
+            }
+        )
+    }
+
+    if (showAddDialog) {
+        AddIngredientDialog(
+            onDismiss = { showAddDialog = false },
+            onAdd = { name ->
+                viewModel.addIngredient(name)
+                showAddDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+fun InventoryRow(ingredient: IngredientEntity) {
+    val sdf = SimpleDateFormat("MM/dd/yyyy h:mm a", Locale.getDefault())
+    val modifiedDate = sdf.format(Date(ingredient.lastUpdated))
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp, horizontal = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            ingredient.name,
+            modifier = Modifier.weight(1f),
+            color = Color.Black
+        )
+        Text(
+            "${ingredient.stockQty.toInt()}", 
+            modifier = Modifier.weight(1f), 
+            style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            color = Color.Black
+        )
+        Text(
+            modifiedDate, 
+            modifier = Modifier.weight(1f), 
+            style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.End),
+            color = Color.Black,
+            fontSize = 12.sp
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RestockDialog(
+    ingredients: List<IngredientEntity>,
+    onDismiss: () -> Unit,
+    onRestock: (String, Double) -> Unit
+) {
+    var selectedIngredient by remember { mutableStateOf<IngredientEntity?>(null) }
+    var quantityText by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Restock Item", fontWeight = FontWeight.Black, fontSize = 20.sp, color = Color.Black)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black)
+                    }
+                }
+
+                Text("Item", fontWeight = FontWeight.Bold, color = Color.Black)
+                
+                ExposedDropdownMenuBox(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = !expanded },
+                    modifier = Modifier.background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp))
+                ) {
+                    OutlinedTextField(
+                        value = selectedIngredient?.name ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        placeholder = { Text("Select Ingredient") },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                            focusedTextColor = Color.Black,
+                            unfocusedTextColor = Color.Black,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTrailingIconColor = Color.Black,
+                            unfocusedTrailingIconColor = Color.Black
+                        )
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        modifier = Modifier.background(Color.White).heightIn(max = 250.dp)
+
+                    ) {
+                        ingredients.forEach { ingredient ->
+                            DropdownMenuItem(
+                                text = { Text(ingredient.name, color = Color.Black) },
+                                onClick = {
+                                    selectedIngredient = ingredient
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black)
+                OutlinedTextField(
+                    value = quantityText,
+                    onValueChange = { if (it.all { char -> char.isDigit() }) quantityText = it },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
+                    placeholder = { Text("Enter quantity")},
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedTrailingIconColor = Color.Black,
+                        unfocusedTrailingIconColor = Color.Black
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    onClick = {
+                        val qty = quantityText.toDoubleOrNull() ?: 0.0
+                        if (selectedIngredient != null && qty > 0) {
+                            onRestock(selectedIngredient!!.firebaseId, qty)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Text("Restock", fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddIngredientDialog(
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit
+) {
+    var nameText by remember { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Add New Ingredient", fontWeight = FontWeight.Black, fontSize = 20.sp, color = Color.Black)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black)
+                    }
+                }
+
+                Text("Ingredient Name", fontWeight = FontWeight.Bold, color = Color.Black)
+                OutlinedTextField(
+                    value = nameText,
+                    onValueChange = { nameText = it },
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
+                    placeholder = { Text("Enter ingredient name")},
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    onClick = {
+                        if (nameText.isNotBlank()) {
+                            onAdd(nameText)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Text("Add Ingredient", fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Sidebar(
+    modifier: Modifier = Modifier,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToDashboard: () -> Unit,
+    onNavigateToMenu: () -> Unit,
+    onNavigateToInventory: () -> Unit,
+    userIsAdmin: Boolean
+) {
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        NavigationItem("Dashboard", Icons.Default.Home, false, onClick = onNavigateToDashboard)
+        NavigationItem("Menu", Icons.Default.Book, false, onClick = onNavigateToMenu)
+        NavigationItem("Orders", Icons.Default.ListAlt, false)
+        NavigationItem("Inventory", Icons.Default.Storage, true, onClick = onNavigateToInventory)
+        NavigationItem("Sales", Icons.Default.TrendingUp, false)
+        NavigationItem("Settings", Icons.Default.Settings, false, onClick = onNavigateToSettings)
+
+        if (userIsAdmin) {
+            NavigationItem("Admin Panel", Icons.Default.AdminPanelSettings, false)
+        }
+        
+        Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun NavigationItem(
+    label: String,
+    icon: ImageVector,
+    isActive: Boolean,
+    onClick: () -> Unit = {}
+) {
+    val brandOrange = Color(0xFFFF751F)
+    val contentColor = if (isActive) brandOrange else Color.Gray
+    val bgColor = if (isActive) Color(0xFFFFE5B4).copy(alpha = 0.5f) else Color.Transparent
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+fun Header(userName: String) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth(),
+        color = Color.White
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "RAKKI BENTO",
+                fontWeight = FontWeight.Black,
+                color = Color(0xFFFF751F),
+                fontSize = 24.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = Color(0xFFFF751F),
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = userName,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 18.sp
+                )
+            }
+        }
+    }
+    HorizontalDivider(
+        thickness = 2.dp,
+        color = Color.LightGray
+    )
+}

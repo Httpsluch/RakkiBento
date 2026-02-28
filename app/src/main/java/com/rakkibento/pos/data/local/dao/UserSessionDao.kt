@@ -28,4 +28,7 @@ interface UserSessionDao {
 
     @Query("UPDATE user_sessions SET last_synced = :timestamp WHERE session_id = :sessionId")
     suspend fun updateLastSynced(sessionId: String, timestamp: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM user_sessions WHERE firebase_uid = :uid)")
+    suspend fun isUidTaken(uid: String): Boolean
 }

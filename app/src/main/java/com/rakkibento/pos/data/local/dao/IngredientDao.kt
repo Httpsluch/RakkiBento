@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface IngredientDao {
-    @Query("SELECT * FROM ingredients WHERE is_active = 1 ORDER BY name ASC")
+    @Query("SELECT * FROM ingredients WHERE is_active = 1 ORDER BY name COLLATE NOCASE ASC")
     fun getAllActiveIngredients(): Flow<List<IngredientEntity>>
 
     @Query("SELECT * FROM ingredients WHERE firebase_id = :firebaseId LIMIT 1")
@@ -29,4 +29,7 @@ interface IngredientDao {
 
     @Query("UPDATE ingredients SET last_synced = :timestamp WHERE firebase_id = :firebaseId")
     suspend fun updateLastSynced(firebaseId: String, timestamp: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM ingredients WHERE firebase_id = :id)")
+    suspend fun isIngredientIdTaken(id: String): Boolean
 }

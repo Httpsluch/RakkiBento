@@ -8,6 +8,7 @@ import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.sync.SyncManager
 import com.rakkibento.pos.ui.add_order.AddOrderViewModel
 import com.rakkibento.pos.ui.auth.LoginViewModel
+import com.rakkibento.pos.ui.inventory.InventoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
 import com.rakkibento.pos.ui.settings.SettingsViewModel
 
@@ -37,6 +38,10 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                 appDatabase.menuRecipeDao(),
                 appDatabase.ingredientDao()
             ) as T
+        }
+        if (modelClass.isAssignableFrom(InventoryViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return InventoryViewModel(appDatabase.ingredientDao()) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

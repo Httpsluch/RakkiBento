@@ -62,6 +62,9 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
             syncActivityLogs()
             syncDailyReports()
 
+            // Mark database as synced in settings
+            database.settingDao().markDatabaseAsSynced(System.currentTimeMillis())
+
             _syncStatus.value = SyncStatus.IDLE
             Log.d(TAG, "Full synchronization completed successfully.")
         } catch (e: Exception) {

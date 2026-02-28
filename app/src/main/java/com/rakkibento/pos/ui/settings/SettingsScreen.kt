@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -52,6 +53,7 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color.White)
                 .padding(padding)
                 .padding(24.dp)
         ) {
@@ -59,7 +61,7 @@ fun SettingsScreen(
                 text = "Cloud Synchronization",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.DarkGray
+                color = Color.Black
             )
             
             Spacer(modifier = Modifier.height(8.dp))
@@ -84,7 +86,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Manual Sync", fontWeight = FontWeight.Bold)
+                        Text("Manual Sync", fontWeight = FontWeight.Bold, color = Color.Black)
                         val statusText = when(syncState) {
                             is SyncState.Syncing -> "Syncing data..."
                             is SyncState.Success -> "Sync complete!"

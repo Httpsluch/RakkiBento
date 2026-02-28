@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.SettingDao
 import com.rakkibento.pos.data.sync.SyncManager
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -26,19 +29,16 @@ class SettingsViewModel(
 
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
-    private val _lastSyncDate = MutableStateFlow<String?>("Never")
-    val lastSyncDate: StateFlow<String?> = _lastSyncDate.asStateFlow()
 
-    init {
-        loadLastSyncTime()
-    }
-
-    private fun loadLastSyncTime() {
-        viewModelScope.launch {
-            val setting = settingDao.getSetting("database_synced")
-            setting?.lastSynced?.let { _lastSyncDate.value = formatTimestamp(it) }
+    val lastSyncDate: StateFlow<String?> = settingDao.observeSetting("database_synced")
+        .map { setting ->
+            setting?.lastSynced?.let { formatTimestamp(it) } ?: "Never"
         }
-    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = "Never"
+        )
 
     fun syncNow() {
         viewModelScope.launch {
@@ -52,8 +52,7 @@ class SettingsViewModel(
                 // 2. Perform synchronization
                 syncManager.syncAll()
                 
-                // 3. Update local display (fetching the result from DAO)
-                loadLastSyncTime()
+                // 3. Update state
                 _syncState.value = SyncState.Success
             } catch (e: Exception) {
                 _syncState.value = SyncState.Error(e.message ?: "Unknown error")

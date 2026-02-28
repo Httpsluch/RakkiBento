@@ -46,21 +46,11 @@ fun AddOrderScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F9FA))
+            .background(Color.White)
     ) {
         // Top Header (Fixed)
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    val strokeWidth = 1.dp.toPx()
-                    drawLine(
-                        color = Color.LightGray,
-                        start = Offset(0f, size.height),
-                        end = Offset(size.width, size.height),
-                        strokeWidth = strokeWidth
-                    )
-                },
+            modifier = Modifier.fillMaxWidth(),
             color = Color.White
         ) {
             Row(
@@ -82,16 +72,22 @@ fun AddOrderScreen(
                 )
             }
         }
+        HorizontalDivider(
+            thickness = 2.dp,
+            color = Color.LightGray
+        )
 
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(horizontal = 16.dp)
+                .padding(top = 16.dp)
+                .background(Color(0xFFf8fbf4), shape = RoundedCornerShape(12.dp)),
             horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // Left Content (Grid is the only scrollable part)
             Column(
-                modifier = Modifier.weight(2.5f)
+                modifier = Modifier.weight(2.5f).padding(horizontal = 24.dp).padding(top = 24.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -101,14 +97,15 @@ fun AddOrderScreen(
                     Text(
                         text = "NEW ORDER",
                         fontSize = 32.sp,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Black,
+                        color = Color.Black
                     )
                     Button(
                         onClick = onBack,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("CANCEL", fontWeight = FontWeight.Bold)
+                        Text("CANCEL", fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
 
@@ -157,7 +154,7 @@ fun CategoryChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
         Text(
             text = label,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = if (isSelected) Color.White else Color.Gray,
+            color = if (isSelected) Color.White else Color.Black,
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp
         )
@@ -170,7 +167,7 @@ fun MenuItemCard(item: MenuItemEntity) {
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
     ) {
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -188,8 +185,8 @@ fun MenuItemCard(item: MenuItemEntity) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = if (item.name.length > 20) item.name.take(20) + "..." else item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(text = if (item.name.length > 18) item.name.take(18) + "..." else item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -199,20 +196,26 @@ fun MenuItemCard(item: MenuItemEntity) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(
-                        onClick = { },
-                        modifier = Modifier.size(32.dp).background(Color(0xFFE21A22), CircleShape)
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .background(Color(0xFFE21A22), CircleShape)
+                            .clickable{},
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Remove, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Remove, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     
                     Text(text = "NONE ADDED", fontSize = 10.sp, color = Color.Gray)
 
-                    IconButton(
-                        onClick = { },
-                        modifier = Modifier.size(32.dp).background(Color(0xFF4CAF50), CircleShape)
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .background(Color(0xFF4CAF50), CircleShape)
+                            .clickable{},
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -228,7 +231,10 @@ fun MenuItemCard(item: MenuItemEntity) {
                 Surface(
                     color = color,
                     shape = CircleShape,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp)
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(24.dp)
                 ) {
                     Icon(
                         icon,
@@ -248,9 +254,11 @@ fun OrderSummarySection(modifier: Modifier = Modifier) {
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = modifier.fillMaxHeight()
+        modifier = modifier.fillMaxHeight().padding(16.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp).fillMaxSize()) {
+        Column(modifier = Modifier
+            .padding(20.dp)
+            .fillMaxSize()) {
             Text("Order Summary", fontWeight = FontWeight.Black, fontSize = 20.sp)
             
             Spacer(modifier = Modifier.height(16.dp))
@@ -275,7 +283,9 @@ fun OrderSummarySection(modifier: Modifier = Modifier) {
             
             Button(
                 onClick = { },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8CD36A)),
                 shape = RoundedCornerShape(28.dp)
             ) {
@@ -288,7 +298,9 @@ fun OrderSummarySection(modifier: Modifier = Modifier) {
 @Composable
 fun SummaryRow(label: String, value: String, color: Color = Color.Black, isBold: Boolean = false) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(text = label, color = color, fontWeight = if (isBold) FontWeight.Black else FontWeight.Normal)
