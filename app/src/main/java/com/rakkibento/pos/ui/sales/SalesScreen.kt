@@ -2,56 +2,28 @@ package com.rakkibento.pos.ui.sales
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ImportExport
-import androidx.compose.material.icons.filled.Inventory
-import androidx.compose.material.icons.filled.ListAlt
-import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-
+import com.rakkibento.pos.R
 
 @Composable
-fun SalesScreen (
+fun SalesScreen(
     userName: String,
     userRole: String,
     viewModel: SalesViewModel,
@@ -91,12 +63,15 @@ fun SalesScreen (
                     )
                 }
 
+                // 2. Main Content
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color(0xFFf3f4f0))
                         .padding(horizontal = if (isMobile) 16.dp else 24.dp)
+                        .padding(top = 12.dp)
                 ) {
+                    // Header Row: Title and Buttons
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -106,19 +81,18 @@ fun SalesScreen (
                             text = "SALES",
                             fontSize = 40.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color.Black,
-                            modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
+                            color = Color.Black
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Button(
                                 onClick = { },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFff751f)),
                                 shape = RoundedCornerShape(20.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                            ){
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         Icons.Default.Upload,
@@ -130,8 +104,6 @@ fun SalesScreen (
                                     Text("EXPORT .PDF", fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
-
-                            Spacer(modifier = Modifier.width(8.dp))
 
                             Button(
                                 onClick = { },
@@ -152,9 +124,157 @@ fun SalesScreen (
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        // Left Column: Summary Cards
+                        Column(
+                            modifier = Modifier.width(if (isCompact) 180.dp else 180.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SummaryCard(
+                                title = "Total Sales",
+                                value = "10k",
+                                subtext = "*Daily sales",
+                                containerColor = Color.White,
+                                contentColor = Color.Black
+                            )
+                            SummaryCard(
+                                title = "Total Orders",
+                                value = "50",
+                                subtext = "*Daily no. of orders",
+                                containerColor = Color(0xFFFFBD59),
+                                contentColor = Color.White
+                            )
+                            SummaryCard(
+                                title = "Items Sold",
+                                value = "100",
+                                subtext = "*Daily no. of items sold",
+                                containerColor = Color(0xFFE21A22),
+                                contentColor = Color.White
+                            )
+                        }
+
+                        // Right Card: Sales Table
+                        Card(
+                            modifier = Modifier.weight(1f).fillMaxHeight().padding(bottom = 24.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                // Date Selector
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { }
+                                ) {
+                                    Text(
+                                        "February 21, 2026",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
+                                }
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                // Table Header
+                                Surface(
+                                    color = Color(0xFFf3f4f0),
+                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 24.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black)
+                                        Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f), textAlign = TextAlign.Center, color = Color.Black)
+                                        Text("Total", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
+                                        Text("Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black)
+                                    }
+                                }
+
+                                // Table Content
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(vertical = 8.dp)
+                                ) {
+                                    items(5) { index ->
+                                        SalesRow(
+                                            orderNo = "#01",
+                                            items = listOf("1 Tonkatsu", "1 Gyudon", "1 Rice"),
+                                            total = "₱836.00",
+                                            time = "12:00 PM"
+                                        )
+                                        if (index < 4) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 24.dp),
+                                                color = Color.LightGray.copy(alpha = 0.5f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SummaryCard(
+    title: String,
+    value: String,
+    subtext: String,
+    containerColor: Color,
+    contentColor: Color
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = contentColor)
+            Text(value, fontSize = 56.sp, fontWeight = FontWeight.Black, color = contentColor)
+            Text(subtext, fontSize = 12.sp, fontStyle = FontStyle.Italic, color = contentColor)
+        }
+    }
+}
+
+@Composable
+fun SalesRow(
+    orderNo: String,
+    items: List<String>,
+    total: String,
+    time: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(orderNo, modifier = Modifier.weight(1f), color = Color.Black, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.weight(2f), horizontalAlignment = Alignment.CenterHorizontally) {
+            items.forEach { item ->
+                Text(item, color = Color.Black, fontSize = 14.sp)
+            }
+        }
+        Text(total, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontWeight = FontWeight.Bold)
+        Text(time, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 14.sp)
     }
 }
 
@@ -176,15 +296,15 @@ fun Sidebar(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        NavigationItem("Dashboard", Icons.Default.Dashboard, false, onClick = onNavigateToDashboard)
-        NavigationItem("Menu", Icons.Default.Book, false, onClick = onNavigateToMenu)
-        NavigationItem("Orders", Icons.Default.Receipt, false, onClick = onNavigateToOrders)
-        NavigationItem("Inventory", Icons.Default.Inventory, false, onClick = onNavigateToInventory)
-        NavigationItem("Sales", Icons.Default.BarChart, true, onClick = onNavigateToSales)
-        NavigationItem("Settings", Icons.Default.Settings, false, onClick = onNavigateToSettings)
+        NavigationItem("Dashboard", R.drawable.dashboard_icon, false, onClick = onNavigateToDashboard)
+        NavigationItem("Menu", R.drawable.menu_icon, false, onClick = onNavigateToMenu)
+        NavigationItem("Orders", R.drawable.order_icon, false, onClick = onNavigateToOrders)
+        NavigationItem("Inventory", R.drawable.inventory_icon, false, onClick = onNavigateToInventory)
+        NavigationItem("Sales", R.drawable.sales_icon, true, onClick = onNavigateToSales)
+        NavigationItem("Settings", R.drawable.settings_icon, false, onClick = onNavigateToSettings)
 
         if (userIsAdmin) {
-            NavigationItem("Admin Panel", Icons.Default.AdminPanelSettings, false)
+            NavigationItem("Admin Panel", R.drawable.ic_launcher_foreground, false)
         }
 
         Spacer(modifier = Modifier.weight(1f))
@@ -194,7 +314,7 @@ fun Sidebar(
 @Composable
 fun NavigationItem(
     label: String,
-    icon: ImageVector,
+    icon: Int,
     isActive: Boolean,
     onClick: () -> Unit = {}
 ) {
@@ -213,13 +333,19 @@ fun NavigationItem(
             modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(24.dp))
+            Icon(
+                painter = painterResource(id = icon),
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp)
+            )
             Spacer(modifier = Modifier.width(16.dp))
             Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Header(userName: String) {
     Surface(
@@ -240,12 +366,29 @@ fun Header(userName: String) {
                 fontSize = 24.sp
             )
 
-            Text(
-                text = userName,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 18.sp
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BadgedBox(
+                    badge = {
+                        Badge(containerColor = Color(0xFFFF751F)) {
+                            Text("5", color = Color.White)
+                        }
+                    }
+                ) {
+                    Icon(
+                        Icons.Default.Notifications,
+                        contentDescription = "Notifications",
+                        tint = Color(0xFFFF751F),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = userName,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 18.sp
+                )
+            }
         }
     }
     HorizontalDivider(

@@ -17,10 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.ui.add_order.CategoryChip
 
@@ -217,15 +218,15 @@ fun Sidebar(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        NavigationItem("Dashboard", Icons.Default.Home, false, onClick = onNavigateToDashboard)
-        NavigationItem("Menu", Icons.Default.Book, true, onClick = onNavigateToMenu)
-        NavigationItem("Orders", Icons.Default.ListAlt, false, onClick = onNavigateToOrders)
-        NavigationItem("Inventory", Icons.Default.Storage, false, onClick = onNavigateToInventory)
-        NavigationItem("Sales", Icons.Default.TrendingUp, false, onClick = onNavigateToSales)
-        NavigationItem("Settings", Icons.Default.Settings, false, onClick = onNavigateToSettings)
+        NavigationItem("Dashboard", R.drawable.dashboard_icon, false, onClick = onNavigateToDashboard)
+        NavigationItem("Menu", R.drawable.menu_icon, true, onClick = onNavigateToMenu)
+        NavigationItem("Orders", R.drawable.order_icon, false, onClick = onNavigateToOrders)
+        NavigationItem("Inventory", R.drawable.inventory_icon, false, onClick = onNavigateToInventory)
+        NavigationItem("Sales", R.drawable.sales_icon, false, onClick = onNavigateToSales)
+        NavigationItem("Settings", R.drawable.settings_icon, false, onClick = onNavigateToSettings)
 
         if (userIsAdmin) {
-            NavigationItem("Admin Panel", Icons.Default.AdminPanelSettings, false)
+            NavigationItem("Admin Panel", R.drawable.ic_launcher_foreground, false)
         }
 
         Spacer(modifier = Modifier.weight(1f))
@@ -235,7 +236,7 @@ fun Sidebar(
 @Composable
 fun NavigationItem(
     label: String,
-    icon: ImageVector,
+    icon: Int,
     isActive: Boolean,
     onClick: () -> Unit = {}
 ) {
@@ -254,7 +255,12 @@ fun NavigationItem(
             modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(24.dp))
+            Icon(
+                painter = painterResource(id = icon),
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp)
+            )
             Spacer(modifier = Modifier.width(16.dp))
             Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
