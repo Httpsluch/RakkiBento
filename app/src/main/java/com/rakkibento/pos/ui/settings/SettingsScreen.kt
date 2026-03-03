@@ -90,9 +90,15 @@ fun SettingsScreen(
                         val statusText = when(syncState) {
                             is SyncState.Syncing -> "Syncing data..."
                             is SyncState.Success -> "Sync complete!"
+                            is SyncState.NoInternet -> "No internet connection"
                             else -> "Last synced: $lastSyncDate"
                         }
-                        Text(statusText, fontSize = 12.sp, color = if (syncState is SyncState.Success) Color.Green else Color.Gray)
+                        val statusColor = when(syncState) {
+                            is SyncState.Success -> Color.Green
+                            is SyncState.NoInternet -> Color.Red
+                            else -> Color.Gray
+                        }
+                        Text(statusText, fontSize = 12.sp, color = statusColor)
                     }
                     
                     Button(

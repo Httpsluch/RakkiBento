@@ -106,7 +106,11 @@ class MainActivity : ComponentActivity() {
                                             )
                                         )
                                         // Trigger sync after login to get latest data for the user
-                                        syncManager.syncAll()
+                                        try {
+                                            syncManager.syncAll()
+                                        } catch (e: Exception) {
+                                            // Ignore sync errors during offline login
+                                        }
                                     }
                                 }
                             )
@@ -122,7 +126,11 @@ class MainActivity : ComponentActivity() {
                                             sessionDao.getLastSessionForUser(uid)?.let { session ->
                                                 sessionDao.endSession(session.sessionId, System.currentTimeMillis())
                                                 // Sync after logout to push session data
-                                                syncManager.syncAll()
+                                                try {
+                                                    syncManager.syncAll()
+                                                } catch (e: Exception) {
+                                                    // Ignore sync errors during offline logout
+                                                }
                                                 showSettings = false
                                                 showMenu = false
                                                 showInventory = false

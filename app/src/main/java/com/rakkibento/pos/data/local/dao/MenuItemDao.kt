@@ -9,6 +9,9 @@ interface MenuItemDao {
     @Query("SELECT * FROM menu_items WHERE is_active = 1 ORDER BY sort_order ASC, name ASC")
     fun getAllActiveMenuItems(): Flow<List<MenuItemEntity>>
 
+    @Query("SELECT * FROM menu_items ORDER BY is_active DESC, sort_order ASC, name ASC")
+    fun getAllMenuItems(): Flow<List<MenuItemEntity>>
+
     @Query("SELECT * FROM menu_items WHERE firebase_id = :firebaseId LIMIT 1")
     suspend fun getMenuItemByFirebaseId(firebaseId: String): MenuItemEntity?
 
@@ -23,6 +26,9 @@ interface MenuItemDao {
 
     @Query("UPDATE menu_items SET is_active = 0 WHERE firebase_id = :firebaseId")
     suspend fun archiveMenuItem(firebaseId: String)
+
+    @Query("UPDATE menu_items SET is_active = 1 WHERE firebase_id = :firebaseId")
+    suspend fun activateMenuItem(firebaseId: String)
 
     @Query("SELECT * FROM menu_items WHERE last_synced IS NULL OR last_updated > last_synced")
     suspend fun getUnsyncedMenuItems(): List<MenuItemEntity>

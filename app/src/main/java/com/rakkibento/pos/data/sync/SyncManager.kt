@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import androidx.work.Data
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
@@ -13,6 +16,7 @@ import com.google.firebase.firestore.firestore
 import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.local.dao.SaleDao
 import com.rakkibento.pos.data.local.entities.*
+import com.rakkibento.pos.utils.ImageDownloadWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,7 +50,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         if (!isNetworkAvailable()) {
             Log.d(TAG, "Syncing is paused. No internet connection.")
             _syncStatus.value = SyncStatus.PAUSED
-            return
+            throw Exception("No internet connection")
         }
 
         _syncStatus.value = SyncStatus.SYNCING
@@ -70,13 +74,14 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         } catch (e: Exception) {
             _syncStatus.value = SyncStatus.ERROR
             Log.e(TAG, "Full synchronization failed: ${e.message}", e)
+            throw e
         }
     }
 
     private suspend fun syncSales() {
         val saleDao = database.saleDao()
         val salesCollection = firestore.collection("sales")
-        val unsyncedSales = saleDao.getUnsyncedSales() // Assumes this method exists
+        val unsyncedSales = saleDao.getUnsyncedSales() 
 
         for (sale in unsyncedSales) {
             val saleItems = saleDao.getSaleItemsForSale(sale.saleId)
@@ -94,40 +99,40 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
             )
 
             salesCollection.document(sale.saleId).set(saleMap, SetOptions.merge()).await()
-            saleDao.markAsSynced(sale.saleId, System.currentTimeMillis()) // Assumes this method exists
+            saleDao.markAsSynced(sale.saleId, System.currentTimeMillis()) 
         }
     }
 
     private suspend fun syncInventoryMovements() {
         val inventoryDao = database.inventoryMovementDao()
         val inventoryCollection = firestore.collection("inventory_movements")
-        val unsyncedMovements = inventoryDao.getUnsyncedMovements() // Assumes this exists
+        val unsyncedMovements = inventoryDao.getUnsyncedMovements() 
 
         for (movement in unsyncedMovements) {
             inventoryCollection.document(movement.movementId).set(movement, SetOptions.merge()).await()
-            inventoryDao.markAsSynced(movement.movementId, System.currentTimeMillis()) // Assumes this exists
+            inventoryDao.markAsSynced(movement.movementId, System.currentTimeMillis()) 
         }
     }
 
     private suspend fun syncActivityLogs() {
         val activityLogDao = database.activityLogDao()
         val logsCollection = firestore.collection("activity_logs")
-        val unsyncedLogs = activityLogDao.getUnsyncedLogs() // Assumes this exists
+        val unsyncedLogs = activityLogDao.getUnsyncedLogs() 
 
         for (log in unsyncedLogs) {
             logsCollection.document(log.logId).set(log, SetOptions.merge()).await()
-            activityLogDao.markAsSynced(log.logId, System.currentTimeMillis()) // Assumes this exists
+            activityLogDao.markAsSynced(log.logId, System.currentTimeMillis()) 
         }
     }
 
     private suspend fun syncDailyReports() {
         val dailyReportDao = database.dailyReportDao()
         val reportsCollection = firestore.collection("daily_reports")
-        val unsyncedReports = dailyReportDao.getUnsyncedReports() // Assumes this exists
+        val unsyncedReports = dailyReportDao.getUnsyncedReports() 
 
         for (report in unsyncedReports) {
             reportsCollection.document(report.reportId).set(report, SetOptions.merge()).await()
-            dailyReportDao.markAsSynced(report.reportId, System.currentTimeMillis()) // Assumes this exists
+            dailyReportDao.markAsSynced(report.reportId, System.currentTimeMillis()) 
         }
     }
     private suspend fun syncUsers() {
@@ -257,18 +262,26 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
             val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: 0L
             val local = itemDao.getMenuItemByFirebaseId(id)
             
+            val imageUrl = doc.getString("image_url")
+
             if (local == null || remoteLastUpdated > local.lastUpdated) {
-                itemDao.insertOrUpdate(MenuItemEntity(
+                val updatedItem = MenuItemEntity(
                     firebaseId = id,
                     name = doc.getString("name") ?: "",
                     category = doc.getString("category"),
                     price = doc.getDouble("price") ?: 0.0,
                     isActive = if (doc.getBoolean("is_active") == true) 1 else 0,
                     sortOrder = doc.getLong("sort_order")?.toInt(),
-                    imagePath = null,
+                    imageUrl = imageUrl,
+                    imagePath = local?.imagePath, 
                     lastUpdated = remoteLastUpdated,
                     lastSynced = System.currentTimeMillis()
-                ))
+                )
+                itemDao.insertOrUpdate(updatedItem)
+                
+                if (!imageUrl.isNullOrBlank()) {
+                   triggerImageDownload(id, imageUrl)
+                }
 
                 val recipesSnapshot = itemsCollection.document(id).collection("recipes").get().await()
                 for (recipeDoc in recipesSnapshot.documents) {
@@ -294,6 +307,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                     "price" to item.price,
                     "is_active" to (item.isActive == 1),
                     "sort_order" to item.sortOrder,
+                    "image_url" to item.imageUrl,
                     "last_updated" to Timestamp(Date(item.lastUpdated))
                 )
                 itemsCollection.document(item.firebaseId).set(map, SetOptions.merge()).await()
@@ -310,6 +324,20 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                 itemDao.updateLastSynced(item.firebaseId, System.currentTimeMillis())
             }
         }
+    }
+
+    private fun triggerImageDownload(firebaseId: String, imageUrl: String) {
+        val workManager = WorkManager.getInstance(context)
+        val inputData = Data.Builder()
+            .putString("firebase_id", firebaseId)
+            .putString("image_url", imageUrl)
+            .build()
+
+        val downloadRequest = OneTimeWorkRequestBuilder<ImageDownloadWorker>()
+            .setInputData(inputData)
+            .build()
+
+        workManager.enqueue(downloadRequest)
     }
 
     private suspend fun syncSettings() {

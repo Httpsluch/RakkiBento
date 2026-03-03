@@ -17,7 +17,8 @@ data class MenuItemEntity(
     val name: String,
     val price: Double,
     val category: String?,
-    @ColumnInfo(name = "image_path") val imagePath: String?, // Store local file path here
+    @ColumnInfo(name = "image_url") val imageUrl: String?, // Cloudinary URL
+    @ColumnInfo(name = "image_path") val imagePath: String?, // Local file path
     @ColumnInfo(name = "is_active") val isActive: Int = 1,
     @ColumnInfo(name = "sort_order") val sortOrder: Int? = null,
     @ColumnInfo(name = "last_updated") val lastUpdated: Long,

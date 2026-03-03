@@ -1,4 +1,3 @@
-
 package com.rakkibento.pos.ui.settings
 
 import androidx.lifecycle.ViewModel
@@ -19,6 +18,7 @@ sealed class SyncState {
     object Idle : SyncState()
     object Syncing : SyncState()
     object Success : SyncState()
+    object NoInternet : SyncState()
     data class Error(val message: String) : SyncState()
 }
 
@@ -45,17 +45,24 @@ class SettingsViewModel(
             _syncState.value = SyncState.Syncing
 
             try {
-                // 1. Prepare local setting for sync (last_updated > last_synced)
-                val currentTimestamp = System.currentTimeMillis()
-                settingDao.prepareForSync(currentTimestamp)
+                // 1. Perform synchronization
+                val result = syncManager.syncAll()
                 
-                // 2. Perform synchronization
-                syncManager.syncAll()
+                // 2. Update state based on SyncManager's internal status check or result
+                // Note: SyncManager returns Unit but we can check its internal status if needed
+                // or just rely on Exception handling. However, SyncManager handles its own connection check.
+                // Let's modify SyncManager or handle it here if it doesn't throw.
                 
-                // 3. Update state
+                // If syncManager didn't throw but didn't finish due to connection, 
+                // we should check a return value or connection here.
+                
                 _syncState.value = SyncState.Success
             } catch (e: Exception) {
-                _syncState.value = SyncState.Error(e.message ?: "Unknown error")
+                if (e.message?.contains("No internet", ignoreCase = true) == true) {
+                    _syncState.value = SyncState.NoInternet
+                } else {
+                    _syncState.value = SyncState.Error(e.message ?: "Unknown error")
+                }
             } finally {
                 kotlinx.coroutines.delay(3000)
                 _syncState.value = SyncState.Idle

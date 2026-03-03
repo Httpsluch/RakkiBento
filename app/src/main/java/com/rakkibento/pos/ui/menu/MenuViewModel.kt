@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class MenuViewModel(
     private val menuItemDao: MenuItemDao,
@@ -21,7 +22,7 @@ class MenuViewModel(
 ) : ViewModel() {
 
     val menuItems: StateFlow<List<MenuItemEntity>> = combine(
-        menuItemDao.getAllActiveMenuItems(),
+        menuItemDao.getAllMenuItems(),
         menuRecipeDao.getAllRecipes(),
         ingredientDao.getAllActiveIngredients()
     ) { items, recipes, ingredients ->
@@ -35,6 +36,22 @@ class MenuViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
     )
+
+    fun deleteMenuItems(ids: List<String>) {
+        viewModelScope.launch {
+            ids.forEach { id ->
+                menuItemDao.archiveMenuItem(id)
+            }
+        }
+    }
+
+    fun activateMenuItems(ids: List<String>) {
+        viewModelScope.launch {
+            ids.forEach { id ->
+                menuItemDao.activateMenuItem(id)
+            }
+        }
+    }
 
     private fun calculateStockStatus(
         recipes: List<MenuRecipeEntity>,
