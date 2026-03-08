@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.IngredientEntity
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -206,8 +207,8 @@ fun InventoryScreen(
     if (showAddDialog) {
         AddIngredientDialog(
             onDismiss = { showAddDialog = false },
-            onAdd = { name ->
-                viewModel.addIngredient(name)
+            onAdd = { name, qty ->
+                viewModel.addIngredient(name, qty)
                 showAddDialog = false
             }
         )
@@ -362,9 +363,19 @@ fun RestockDialog(
 @Composable
 fun AddIngredientDialog(
     onDismiss: () -> Unit,
-    onAdd: (String) -> Unit
+    onAdd: (String, Double) -> Unit
 ) {
     var nameText by remember { mutableStateOf("") }
+    var quantityText by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf("") }
+
+    // Clear error message after 5 seconds
+    LaunchedEffect(errorMsg) {
+        if (errorMsg.isNotBlank()) {
+            delay(5000)
+            errorMsg = ""
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -404,17 +415,50 @@ fun AddIngredientDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black)
+                OutlinedTextField(
+                    value = quantityText,
+                    onValueChange = { if (it.all { char -> char.isDigit() }) quantityText = it },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
+                    placeholder = { Text("Enter quantity")},
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedTrailingIconColor = Color.Black,
+                        unfocusedTrailingIconColor = Color.Black
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Button(
                     onClick = {
-                        if (nameText.isNotBlank()) {
-                            onAdd(nameText)
+                        val qty = quantityText.toDoubleOrNull() ?: 0.0
+                        if (nameText.isNotBlank() && qty != 0.0) {
+                            onAdd(nameText, qty)
+                        } else if (nameText.isBlank()) {
+                            errorMsg = "Please fill in the ingredient name."
+                        } else if (qty == 0.0) {
+                            errorMsg = "Please fill in the quantity."
+                        } else {
+                            errorMsg = "Something went wrong."
                         }
                     },
+
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                     shape = RoundedCornerShape(24.dp)
                 ) {
                     Text("Add Ingredient", fontWeight = FontWeight.Bold, color = Color.White)
+                }
+
+                if (errorMsg.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(errorMsg, fontWeight = FontWeight.Bold, color = Color.Red)
                 }
             }
         }

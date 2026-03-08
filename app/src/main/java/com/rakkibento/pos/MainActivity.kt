@@ -27,6 +27,8 @@ import com.rakkibento.pos.ui.settings.SettingsViewModel
 import com.rakkibento.pos.ui.menu.MenuScreen
 import com.rakkibento.pos.ui.add_order.AddOrderScreen
 import com.rakkibento.pos.ui.add_order.AddOrderViewModel
+import com.rakkibento.pos.ui.edit_menu.EditMenuScreen
+import com.rakkibento.pos.ui.edit_menu.EditMenuViewModel
 import com.rakkibento.pos.ui.inventory.InventoryScreen
 import com.rakkibento.pos.ui.inventory.InventoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 var showSettings by remember { mutableStateOf(false) }
                 var showAddOrder by remember { mutableStateOf(false) }
                 var showMenu by remember { mutableStateOf(false) }
+                var showEditMenu by remember { mutableStateOf<String?>(null) }
                 var showInventory by remember { mutableStateOf(false) }
                 var showOrders by remember { mutableStateOf(false) }
                 var showSales by remember { mutableStateOf(false) }
@@ -72,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
                 val addOrderViewModel: AddOrderViewModel = viewModel(factory = viewModelFactory)
                 val menuViewModel: MenuViewModel = viewModel(factory = viewModelFactory)
+                val editMenuViewModel: EditMenuViewModel = viewModel(factory = viewModelFactory)
                 val inventoryViewModel: InventoryViewModel = viewModel(factory = viewModelFactory)
                 val orderViewModel: OrderViewModel = viewModel(factory = viewModelFactory)
                 val salesViewModel: SalesViewModel = viewModel(factory = viewModelFactory)
@@ -148,6 +152,12 @@ class MainActivity : ComponentActivity() {
                                 onBack = { showAddOrder = false },
                                 viewModel = addOrderViewModel
                             )
+                        } else if (showEditMenu != null) {
+                            EditMenuScreen(
+                                viewModel = editMenuViewModel,
+                                menuItemId = showEditMenu!!,
+                                onBack = { showEditMenu = null }
+                            )
                         } else if (showMenu){
                             MenuScreen(
                                 viewModel = menuViewModel,
@@ -168,6 +178,7 @@ class MainActivity : ComponentActivity() {
                                     showSales = true
                                 },
                                 onNavigateToMenu = { /* already here */ },
+                                onNavigateToEditMenu = { showEditMenu = it }
                             )
                         } else if (showInventory) {
                             InventoryScreen(

@@ -4,29 +4,40 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.window.Dialog
+import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.StockStatus
-import com.rakkibento.pos.ui.PosViewModelFactory
+import java.util.Locale
 
 @Composable
 fun AddOrderScreen(
@@ -35,12 +46,27 @@ fun AddOrderScreen(
     viewModel: AddOrderViewModel
 ) {
     var selectedCategory by remember { mutableStateOf("Bento Bowls") }
-    val categories = listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks")
+    val categories = remember { listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks") }
 
     val menuItems by viewModel.menuItems.collectAsState()
+    val orderState by viewModel.orderUiState.collectAsState()
 
     val filteredItems = remember(selectedCategory, menuItems) {
         menuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true }
+    }
+
+    var showPaymentDialog by remember { mutableStateOf(false) }
+
+    if (showPaymentDialog && orderState.paymentMethod != null) {
+        PaymentDialog(
+            method = orderState.paymentMethod!!,
+            total = viewModel.getTotal(),
+            onDismiss = { showPaymentDialog = false },
+            onConfirm = { received, change ->
+                viewModel.setPaymentDetails(received, change)
+                showPaymentDialog = false
+            }
+        )
     }
 
     Column(
@@ -48,7 +74,7 @@ fun AddOrderScreen(
             .fillMaxSize()
             .background(Color.White)
     ) {
-        // Top Header (Fixed)
+        // Top Header
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = Color.White
@@ -72,10 +98,7 @@ fun AddOrderScreen(
                 )
             }
         }
-        HorizontalDivider(
-            thickness = 2.dp,
-            color = Color.LightGray
-        )
+        HorizontalDivider(thickness = 2.dp, color = Color.LightGray)
 
         Row(
             modifier = Modifier
@@ -85,7 +108,7 @@ fun AddOrderScreen(
                 .background(Color(0xFFf8fbf4), shape = RoundedCornerShape(12.dp)),
             horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // Left Content (Grid is the only scrollable part)
+            // Left Content
             Column(
                 modifier = Modifier.weight(2.5f).padding(horizontal = 24.dp).padding(top = 24.dp)
             ) {
@@ -94,14 +117,12 @@ fun AddOrderScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "NEW ORDER",
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.Black
-                    )
+                    Text("NEW ORDER", fontSize = 32.sp, fontWeight = FontWeight.Black, color = Color.Black)
                     Button(
-                        onClick = onBack,
+                        onClick = { 
+                            viewModel.clearOrder()
+                            onBack()
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -111,7 +132,6 @@ fun AddOrderScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Category Chips (Fixed)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     categories.forEach { category ->
                         CategoryChip(
@@ -124,7 +144,6 @@ fun AddOrderScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Scrollable Menu Grid
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -132,14 +151,377 @@ fun AddOrderScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(filteredItems) { item ->
-                        MenuItemCard(item)
+                        val quantity = orderState.items[item.firebaseId]?.quantity ?: 0
+                        MenuItemCard(
+                            item = item,
+                            quantity = quantity,
+                            onAdd = { viewModel.addItem(item) },
+                            onRemove = { viewModel.removeItem(item) }
+                        )
                     }
                 }
             }
 
-            // Right Content (Static Order Summary)
-            OrderSummarySection(modifier = Modifier.weight(1f))
+            // Right Content - Order Summary
+            OrderSummarySection(
+                modifier = Modifier.weight(1.2f),
+                orderState = orderState,
+                total = viewModel.getTotal(),
+                onServiceTypeChange = { viewModel.setServiceType(it) },
+                onPaymentMethodSelect = { viewModel.setPaymentMethod(it) },
+                onProceedToPayment = { showPaymentDialog = true }
+            )
         }
+    }
+}
+
+@Composable
+fun PaymentDialog(
+    method: PaymentMethod,
+    total: Double,
+    onDismiss: () -> Unit,
+    onConfirm: (Double, Double) -> Unit
+) {
+    var cashTendered by remember { mutableStateOf("") }
+    val change = remember(cashTendered, total) {
+        val tendered = cashTendered.toDoubleOrNull() ?: 0.0
+        if (tendered >= total) tendered - total else null
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.width(400.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(2.dp, Color.LightGray),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 18.dp).padding(top = 2.dp, bottom = 24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (method == PaymentMethod.CASH) "Cash Payment" else "QR Code Payment",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = Color.Black
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = null, tint = Color.Black)
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(top = 0.dp, bottom = 8.dp), thickness = 2.dp, color = Color(0xFFe6e7e2))
+
+                Column(
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                ){
+                    Text("Cash Tendered", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 18.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Using BasicTextField for custom 40dp height without clipping
+                    BasicTextField(
+                        value = cashTendered,
+                        onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) cashTendered = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
+                        textStyle = TextStyle(
+                            fontSize = 16.sp,
+                            color = Color.Black,
+                            textAlign = TextAlign.Start
+                        ),
+                        cursorBrush = SolidColor(Color.Black),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (cashTendered.isEmpty()) {
+                                    Text(
+                                        text = "Enter amount",
+                                        color = Color.Gray,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total", color = Color.Black)
+                        Text("₱${String.format(Locale.getDefault(), "%.2f", total)}", fontWeight = FontWeight.Bold, color = Color.Black)
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Change", color = Color.Black)
+                        Text(
+                            text = if (change != null) "₱${String.format(Locale.getDefault(), "%.2f", change)}" else "---",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = {
+                            val received = cashTendered.toDoubleOrNull() ?: 0.0
+                            if (received >= total) {
+                                onConfirm(received, received - total)
+                            }
+                        },
+                        modifier = Modifier.width(150.dp).height(40.dp).align(Alignment.CenterHorizontally),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFF751F),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFFfca168),
+                        ),
+                        shape = RoundedCornerShape(25.dp),
+                        enabled = change != null
+                    ) {
+                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OrderSummarySection(
+    modifier: Modifier,
+    orderState: OrderUiState,
+    total: Double,
+    onServiceTypeChange: (ServiceType) -> Unit,
+    onPaymentMethodSelect: (PaymentMethod) -> Unit,
+    onProceedToPayment: () -> Unit
+) {
+    val hasItems = orderState.items.isNotEmpty()
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxHeight().padding(vertical = 16.dp).padding(end = 16.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).fillMaxSize()) {
+            Text("Order #5000", fontWeight = FontWeight.Black, fontSize = 24.sp, color = Color.Black)
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Service Type Toggles
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ServiceButton(
+                    label = "DINE IN",
+                    isSelected = orderState.serviceType == ServiceType.DINE_IN,
+                    modifier = Modifier.weight(1f).height(35.dp),
+                    onClick = { onServiceTypeChange(ServiceType.DINE_IN) }
+                )
+                ServiceButton(
+                    label = "TAKE OUT",
+                    isSelected = orderState.serviceType == ServiceType.TAKE_OUT,
+                    modifier = Modifier.weight(1f).height(35.dp),
+                    onClick = { onServiceTypeChange(ServiceType.TAKE_OUT) }
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 8.dp), color = Color(0xFFe6e7e2))
+
+            Text("Order Summary", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
+            
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(orderState.items.values.toList()) { orderItem ->
+                    SummaryItemRow(orderItem.quantity, orderItem.menuItem.name, orderItem.menuItem.price * orderItem.quantity)
+                }
+            }
+            
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = Color(0xFFe6e7e2), thickness = 1.dp)
+            
+            SummaryRow("Total", "₱${String.format(Locale.getDefault(), "%.2f", total)}", isBold = true)
+
+            HorizontalDivider(modifier = Modifier.padding(top = 2.dp, bottom = 8.dp), color = Color(0xFFe6e7e2), thickness = 1.dp)
+            
+            Text("Payment Method", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PaymentMethodCard(
+                    label = "Cash",
+                    icon = Icons.Default.Payments,
+                    isSelected = orderState.paymentMethod == PaymentMethod.CASH,
+                    modifier = Modifier.weight(1f).height(70.dp),
+                    enabled = hasItems,
+                    onClick = { onPaymentMethodSelect(PaymentMethod.CASH) }
+                )
+                PaymentMethodCard(
+                    label = "QR Code",
+                    icon = Icons.Default.QrCodeScanner,
+                    isSelected = orderState.paymentMethod == PaymentMethod.QR_CODE,
+                    modifier = Modifier.weight(1f).height(70.dp),
+                    enabled = hasItems,
+                    onClick =  { onPaymentMethodSelect(PaymentMethod.QR_CODE) }
+                )
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            Button(
+                onClick = { onProceedToPayment() },
+                modifier = Modifier.fillMaxWidth().height(35.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF7ED957),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFF9cd981),
+                ),
+                shape = RoundedCornerShape(28.dp),
+                enabled = hasItems && orderState.paymentMethod != null
+            ) {
+                Text("Proceed to Payment", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+fun ServiceButton(label: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (isSelected) Color(0xFFFF751F) else Color.White
+        ),
+        shape = RoundedCornerShape(22.dp),
+        border = if (!isSelected) BorderStroke(1.dp, Color.LightGray) else null,
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Text(label, color = if (isSelected) Color.White else Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun PaymentMethodCard(
+    label: String, 
+    icon: androidx.compose.ui.graphics.vector.ImageVector, 
+    isSelected: Boolean, 
+    modifier: Modifier, 
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier
+            .height(80.dp)
+            .let { if (enabled) it.clickable { onClick() } else it },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (enabled) Color.White else Color(0xFFF5F5F5)
+        ),
+        border = BorderStroke(
+            if (isSelected) 2.dp else 1.dp, 
+            if (isSelected) Color(0xFFFF751F) else if (enabled) Color.LightGray else Color.Transparent
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(), 
+            horizontalAlignment = Alignment.CenterHorizontally, 
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                icon, 
+                contentDescription = null, 
+                tint = if (enabled) Color.Black else Color.Gray, 
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                label, 
+                fontSize = 12.sp, 
+                fontWeight = FontWeight.Bold, 
+                color = if (enabled) Color.Black else Color.Gray
+            )
+        }
+    }
+}
+
+@Composable
+fun SummaryItemRow(qty: Int, name: String, price: Double) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("$qty  $name", color = Color.Black)
+        Text("₱${String.format(Locale.getDefault(), "%.2f", price)}", color = Color.Black)
+    }
+}
+
+@Composable
+fun MenuItemCard(
+    item: MenuItemEntity,
+    quantity: Int,
+    onAdd: () -> Unit,
+    onRemove: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+    ) {
+        Box {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().height(120.dp).background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp)))
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(text = if (item.name.length > 18) item.name.take(18) + "..." else item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Box(modifier = Modifier.size(26.dp).background(Color(0xFFE21A22), CircleShape).clickable { onRemove() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Remove, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Text(text = if (quantity > 0) "$quantity ADDED" else "NONE ADDED", fontSize = 10.sp, color = if (quantity > 0) Color.Black else Color.Gray, fontWeight = if (quantity > 0) FontWeight.Bold else FontWeight.Normal)
+                    Box(modifier = Modifier.size(26.dp).background(Color(0xFF4CAF50), CircleShape).clickable { onAdd() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            val (icon, color, contentDescription) = when (item.stockStatus) {
+                StockStatus.LOW_STOCK -> Triple(R.drawable.warning_icon, Color(0xFFffbd59), "Low Stock")
+                StockStatus.NO_STOCK -> Triple(R.drawable.warning_icon, Color.Red, "No Stock")
+                else -> Triple(null, null, null)
+            }
+
+            if (icon != null && color != null && contentDescription != null) {
+                Surface(
+                    color = Color.White,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(26.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = icon),
+                        contentDescription = contentDescription,
+                        tint = color
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SummaryRow(label: String, value: String, isBold: Boolean = false) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = label, fontWeight = if (isBold) FontWeight.Black else FontWeight.Normal, color = Color.Black)
+        Text(text = value, fontWeight = if (isBold) FontWeight.Black else FontWeight.Normal, color = Color.Black)
     }
 }
 
@@ -151,159 +533,6 @@ fun CategoryChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
         border = if (!isSelected) BorderStroke(1.dp, Color.LightGray) else null,
         modifier = Modifier.clickable { onClick() }
     ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = if (isSelected) Color.White else Color.Black,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp
-        )
-    }
-}
-
-@Composable
-fun MenuItemCard(item: MenuItemEntity) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-    ) {
-        Box {
-            Column(modifier = Modifier.padding(12.dp)) {
-                // Image Placeholder
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp))
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(text = if (item.name.length > 18) item.name.take(18) + "..." else item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
-                    Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .background(Color(0xFFE21A22), CircleShape)
-                            .clickable{},
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Remove, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                    
-                    Text(text = "NONE ADDED", fontSize = 10.sp, color = Color.Gray)
-
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .background(Color(0xFF4CAF50), CircleShape)
-                            .clickable{},
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            // Low Stock Indicator
-            val (icon, color, contentDescription) = when (item.stockStatus) {
-                StockStatus.LOW_STOCK -> Triple(Icons.Default.Warning, Color(0xFFFFBD59), "Low Stock")
-                StockStatus.NO_STOCK -> Triple(Icons.Default.Warning, Color.Red, "No Stock")
-                else -> Triple(null, null, null)
-            }
-
-            if (icon != null && color != null && contentDescription != null) {
-                Surface(
-                    color = color,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(24.dp)
-                ) {
-                    Icon(
-                        icon,
-                        contentDescription = contentDescription,
-                        tint = Color.White,
-                        modifier = Modifier.padding(4.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun OrderSummarySection(modifier: Modifier = Modifier) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = modifier.fillMaxHeight().padding(16.dp)
-    ) {
-        Column(modifier = Modifier
-            .padding(20.dp)
-            .fillMaxSize()) {
-            Text("Order Summary", fontWeight = FontWeight.Black, fontSize = 20.sp)
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // Item List
-            SummaryRow("2  Katsu Curry", "₱178.00")
-            SummaryRow("1  Shanghai", "₱89.00")
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("Add ons", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            SummaryRow("1  Rice", "₱15.00")
-            
-            Spacer(modifier = Modifier.weight(1f))
-            
-            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray)
-            
-            SummaryRow("Cash Tendered", "₱200.00", Color.Gray)
-            SummaryRow("Total", "₱178.00", Color.Black, true)
-            SummaryRow("Change", "₱22.00", Color.Gray)
-            
-            Spacer(modifier = Modifier.height(20.dp))
-            
-            Button(
-                onClick = { },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8CD36A)),
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Text("Add Order", fontWeight = FontWeight.Black, fontSize = 18.sp, color = Color.White)
-            }
-        }
-    }
-}
-
-@Composable
-fun SummaryRow(label: String, value: String, color: Color = Color.Black, isBold: Boolean = false) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(text = label, color = color, fontWeight = if (isBold) FontWeight.Black else FontWeight.Normal)
-        Text(text = value, color = color, fontWeight = if (isBold) FontWeight.Black else FontWeight.Normal)
+        Text(text = label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = if (isSelected) Color.White else Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
     }
 }

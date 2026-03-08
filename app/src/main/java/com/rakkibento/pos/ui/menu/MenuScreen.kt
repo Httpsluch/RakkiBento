@@ -1,5 +1,8 @@
 package com.rakkibento.pos.ui.menu
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,16 +20,26 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
+import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.ui.add_order.CategoryChip
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -40,7 +53,7 @@ fun MenuScreen(
     onNavigateToOrders: () -> Unit = {},
     onNavigateToMenu: () -> Unit = {},
     onNavigateToSales: () -> Unit = {},
-    onNavigateToAddMenu: () -> Unit = {}
+    onNavigateToEditMenu: (String) -> Unit = {}
 ) {
     val userIsAdmin = remember(userRole) { userRole.equals("admin", ignoreCase = true) }
 
@@ -49,94 +62,19 @@ fun MenuScreen(
 
     val menuItems by viewModel.menuItems.collectAsState()
     
-    var isEditMode by remember { mutableStateOf(false) }
-    val selectedItemIds = remember { mutableStateListOf<String>() }
+    var showAddMenuDialog by remember { mutableStateOf(false) }
 
-    var localMenuItems by remember { mutableStateOf<List<MenuItemEntity>>(emptyList()) }
-
-    LaunchedEffect(menuItems, isEditMode) {
-        if (!isEditMode) {
-            localMenuItems = menuItems
-        }
+    val filteredActiveItems = remember(selectedCategory, menuItems) {
+        menuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true && it.isActive == 1 }
+    }
+    val filteredInactiveItems = remember(selectedCategory, menuItems) {
+        menuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true && it.isActive == 0 }
     }
 
-    var showSaveConfirmation by remember { mutableStateOf(false) }
-    var showCancelConfirmation by remember { mutableStateOf(false) }
-
-    val filteredActiveItems = remember(selectedCategory, localMenuItems) {
-        localMenuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true && it.isActive == 1 }
-    }
-    val filteredInactiveItems = remember(selectedCategory, localMenuItems) {
-        localMenuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true && it.isActive == 0 }
-    }
-
-    // Optimization: Use derivedStateOf for complex selection checks
-    val hasActiveSelected by remember {
-        derivedStateOf { 
-            localMenuItems.filter { selectedItemIds.contains(it.firebaseId) }.any { it.isActive == 1 }
-        }
-    }
-    val hasInactiveSelected by remember {
-        derivedStateOf { 
-            localMenuItems.filter { selectedItemIds.contains(it.firebaseId) }.any { it.isActive == 0 }
-        }
-    }
-
-    if (showSaveConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showSaveConfirmation = false },
-            title = { Text("Confirm Changes") },
-            text = { Text("Are you sure you want to push thru with the changes?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val toDeactivate = localMenuItems.filter { localItem ->
-                        val original = menuItems.find { it.firebaseId == localItem.firebaseId }
-                        localItem.isActive == 0 && original?.isActive == 1
-                    }.map { it.firebaseId }
-
-                    val toActivate = localMenuItems.filter { localItem ->
-                        val original = menuItems.find { it.firebaseId == localItem.firebaseId }
-                        localItem.isActive == 1 && original?.isActive == 0
-                    }.map { it.firebaseId }
-
-                    if (toDeactivate.isNotEmpty()) viewModel.deleteMenuItems(toDeactivate)
-                    if (toActivate.isNotEmpty()) viewModel.activateMenuItems(toActivate)
-
-                    isEditMode = false
-                    selectedItemIds.clear()
-                    showSaveConfirmation = false
-                }) {
-                    Text("YES")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSaveConfirmation = false }) {
-                    Text("NO")
-                }
-            }
-        )
-    }
-
-    if (showCancelConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showCancelConfirmation = false },
-            title = { Text("Revert Changes") },
-            text = { Text("Are you sure you want to revert all changes made during this edit?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    localMenuItems = menuItems
-                    selectedItemIds.clear()
-                    isEditMode = false
-                    showCancelConfirmation = false
-                }) {
-                    Text("YES")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCancelConfirmation = false }) {
-                    Text("NO")
-                }
-            }
+    if (showAddMenuDialog) {
+        AddMenuDialog(
+            viewModel = viewModel,
+            onDismiss = { showAddMenuDialog = false }
         )
     }
 
@@ -194,70 +132,6 @@ fun MenuScreen(
                                 )
                             }
                         }
-
-                        if (userIsAdmin) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (isEditMode) {
-                                    val actionText = when {
-                                        hasActiveSelected -> "DELETE"
-                                        hasInactiveSelected -> "ENABLE"
-                                        else -> "CANCEL"
-                                    }
-                                    val actionColor = when {
-                                        hasActiveSelected -> Color(0xFFFF2E2E)
-                                        hasInactiveSelected -> Color(0xFF4CAF50)
-                                        else -> Color.Gray
-                                    }
-
-                                    Button(
-                                        onClick = {
-                                            if (selectedItemIds.isEmpty()) {
-                                                showCancelConfirmation = true
-                                            } else {
-                                                if (hasActiveSelected) {
-                                                    localMenuItems = localMenuItems.map { 
-                                                        if (selectedItemIds.contains(it.firebaseId)) it.copy(isActive = 0) else it 
-                                                    }
-                                                } else if (hasInactiveSelected) {
-                                                    localMenuItems = localMenuItems.map { 
-                                                        if (selectedItemIds.contains(it.firebaseId)) it.copy(isActive = 1) else it 
-                                                    }
-                                                }
-                                                selectedItemIds.clear()
-                                            }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = actionColor),
-                                        shape = RoundedCornerShape(12.dp),
-                                    ) {
-                                        Text(actionText, fontWeight = FontWeight.Bold, color = Color.White)
-                                    }
-
-                                    Button(
-                                        onClick = { showSaveConfirmation = true },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7ED957)),
-                                        shape = RoundedCornerShape(12.dp),
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp), tint = Color.White)
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("SAVE", fontWeight = FontWeight.Bold, color = Color.White)
-                                        }
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = { isEditMode = true },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
-                                        shape = RoundedCornerShape(12.dp),
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp), tint = Color.White)
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("EDIT", fontWeight = FontWeight.Bold, color = Color.White)
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -271,22 +145,19 @@ fun MenuScreen(
                             .background(Color.White, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                             .padding(16.dp)
                     ) {
-                        if (isEditMode) {
-                            item(key = "add_menu_card") { AddMenuItemCard(onClick = onNavigateToAddMenu) }
+                        if (userIsAdmin) {
+                            item(key = "add_menu_card") { 
+                                AddMenuItemCard(onClick = { showAddMenuDialog = true }) 
+                            }
                         }
                         
-                        // Optimization: Use keys for list items
                         items(filteredActiveItems, key = { it.firebaseId }) { item ->
-                            val isSelected = selectedItemIds.contains(item.firebaseId)
-                            val isCheckboxEnabled = !hasInactiveSelected || isSelected
                             MenuGridItem(
                                 item = item,
-                                isEditMode = isEditMode,
-                                isSelected = isSelected,
-                                enabled = isCheckboxEnabled,
-                                onSelectChange = { checked ->
-                                    if (checked) selectedItemIds.add(item.firebaseId)
-                                    else selectedItemIds.remove(item.firebaseId)
+                                onClick = {
+                                    if (userIsAdmin) {
+                                        onNavigateToEditMenu(item.firebaseId)
+                                    }
                                 }
                             )
                         }
@@ -300,16 +171,12 @@ fun MenuScreen(
                                 }
                             }
                             items(filteredInactiveItems, key = { it.firebaseId }) { item ->
-                                val isSelected = selectedItemIds.contains(item.firebaseId)
-                                val isCheckboxEnabled = !hasActiveSelected || isSelected
                                 MenuGridItem(
                                     item = item,
-                                    isEditMode = isEditMode,
-                                    isSelected = isSelected,
-                                    enabled = isCheckboxEnabled,
-                                    onSelectChange = { checked ->
-                                        if (checked) selectedItemIds.add(item.firebaseId)
-                                        else selectedItemIds.remove(item.firebaseId)
+                                    onClick = {
+                                        if (userIsAdmin) {
+                                            onNavigateToEditMenu(item.firebaseId)
+                                        }
                                     }
                                 )
                             }
@@ -317,6 +184,286 @@ fun MenuScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddMenuDialog(
+    viewModel: MenuViewModel,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Bento Bowls") }
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var errorMsg by remember { mutableStateOf("") }
+    var isUploading by remember { mutableStateOf(false) }
+
+    val categories = remember { listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks") }
+    val allIngredients by viewModel.allActiveIngredients.collectAsState()
+    val selectedIngredients = remember { mutableStateListOf<Pair<String, String>>() } // ingId, qty
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        imageUri = uri
+    }
+
+    LaunchedEffect(errorMsg) {
+        if (errorMsg.isNotEmpty()) {
+            delay(5000)
+            errorMsg = ""
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .heightIn(max = 600.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Add Menu", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = null, tint = Color.Black)
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    // Image Selection
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
+                                .clickable { launcher.launch("image/*") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (imageUri != null) {
+                                AsyncImage(
+                                    model = imageUri,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.Gray)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = { launcher.launch("image/*") },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                            shape = RoundedCornerShape(20.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                        ) {
+                            Text("Add Image", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text("Product", fontWeight = FontWeight.Bold, color = Color.Black)
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                        placeholder = { Text("Enter product name") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = Color.Black,
+                            unfocusedTextColor = Color.Black
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text("Price", fontWeight = FontWeight.Bold, color = Color.Black)
+                    OutlinedTextField(
+                        value = price,
+                        onValueChange = { price = it },
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                        placeholder = { Text("Enter price") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = Color.Black,
+                            unfocusedTextColor = Color.Black
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text("Category", fontWeight = FontWeight.Bold, color = Color.Black)
+                    var catExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedTextField(
+                            value = selectedCategory,
+                            onValueChange = {},
+                            readOnly = true,
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.clickable { catExpanded = true }) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedTextColor = Color.Black,
+                                unfocusedTextColor = Color.Black
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        DropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                            categories.forEach { cat ->
+                                DropdownMenuItem(text = { Text(cat) }, onClick = { selectedCategory = cat; catExpanded = false })
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Ingredient", fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(end = 60.dp))
+                    }
+
+                    selectedIngredients.forEachIndexed { index, pair ->
+                        IngredientSelectionRow(
+                            allIngredients = allIngredients,
+                            selectedIngId = pair.first,
+                            qty = pair.second,
+                            onRemove = { selectedIngredients.removeAt(index) },
+                            onUpdate = { id, q -> selectedIngredients[index] = id to q }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.clickable { selectedIngredients.add("" to "") },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add ingredient", color = Color.Red, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (isUploading) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                } else {
+                    Button(
+                        onClick = {
+                            val priceVal = price.toDoubleOrNull() ?: 0.0
+                            if (name.isBlank()) errorMsg = "Product name should be filled up"
+                            else if (priceVal <= 0) errorMsg = "Price should be filled up"
+                            else if (selectedIngredients.isEmpty()) errorMsg = "Add at least one ingredient"
+                            else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
+                            else {
+                                isUploading = true
+                                scope.launch {
+                                    viewModel.addMenuWithImage(
+                                        context = context,
+                                        name = name,
+                                        price = priceVal,
+                                        category = selectedCategory,
+                                        imageUri = imageUri,
+                                        ingredients = selectedIngredients.map { it.first to (it.second.toDoubleOrNull() ?: 0.0) },
+                                        onSuccess = { onDismiss() },
+                                        onError = { errorMsg = it; isUploading = false }
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                        shape = RoundedCornerShape(25.dp)
+                    ) {
+                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                }
+
+                if (errorMsg.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun IngredientSelectionRow(
+    allIngredients: List<IngredientEntity>,
+    selectedIngId: String,
+    qty: String,
+    onRemove: () -> Unit,
+    onUpdate: (String, String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val currentIng = allIngredients.find { it.firebaseId == selectedIngId }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            OutlinedTextField(
+                value = currentIng?.name ?: "",
+                onValueChange = {},
+                readOnly = true,
+                modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.clickable { expanded = true }) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = Color.Black,
+                    unfocusedTextColor = Color.Black
+                ),
+                shape = RoundedCornerShape(12.dp)
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                allIngredients.forEach { ing ->
+                    DropdownMenuItem(text = { Text(ing.name) }, onClick = { onUpdate(ing.firebaseId, qty); expanded = false })
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = qty,
+            onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) onUpdate(selectedIngId, it) },
+            modifier = Modifier.width(80.dp).background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = Color.Black,
+                unfocusedTextColor = Color.Black
+            ),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Default.RemoveCircle, null, tint = Color.Red)
         }
     }
 }
@@ -336,7 +483,7 @@ fun AddMenuItemCard(onClick: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("ADD MENU", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 32.sp)
+            Text("ADD MENU", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 32.sp)
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.size(60.dp).background(Color.White, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Add, null, modifier = Modifier.size(40.dp), tint = Color(0xFFFFBD59))
@@ -348,15 +495,12 @@ fun AddMenuItemCard(onClick: () -> Unit) {
 @Composable
 fun MenuGridItem(
     item: MenuItemEntity,
-    isEditMode: Boolean = false,
-    isSelected: Boolean = false,
-    enabled: Boolean = true,
-    onSelectChange: (Boolean) -> Unit = {}
+    onClick: () -> Unit = {}
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = if (item.isActive == 1) Color.White else Color(0xFFF5F5F5)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).border(1.dp, Color.LightGray, shape = RoundedCornerShape(12.dp))
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).border(1.dp, Color.LightGray, shape = RoundedCornerShape(12.dp)).clickable { onClick() }
     ) {
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -382,15 +526,6 @@ fun MenuGridItem(
                     Text(text = item.name.uppercase(), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray, modifier = Modifier.weight(1f))
                     Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }
-            }
-            if (isEditMode) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = onSelectChange,
-                    enabled = enabled,
-                    modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
-                    colors = CheckboxDefaults.colors(checkedColor = Color(0xFFFF751F), uncheckedColor = Color.LightGray)
-                )
             }
         }
     }

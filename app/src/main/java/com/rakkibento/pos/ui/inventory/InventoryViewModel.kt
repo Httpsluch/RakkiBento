@@ -35,26 +35,27 @@ class InventoryViewModel(
         }
     }
 
-    fun addIngredient(name: String) {
+    fun addIngredient(name: String, quantity: Double) {
         val trimmedName = name.trim()
         if (trimmedName.isBlank()) return
+        if (quantity <= 0) return
 
         viewModelScope.launch {
             val existingIngredient = ingredients.value.find { it.name.equals(trimmedName, ignoreCase = true) }
             if (existingIngredient != null) return@launch
 
             var newId: String
-            do {
+            while (true) {
                 newId = generateFirestoreId()
-                val alreadyExists = ingredientDao.isIngredientIdTaken(newId)
-            } while (alreadyExists)
+                if (!ingredientDao.isIngredientIdTaken(newId)) break
+            }
             
             val newIngredient = IngredientEntity(
                 firebaseId = newId,
                 name = trimmedName,
                 unit = "pcs",
-                stockQty = 0.0,
-                reorderLevel = 0.0,
+                stockQty = quantity,
+                reorderLevel = 10.0,
                 isActive = 1,
                 lastUpdated = System.currentTimeMillis()
             )

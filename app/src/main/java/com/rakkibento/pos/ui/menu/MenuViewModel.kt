@@ -1,7 +1,13 @@
 package com.rakkibento.pos.ui.menu
 
+import android.content.Context
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cloudinary.android.MediaManager
+import com.cloudinary.android.callback.ErrorInfo
+import com.cloudinary.android.callback.UploadCallback
 import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.dao.MenuItemDao
 import com.rakkibento.pos.data.local.dao.MenuRecipeDao
@@ -9,11 +15,18 @@ import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.MenuRecipeEntity
 import com.rakkibento.pos.data.local.entities.StockStatus
+import com.rakkibento.pos.utils.FirebaseUUIDGenerator
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 
 class MenuViewModel(
     private val menuItemDao: MenuItemDao,
@@ -37,6 +50,13 @@ class MenuViewModel(
         initialValue = emptyList()
     )
 
+    val allActiveIngredients: StateFlow<List<IngredientEntity>> = ingredientDao.getAllActiveIngredients()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
     fun deleteMenuItems(ids: List<String>) {
         viewModelScope.launch {
             ids.forEach { id ->
@@ -49,6 +69,98 @@ class MenuViewModel(
         viewModelScope.launch {
             ids.forEach { id ->
                 menuItemDao.activateMenuItem(id)
+            }
+        }
+    }
+
+    suspend fun addMenuWithImage(
+        context: Context,
+        name: String,
+        price: Double,
+        category: String,
+        imageUri: Uri?,
+        ingredients: List<Pair<String, Double>>,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                // 1. Check if name exists
+                val items = menuItems.value
+                if (items.any { it.name.equals(name, ignoreCase = true) }) {
+                    onError("Menu item with this name already exists.")
+                    return@launch
+                }
+
+                val firebaseId = FirebaseUUIDGenerator.generateFirestoreId()
+                
+                // 2. Handle Image
+                var localPath: String? = null
+                var cloudinaryUrl: String? = null
+
+                if (imageUri != null) {
+                    // Save locally first
+                    val fileName = "menu_$firebaseId.jpg"
+                    val file = File(context.filesDir, "menu_images/$fileName")
+                    file.parentFile?.let { if (!it.exists()) it.mkdirs() }
+                    
+                    context.contentResolver.openInputStream(imageUri)?.use { input ->
+                        FileOutputStream(file).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    localPath = file.absolutePath
+
+                    // Prepare for Cloudinary (Note: MediaManager should be initialized in App class)
+                    // We'll insert with localPath first and update with URL after upload finishes
+                    // Or wait for upload. Since requirement says "image_url should include cloudinary link", we wait or update later.
+                }
+
+                val newItem = MenuItemEntity(
+                    firebaseId = firebaseId,
+                    name = name,
+                    price = price,
+                    category = category,
+                    imageUrl = null, // Will update after upload
+                    imagePath = localPath,
+                    isActive = 1,
+                    lastUpdated = System.currentTimeMillis()
+                )
+
+                menuItemDao.insertOrUpdate(newItem)
+
+                // 3. Add Recipes
+                ingredients.forEach { (ingId, qty) ->
+                    menuRecipeDao.insertOrUpdate(MenuRecipeEntity(
+                        firebaseId = FirebaseUUIDGenerator.generateFirestoreId(),
+                        itemId = firebaseId,
+                        ingredientId = ingId,
+                        quantityRequired = qty
+                    ))
+                }
+
+                // 4. Upload to Cloudinary if image exists
+                if (localPath != null) {
+                    MediaManager.get().upload(localPath)
+                        .callback(object : UploadCallback {
+                            override fun onStart(requestId: String) {}
+                            override fun onProgress(requestId: String, bytes: Long, totalBytes: Long) {}
+                            override fun onSuccess(requestId: String, resultData: Map<*, *>) {
+                                val url = resultData["secure_url"] as? String
+                                viewModelScope.launch {
+                                    menuItemDao.updateMenuItem(newItem.copy(imageUrl = url))
+                                }
+                            }
+                            override fun onError(requestId: String, error: ErrorInfo) {
+                                Log.e("MenuViewModel", "Cloudinary upload error: ${error.description}")
+                            }
+                            override fun onReschedule(requestId: String, error: ErrorInfo) {}
+                        }).dispatch()
+                }
+
+                onSuccess()
+            } catch (e: Exception) {
+                onError(e.message ?: "Failed to add menu item")
             }
         }
     }
