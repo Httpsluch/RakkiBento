@@ -523,7 +523,24 @@ fun MenuGridItem(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = item.name.uppercase(), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray, modifier = Modifier.weight(1f))
+                    val displayName = remember(item.name) {
+                        val words = item.name.trim().split("\\s+".toRegex())
+                        if (words.size > 1) {
+                            val firstPart = words.first()
+                            val remainingPart = words.drop(1).joinToString(" ")
+                            "$firstPart\n$remainingPart"
+                        } else {
+                            item.name
+                        }
+                    }
+                    Text(
+                        text = displayName.uppercase(), 
+                        fontWeight = FontWeight.Bold, 
+                        fontSize = 14.sp, 
+                        color = if (item.isActive == 1) Color.Black else Color.Gray, 
+                        modifier = Modifier.weight(1f),
+                        lineHeight = 16.sp
+                    )
                     Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }
             }
