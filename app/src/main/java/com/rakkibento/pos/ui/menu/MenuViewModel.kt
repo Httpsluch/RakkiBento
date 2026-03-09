@@ -73,7 +73,7 @@ class MenuViewModel(
         }
     }
 
-    suspend fun addMenuWithImage(
+    fun addMenuWithImage(
         context: Context,
         name: String,
         price: Double,
@@ -96,7 +96,6 @@ class MenuViewModel(
                 
                 // 2. Handle Image
                 var localPath: String? = null
-                var cloudinaryUrl: String? = null
 
                 if (imageUri != null) {
                     // Save locally first
@@ -110,10 +109,6 @@ class MenuViewModel(
                         }
                     }
                     localPath = file.absolutePath
-
-                    // Prepare for Cloudinary (Note: MediaManager should be initialized in App class)
-                    // We'll insert with localPath first and update with URL after upload finishes
-                    // Or wait for upload. Since requirement says "image_url should include cloudinary link", we wait or update later.
                 }
 
                 val newItem = MenuItemEntity(
@@ -121,7 +116,7 @@ class MenuViewModel(
                     name = name,
                     price = price,
                     category = category,
-                    imageUrl = null, // Will update after upload
+                    imageUrl = null, 
                     imagePath = localPath,
                     isActive = 1,
                     lastUpdated = System.currentTimeMillis()
@@ -142,13 +137,18 @@ class MenuViewModel(
                 // 4. Upload to Cloudinary if image exists
                 if (localPath != null) {
                     MediaManager.get().upload(localPath)
+                        .option("public_id", "menu_items/$firebaseId")
+                        .option("overwrite", true)
                         .callback(object : UploadCallback {
                             override fun onStart(requestId: String) {}
                             override fun onProgress(requestId: String, bytes: Long, totalBytes: Long) {}
                             override fun onSuccess(requestId: String, resultData: Map<*, *>) {
                                 val url = resultData["secure_url"] as? String
                                 viewModelScope.launch {
-                                    menuItemDao.updateMenuItem(newItem.copy(imageUrl = url))
+                                    val currentItem = menuItemDao.getMenuItemByFirebaseId(firebaseId)
+                                    currentItem?.let {
+                                        menuItemDao.updateMenuItem(it.copy(imageUrl = url))
+                                    }
                                 }
                             }
                             override fun onError(requestId: String, error: ErrorInfo) {

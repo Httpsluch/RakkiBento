@@ -95,12 +95,19 @@ fun EditMenuScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
+                actions =  {
                     IconButton(onClick = {
-                        viewModel.archiveMenuItem()
+                        if (menuItem?.isActive == 1) {
+                            viewModel.archiveMenuItem()
+                        } else if (menuItem?.isActive == 0) {
+                            viewModel.activateMenuItem()
+                        }
                         onBack()
                     }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                        Icon(if (menuItem?.isActive == 1) Icons.Default.Delete else Icons.Default.Restore,
+                            contentDescription = if  (menuItem?.isActive == 1)"Delete" else "Restore",
+                            tint = if (menuItem?.isActive == 1) Color.Red else Color.Green
+                        )
                     }
                 }
             )
@@ -258,7 +265,7 @@ fun EditMenuScreen(
                                 val priceVal = price.toDoubleOrNull() ?: 0.0
                                 if (name.isBlank()) errorMsg = "Product name should be filled up"
                                 else if (priceVal <= 0) errorMsg = "Price should be filled up"
-                                else if (selectedIngredients.isEmpty()) errorMsg = "Add at least one ingredient"
+                                else if (selectedIngredients.isEmpty() && selectedCategory != "Sauces" && selectedCategory != "Extra") errorMsg = "Add at least one ingredient"
                                 else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
                                 else {
                                     isUpdating = true

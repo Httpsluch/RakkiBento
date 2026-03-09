@@ -35,10 +35,11 @@ class InventoryViewModel(
         }
     }
 
-    fun addIngredient(name: String, quantity: Double) {
+    fun addIngredient(name: String, quantity: Double, reorder: Double) {
         val trimmedName = name.trim()
         if (trimmedName.isBlank()) return
         if (quantity <= 0) return
+        if (reorder <= 0) return
 
         viewModelScope.launch {
             val existingIngredient = ingredients.value.find { it.name.equals(trimmedName, ignoreCase = true) }
@@ -55,11 +56,24 @@ class InventoryViewModel(
                 name = trimmedName,
                 unit = "pcs",
                 stockQty = quantity,
-                reorderLevel = 10.0,
+                reorderLevel = reorder,
                 isActive = 1,
                 lastUpdated = System.currentTimeMillis()
             )
             ingredientDao.insertOrUpdate(newIngredient)
+        }
+    }
+
+    fun updateIngredient(firebaseId: String, name: String, unit: String, reorder: Double) {
+        viewModelScope.launch {
+            val existing = ingredientDao.getIngredientByFirebaseId(firebaseId) ?: return@launch
+            val updated = existing.copy(
+                name = name,
+                unit = unit,
+                reorderLevel = reorder,
+                lastUpdated = System.currentTimeMillis()
+            )
+            ingredientDao.updateIngredient(updated)
         }
     }
 }

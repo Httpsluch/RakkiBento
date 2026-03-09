@@ -66,7 +66,6 @@ class EditMenuViewModel(
                 val currentItem = _menuItem.value ?: return@launch
                 
                 var localPath = currentItem.imagePath
-                var cloudinaryUrl = currentItem.imageUrl
 
                 if (imageUri != null) {
                     val fileName = "menu_$firebaseId.jpg"
@@ -106,13 +105,20 @@ class EditMenuViewModel(
 
                 if (imageUri != null && localPath != null) {
                     MediaManager.get().upload(localPath)
+                        .option("public_id", "menu_items/$firebaseId")
+                        .option("overwrite", true)
+                        .option("invalidate", true)
                         .callback(object : UploadCallback {
                             override fun onStart(requestId: String) {}
                             override fun onProgress(requestId: String, bytes: Long, totalBytes: Long) {}
                             override fun onSuccess(requestId: String, resultData: Map<*, *>) {
                                 val url = resultData["secure_url"] as? String
                                 viewModelScope.launch {
-                                    menuItemDao.updateMenuItem(updatedItem.copy(imageUrl = url))
+                                    // Fetch fresh item to avoid race conditions
+                                    val freshItem = menuItemDao.getMenuItemByFirebaseId(firebaseId)
+                                    freshItem?.let {
+                                        menuItemDao.updateMenuItem(it.copy(imageUrl = url))
+                                    }
                                 }
                             }
                             override fun onError(requestId: String, error: ErrorInfo) {
@@ -133,6 +139,14 @@ class EditMenuViewModel(
         viewModelScope.launch {
             _menuItem.value?.let {
                 menuItemDao.archiveMenuItem(it.firebaseId)
+            }
+        }
+    }
+
+    fun activateMenuItem() {
+        viewModelScope.launch {
+            _menuItem.value?.let {
+                menuItemDao.activateMenuItem(it.firebaseId)
             }
         }
     }

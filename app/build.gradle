@@ -20,14 +20,33 @@ android {
         versionName "1.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        Properties properties = new Properties()
+        if (project.rootProject.file('local.properties').exists()) {
+            properties.load(project.rootProject.file('local.properties').newDataInputStream())
+        }
+
+        buildConfigField "String", "CLOUDINARY_CLOUD_NAME", "\"${properties.getProperty('CLOUDINARY_CLOUD_NAME') ?: ""}\""
+        buildConfigField "String", "CLOUDINARY_API_KEY", "\"${properties.getProperty('CLOUDINARY_API_KEY') ?: ""}\""
+        buildConfigField "String", "CLOUDINARY_API_SECRET", "\"${properties.getProperty('CLOUDINARY_API_SECRET') ?: ""}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+        compose true
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true // Enabled obfuscation
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        debug {
+            minifyEnabled false
+        }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
@@ -37,10 +56,6 @@ android {
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
         }
-    }
-
-    buildFeatures {
-        compose true
     }
 }
 
