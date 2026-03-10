@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
- import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,9 +35,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.StockStatus
+import java.io.File
 import java.util.Locale
 
 @Composable
@@ -52,7 +55,7 @@ fun AddOrderScreen(
     val orderState by viewModel.orderUiState.collectAsState()
 
     val filteredItems = remember(selectedCategory, menuItems) {
-        menuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true }
+        menuItems.filter { it.entity.category?.equals(selectedCategory, ignoreCase = true) == true }
     }
 
     var showPaymentDialog by remember { mutableStateOf(false) }
@@ -151,12 +154,14 @@ fun AddOrderScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(filteredItems) { item ->
-                        val quantity = orderState.items[item.firebaseId]?.quantity ?: 0
+                        val quantity = orderState.items[item.entity.firebaseId]?.quantity ?: 0
                         MenuItemCard(
-                            item = item,
+                            item = item.entity,
+                            stockStatus = item.stockStatus,
+                            availableQuantity = item.availableQuantity,
                             quantity = quantity,
-                            onAdd = { viewModel.addItem(item) },
-                            onRemove = { viewModel.removeItem(item) }
+                            onAdd = { viewModel.addItem(item.entity) },
+                            onRemove = { viewModel.removeItem(item.entity) }
                         )
                     }
                 }
@@ -462,19 +467,41 @@ fun SummaryItemRow(qty: Int, name: String, price: Double) {
 @Composable
 fun MenuItemCard(
     item: MenuItemEntity,
+    stockStatus: StockStatus,
+    availableQuantity: Int,
     quantity: Int,
     onAdd: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val isNoStock = stockStatus == StockStatus.NO_STOCK
+    val canAdd = !isNoStock && availableQuantity > 0
+
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isNoStock) Color.LightGray else Color.White
+        ),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
     ) {
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
-                Box(modifier = Modifier.fillMaxWidth().height(120.dp).background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp)))
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(120.dp).background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val imageSource = remember(item.imagePath, item.imageUrl) {
+                        if (!item.imagePath.isNullOrEmpty()) File(item.imagePath) else item.imageUrl
+                    }
+                    AsyncImage(
+                        model = imageSource,
+                        contentDescription = item.name,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop,
+                        error = painterResource(R.drawable.ic_launcher_foreground),
+                        placeholder = painterResource(R.drawable.ic_launcher_foreground)
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(text = if (item.name.length > 18) item.name.take(18) + "..." else item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
@@ -482,17 +509,35 @@ fun MenuItemCard(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Box(modifier = Modifier.size(26.dp).background(Color(0xFFE21A22), CircleShape).clickable { onRemove() }, contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .background(
+                                if (isNoStock || quantity == 0) Color(0xFFe26f73) else Color(0xFFE21A22), 
+                                CircleShape
+                            )
+                            .clickable(enabled = !isNoStock && quantity > 0) { onRemove() }, 
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(Icons.Default.Remove, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     Text(text = if (quantity > 0) "$quantity ADDED" else "NONE ADDED", fontSize = 10.sp, color = if (quantity > 0) Color.Black else Color.Gray, fontWeight = if (quantity > 0) FontWeight.Bold else FontWeight.Normal)
-                    Box(modifier = Modifier.size(26.dp).background(Color(0xFF4CAF50), CircleShape).clickable { onAdd() }, contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .background(
+                                if (isNoStock || !canAdd) Color(0xFF9cd981) else Color(0xFF4CAF50), 
+                                CircleShape
+                            )
+                            .clickable(enabled = canAdd) { onAdd() }, 
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
             }
 
-            val (icon, color, contentDescription) = when (item.stockStatus) {
+            val (icon, color, contentDescription) = when (stockStatus) {
                 StockStatus.LOW_STOCK -> Triple(R.drawable.warning_icon, Color(0xFFffbd59), "Low Stock")
                 StockStatus.NO_STOCK -> Triple(R.drawable.warning_icon, Color.Red, "No Stock")
                 else -> Triple(null, null, null)

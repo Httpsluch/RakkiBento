@@ -26,6 +26,9 @@ data class MenuItemEntity(
 ) {
     @Ignore
     var stockStatus: StockStatus = StockStatus.IN_STOCK
+    
+    @Ignore
+    var availableQuantity: Int = 0
 }
 
 enum class StockStatus {
