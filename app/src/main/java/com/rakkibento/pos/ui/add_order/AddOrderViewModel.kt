@@ -2,51 +2,89 @@ package com.rakkibento.pos.ui.add_order
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.rakkibento.pos.data.local.dao.IngredientDao
-import com.rakkibento.pos.data.local.dao.MenuItemDao
-import com.rakkibento.pos.data.local.dao.MenuRecipeDao
-import com.rakkibento.pos.data.local.entities.IngredientEntity
-import com.rakkibento.pos.data.local.entities.MenuItemEntity
-import com.rakkibento.pos.data.local.entities.MenuRecipeEntity
-import com.rakkibento.pos.data.local.entities.StockStatus
+import androidx.room.withTransaction
+import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.dao.*
+import com.rakkibento.pos.data.local.entities.*
+import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Calendar
 
 data class OrderItem(
+    val id: String,
     val menuItem: MenuItemEntity,
-    val quantity: Int
+    val quantity: Int,
+    val excludedIngredients: Map<String, String?> = emptyMap(),
+    val notes: String? = null
 )
 
 data class MenuItemUiModel(
     val entity: MenuItemEntity,
     val stockStatus: StockStatus,
-    val availableQuantity: Int
+    val availableQuantity: Int,
+    val ingredients: List<IngredientEntity> = emptyList()
 )
 
 enum class ServiceType { DINE_IN, TAKE_OUT }
 enum class PaymentMethod { CASH, QR_CODE }
 
 data class OrderUiState(
-    val items: Map<String, OrderItem> = emptyMap(),
+    val items: List<OrderItem> = emptyList(),
     val serviceType: ServiceType = ServiceType.DINE_IN,
     val paymentMethod: PaymentMethod? = null,
     val cashReceived: Double? = null,
-    val change: Double? = null
+    val change: Double? = null,
+    val isOrderConfirmed: Boolean = false,
+    val currentUserId: String? = null,
+    val nextOrderNumber: Int = 1
 )
 
 class AddOrderViewModel(
+    private val appDatabase: AppDatabase,
     private val menuItemDao: MenuItemDao,
     private val menuRecipeDao: MenuRecipeDao,
-    private val ingredientDao: IngredientDao
+    private val ingredientDao: IngredientDao,
+    private val saleDao: SaleDao,
+    private val saleItemDao: SaleItemDao,
+    private val saleItemCustomizationDao: SaleItemCustomizationDao,
+    private val inventoryMovementDao: InventoryMovementDao,
+    private val userSessionDao: UserSessionDao
 ) : ViewModel() {
 
     private val _orderUiState = MutableStateFlow(OrderUiState())
     val orderUiState: StateFlow<OrderUiState> = _orderUiState.asStateFlow()
+
+    init {
+        loadNextOrderNumber()
+    }
+
+    private fun loadNextOrderNumber() {
+        viewModelScope.launch {
+            val calendar = Calendar.getInstance()
+            calendar.set(Calendar.HOUR_OF_DAY, 0)
+            calendar.set(Calendar.MINUTE, 0)
+            calendar.set(Calendar.SECOND, 0)
+            calendar.set(Calendar.MILLISECOND, 0)
+            val startOfDay = calendar.timeInMillis
+            
+            calendar.set(Calendar.HOUR_OF_DAY, 23)
+            calendar.set(Calendar.MINUTE, 59)
+            calendar.set(Calendar.SECOND, 59)
+            calendar.set(Calendar.MILLISECOND, 999)
+            val endOfDay = calendar.timeInMillis
+
+            val count = saleDao.getSalesCountForDay(startOfDay, endOfDay)
+            _orderUiState.update { it.copy(nextOrderNumber = count + 1) }
+        }
+    }
 
     val menuItems: StateFlow<List<MenuItemUiModel>> = combine(
         menuItemDao.getAllActiveMenuItems(),
@@ -54,10 +92,16 @@ class AddOrderViewModel(
         ingredientDao.getAllActiveIngredients(),
         _orderUiState
     ) { items, recipes, ingredients, orderState ->
+        // Use a composite key to deduplicate recipes that might have been synced multiple times
+        val distinctRecipes = recipes.distinctBy { "${it.itemId}_${it.ingredientId}" }
+
         items.map { item ->
-            val itemRecipes = recipes.filter { it.itemId == item.firebaseId }
+            val itemRecipes = distinctRecipes.filter { it.itemId == item.firebaseId }
             
-            // Calculate how many MORE can be added based on current order
+            val itemIngredients = itemRecipes.mapNotNull { recipe ->
+                ingredients.find { it.firebaseId == recipe.ingredientId }
+            }
+
             val initialAvailable = calculateInitialAvailable(itemRecipes, ingredients)
             val stockStatus = when {
                 initialAvailable <= 0 -> StockStatus.NO_STOCK
@@ -65,15 +109,15 @@ class AddOrderViewModel(
                 else -> StockStatus.IN_STOCK
             }
 
-            // How many MORE can be added, accounting for what's already in the order
             val remainingAvailable = calculateRemainingAvailable(
-                itemRecipes, recipes, ingredients, orderState.items
+                itemRecipes, distinctRecipes, ingredients, orderState.items
             )
 
             MenuItemUiModel(
                 entity = item,
                 stockStatus = stockStatus,
-                availableQuantity = remainingAvailable
+                availableQuantity = remainingAvailable,
+                ingredients = itemIngredients
             )
         }
     }.stateIn(
@@ -82,24 +126,63 @@ class AddOrderViewModel(
         initialValue = emptyList()
     )
 
-    fun addItem(item: MenuItemEntity) {
-        val currentModel = menuItems.value.find { it.entity.firebaseId == item.firebaseId }
-        if (currentModel == null || currentModel.availableQuantity <= 0) return
-        
-        _orderUiState.update { state ->
-            val currentItem = state.items[item.firebaseId]
-            val newQuantity = (currentItem?.quantity ?: 0) + 1
-            state.copy(items = state.items + (item.firebaseId to OrderItem(item, newQuantity)))
+    fun setUserId(userId: String) {
+        _orderUiState.update { it.copy(currentUserId = userId) }
+    }
+
+    fun addItem(item: MenuItemEntity, excludedIngredients: Map<String, String?> = emptyMap(), notes: String? = null) {
+        viewModelScope.launch {
+            val currentModel = menuItems.value.find { it.entity.firebaseId == item.firebaseId }
+            if (currentModel == null || currentModel.availableQuantity <= 0) return@launch
+
+            val existingItem = _orderUiState.value.items.find {
+                it.menuItem.firebaseId == item.firebaseId && 
+                it.excludedIngredients == excludedIngredients &&
+                it.notes == notes
+            }
+
+            if (existingItem != null) {
+                _orderUiState.update { state ->
+                    val updatedItems = state.items.map {
+                        if (it.id == existingItem.id) it.copy(quantity = it.quantity + 1) else it
+                    }
+                    state.copy(items = updatedItems)
+                }
+            } else {
+                var newId: String
+                while (true) {
+                    newId = FirebaseUUIDGenerator.generateFirestoreId()
+                    if (!saleItemDao.isSaleItemIdTaken(newId)) break
+                }
+                
+                _orderUiState.update { state ->
+                    state.copy(items = state.items + OrderItem(
+                        id = newId, 
+                        menuItem = item, 
+                        quantity = 1, 
+                        excludedIngredients = excludedIngredients,
+                        notes = notes
+                    ))
+                }
+            }
         }
     }
 
-    fun removeItem(item: MenuItemEntity) {
+    fun removeItem(item: MenuItemEntity, excludedIngredients: Map<String, String?> = emptyMap(), notes: String? = null) {
         _orderUiState.update { state ->
-            val currentItem = state.items[item.firebaseId] ?: return@update state
-            if (currentItem.quantity <= 1) {
-                state.copy(items = state.items - item.firebaseId)
+            val existingItem = state.items.findLast { 
+                it.menuItem.firebaseId == item.firebaseId && 
+                it.excludedIngredients == excludedIngredients &&
+                it.notes == notes
+            } ?: return@update state
+
+            if (existingItem.quantity <= 1) {
+                state.copy(items = state.items.filter { it.id != existingItem.id })
             } else {
-                state.copy(items = state.items + (item.firebaseId to currentItem.copy(quantity = currentItem.quantity - 1)))
+                val updatedItems = state.items.map {
+                    if (it.id == existingItem.id) it.copy(quantity = it.quantity - 1) else it
+                }
+                state.copy(items = updatedItems)
             }
         }
     }
@@ -117,11 +200,110 @@ class AddOrderViewModel(
     }
 
     fun clearOrder() {
-        _orderUiState.value = OrderUiState()
+        _orderUiState.update { it.copy(
+            items = emptyList(),
+            paymentMethod = null,
+            cashReceived = null,
+            change = null,
+            isOrderConfirmed = false
+        ) }
+        loadNextOrderNumber()
     }
 
     fun getTotal(): Double {
-        return _orderUiState.value.items.values.sumOf { it.menuItem.price * it.quantity }
+        return _orderUiState.value.items.sumOf { it.menuItem.price * it.quantity }
+    }
+
+    fun confirmOrder() {
+        viewModelScope.launch {
+            val state = _orderUiState.value
+            val userId = state.currentUserId ?: return@launch
+            val total = getTotal()
+            val paymentMethod = state.paymentMethod ?: return@launch
+
+            try {
+                appDatabase.withTransaction {
+                    // 1. Generate Sale ID
+                    var saleId: String
+                    while (true) {
+                        saleId = FirebaseUUIDGenerator.generateFirestoreId()
+                        if (!saleDao.isSaleIdTaken(saleId)) break
+                    }
+
+                    // 2. Insert Sale
+                    val sale = SaleEntity(
+                        saleId = saleId,
+                        receiptNo = "REC-${System.currentTimeMillis()}",
+                        orderNumber = state.nextOrderNumber,
+                        totalAmount = total,
+                        paymentMethod = paymentMethod.name.lowercase(),
+                        status = "paid",
+                        fulfillmentStatus = "pending",
+                        userId = userId
+                    )
+                    saleDao.insertSale(sale)
+
+                    // Treat recipes for same item+ingredient as duplicates (fix for sync issues)
+                    val allRecipes = menuRecipeDao.getAllRecipes().first()
+                        .distinctBy { "${it.itemId}_${it.ingredientId}" }
+
+                    // 3. Process Sale Items
+                    state.items.forEach { orderItem ->
+                        val saleItem = SaleItemEntity(
+                            saleItemId = orderItem.id,
+                            saleId = saleId,
+                            itemId = orderItem.menuItem.firebaseId,
+                            quantity = orderItem.quantity.toDouble(),
+                            unitPrice = orderItem.menuItem.price,
+                            subtotal = orderItem.menuItem.price * orderItem.quantity,
+                            notes = orderItem.notes
+                        )
+                        saleItemDao.insertSaleItems(listOf(saleItem))
+
+                        // 4. Process Customizations
+                        val customizations = orderItem.excludedIngredients.map { (ingId, desc) ->
+                            val customizationId = FirebaseUUIDGenerator.generateFirestoreId()
+                            SaleItemCustomizationEntity(
+                                customizationId = customizationId,
+                                saleItemId = orderItem.id,
+                                ingredientId = ingId,
+                                action = "remove",
+                                quantity = 1.0,
+                                description = desc
+                            )
+                        }
+                        if (customizations.isNotEmpty()) {
+                            saleItemCustomizationDao.insertCustomizations(customizations)
+                        }
+
+                        // 5. Update Inventory
+                        val itemRecipes = allRecipes.filter { it.itemId == orderItem.menuItem.firebaseId }
+
+                        itemRecipes.forEach { recipe ->
+                            if (!orderItem.excludedIngredients.containsKey(recipe.ingredientId)) {
+                                val totalDeduct = recipe.quantityRequired * orderItem.quantity
+                                ingredientDao.updateStock(recipe.ingredientId, -totalDeduct)
+
+                                val movementId = FirebaseUUIDGenerator.generateFirestoreId()
+                                val movement = InventoryMovementEntity(
+                                    movementId = movementId,
+                                    ingredientId = recipe.ingredientId,
+                                    movementType = "sale",
+                                    quantity = -totalDeduct,
+                                    referenceId = saleId,
+                                    reason = "Sale: ${orderItem.menuItem.name}"
+                                )
+                                inventoryMovementDao.insertMovement(movement)
+                            }
+                        }
+                    }
+                }
+                
+                _orderUiState.update { it.copy(isOrderConfirmed = true) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
 
     private fun calculateInitialAvailable(
@@ -130,20 +312,21 @@ class AddOrderViewModel(
     ): Int {
         if (itemRecipes.isEmpty()) return 999
         var minPortions = Double.MAX_VALUE
+        
         for (recipe in itemRecipes) {
             val ingredient = ingredients.find { it.firebaseId == recipe.ingredientId }
             if (ingredient == null || ingredient.stockQty <= 0) return 0
             val portions = ingredient.stockQty / recipe.quantityRequired
             if (portions < minPortions) minPortions = portions
         }
-        return minPortions.toInt()
+        return if (minPortions == Double.MAX_VALUE) 999 else minPortions.toInt()
     }
 
     private fun calculateRemainingAvailable(
         itemRecipes: List<MenuRecipeEntity>,
         allRecipes: List<MenuRecipeEntity>,
         ingredients: List<IngredientEntity>,
-        orderItems: Map<String, OrderItem>
+        orderItems: List<OrderItem>
     ): Int {
         if (itemRecipes.isEmpty()) return 999
 
@@ -152,13 +335,14 @@ class AddOrderViewModel(
         for (recipe in itemRecipes) {
             val ingredient = ingredients.find { it.firebaseId == recipe.ingredientId } ?: continue
             
-            // Total amount of this ingredient used by the current order
             var totalUsedInOrder = 0.0
-            orderItems.values.forEach { orderItem ->
-                val otherItemRecipes = allRecipes.filter { it.itemId == orderItem.menuItem.firebaseId }
-                val recipeForIng = otherItemRecipes.find { it.ingredientId == ingredient.firebaseId }
-                if (recipeForIng != null) {
-                    totalUsedInOrder += orderItem.quantity * recipeForIng.quantityRequired
+            orderItems.forEach { orderItem ->
+                if (!orderItem.excludedIngredients.containsKey(ingredient.firebaseId)) {
+                    val otherItemRecipes = allRecipes.filter { it.itemId == orderItem.menuItem.firebaseId }
+                    val recipeForIng = otherItemRecipes.find { it.ingredientId == ingredient.firebaseId }
+                    if (recipeForIng != null) {
+                        totalUsedInOrder += orderItem.quantity * recipeForIng.quantityRequired
+                    }
                 }
             }
 

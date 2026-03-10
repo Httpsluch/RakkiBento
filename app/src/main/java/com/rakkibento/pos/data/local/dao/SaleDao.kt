@@ -17,6 +17,12 @@ interface SaleDao {
     @Query("SELECT * FROM sales WHERE sale_id = :saleId")
     suspend fun getSaleById(saleId: String): SaleEntity?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM sales WHERE sale_id = :saleId)")
+    suspend fun isSaleIdTaken(saleId: String): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM sale_items WHERE sale_item_id = :saleItemId)")
+    suspend fun isSaleItemIdTaken(saleItemId: String): Boolean
+
     @Query("SELECT * FROM sales WHERE last_synced IS NULL")
     suspend fun getUnsyncedSales(): List<SaleEntity>
 
@@ -31,4 +37,7 @@ interface SaleDao {
 
     @Update
     suspend fun updateSale(sale: SaleEntity)
+
+    @Query("SELECT COUNT(*) FROM sales WHERE created_at >= :startOfDay AND created_at <= :endOfDay")
+    suspend fun getSalesCountForDay(startOfDay: Long, endOfDay: Long): Int
 }

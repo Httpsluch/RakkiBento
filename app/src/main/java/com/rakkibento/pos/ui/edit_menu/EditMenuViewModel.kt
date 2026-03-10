@@ -5,9 +5,6 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cloudinary.android.MediaManager
-import com.cloudinary.android.callback.ErrorInfo
-import com.cloudinary.android.callback.UploadCallback
 import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.dao.MenuItemDao
 import com.rakkibento.pos.data.local.dao.MenuRecipeDao
@@ -23,6 +20,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
+import com.cloudinary.android.MediaManager
+import com.cloudinary.android.callback.ErrorInfo
+import com.cloudinary.android.callback.UploadCallback
 
 class EditMenuViewModel(
     private val menuItemDao: MenuItemDao,
@@ -46,7 +46,9 @@ class EditMenuViewModel(
     fun loadMenuItem(firebaseId: String) {
         viewModelScope.launch {
             _menuItem.value = menuItemDao.getMenuItemByFirebaseId(firebaseId)
-            _recipes.value = menuRecipeDao.getRecipesForItem(firebaseId)
+            // Fix: Deduplicate recipes by ingredientId to avoid showing duplicates in UI
+            val allRecipes = menuRecipeDao.getRecipesForItem(firebaseId)
+            _recipes.value = allRecipes.distinctBy { it.ingredientId }
         }
     }
 
@@ -90,13 +92,21 @@ class EditMenuViewModel(
 
                 menuItemDao.updateMenuItem(updatedItem)
 
-                // Update Recipes: Simplest way is delete all and re-insert
+                // Clean up strategy: Delete all existing recipes for this item and re-insert
+                // This ensures any glitched duplicates are removed from the database
                 val existingRecipes = menuRecipeDao.getRecipesForItem(firebaseId)
                 existingRecipes.forEach { menuRecipeDao.deleteRecipe(it) }
 
+                // Insert the new list of unique ingredients
                 ingredients.forEach { (ingId, qty) ->
+                    var newRecipeId: String
+                    while (true) {
+                        newRecipeId = FirebaseUUIDGenerator.generateFirestoreId()
+                        if (!menuRecipeDao.isRecipeIdTaken(newRecipeId)) break
+                    }
+                    
                     menuRecipeDao.insertOrUpdate(MenuRecipeEntity(
-                        firebaseId = FirebaseUUIDGenerator.generateFirestoreId(),
+                        firebaseId = newRecipeId,
                         itemId = firebaseId,
                         ingredientId = ingId,
                         quantityRequired = qty
@@ -114,7 +124,6 @@ class EditMenuViewModel(
                             override fun onSuccess(requestId: String, resultData: Map<*, *>) {
                                 val url = resultData["secure_url"] as? String
                                 viewModelScope.launch {
-                                    // Fetch fresh item to avoid race conditions
                                     val freshItem = menuItemDao.getMenuItemByFirebaseId(firebaseId)
                                     freshItem?.let {
                                         menuItemDao.updateMenuItem(it.copy(imageUrl = url))

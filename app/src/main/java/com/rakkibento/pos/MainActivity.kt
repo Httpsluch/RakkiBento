@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
                         } else if (showAddOrder) {
                             AddOrderScreen(
                                 userName = currentUserName,
+                                userId = currentFirebaseUid ?: "",
                                 onBack = { showAddOrder = false },
                                 viewModel = addOrderViewModel
                             )

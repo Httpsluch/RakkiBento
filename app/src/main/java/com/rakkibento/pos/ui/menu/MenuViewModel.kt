@@ -92,7 +92,11 @@ class MenuViewModel(
                     return@launch
                 }
 
-                val firebaseId = FirebaseUUIDGenerator.generateFirestoreId()
+                var firebaseId: String
+                while (true) {
+                    firebaseId = FirebaseUUIDGenerator.generateFirestoreId()
+                    if (!menuItemDao.isMenuItemIdTaken(firebaseId)) break
+                }
                 
                 // 2. Handle Image
                 var localPath: String? = null
@@ -126,8 +130,14 @@ class MenuViewModel(
 
                 // 3. Add Recipes
                 ingredients.forEach { (ingId, qty) ->
+                    var recipeId: String
+                    while (true) {
+                        recipeId = FirebaseUUIDGenerator.generateFirestoreId()
+                        if (!menuRecipeDao.isRecipeIdTaken(recipeId)) break
+                    }
+
                     menuRecipeDao.insertOrUpdate(MenuRecipeEntity(
-                        firebaseId = FirebaseUUIDGenerator.generateFirestoreId(),
+                        firebaseId = recipeId,
                         itemId = firebaseId,
                         ingredientId = ingId,
                         quantityRequired = qty

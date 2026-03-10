@@ -11,4 +11,7 @@ interface SaleItemDao {
 
     @Query("SELECT * FROM sale_items WHERE sale_id = :saleId")
     fun getItemsForSale(saleId: String): Flow<List<SaleItemEntity>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM sale_items WHERE sale_item_id = :id)")
+    suspend fun isSaleItemIdTaken(id: String): Boolean
 }

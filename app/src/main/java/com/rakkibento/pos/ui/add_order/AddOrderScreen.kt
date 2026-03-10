@@ -9,10 +9,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.rakkibento.pos.R
+import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.StockStatus
 import java.io.File
@@ -45,6 +48,7 @@ import java.util.Locale
 @Composable
 fun AddOrderScreen(
     userName: String,
+    userId: String,
     onBack: () -> Unit,
     viewModel: AddOrderViewModel
 ) {
@@ -54,11 +58,23 @@ fun AddOrderScreen(
     val menuItems by viewModel.menuItems.collectAsState()
     val orderState by viewModel.orderUiState.collectAsState()
 
+    LaunchedEffect(userId) {
+        viewModel.setUserId(userId)
+    }
+
+    LaunchedEffect(orderState.isOrderConfirmed) {
+        if (orderState.isOrderConfirmed) {
+            viewModel.clearOrder()
+            onBack()
+        }
+    }
+
     val filteredItems = remember(selectedCategory, menuItems) {
         menuItems.filter { it.entity.category?.equals(selectedCategory, ignoreCase = true) == true }
     }
 
     var showPaymentDialog by remember { mutableStateOf(false) }
+    var itemToCustomize by remember { mutableStateOf<MenuItemUiModel?>(null) }
 
     if (showPaymentDialog && orderState.paymentMethod != null) {
         PaymentDialog(
@@ -67,7 +83,19 @@ fun AddOrderScreen(
             onDismiss = { showPaymentDialog = false },
             onConfirm = { received, change ->
                 viewModel.setPaymentDetails(received, change)
+                viewModel.confirmOrder()
                 showPaymentDialog = false
+            }
+        )
+    }
+
+    if (itemToCustomize != null) {
+        CustomizationDialog(
+            itemModel = itemToCustomize!!,
+            onDismiss = { itemToCustomize = null },
+            onConfirm = { exclusions, notes ->
+                viewModel.addItem(itemToCustomize!!.entity, exclusions, notes)
+                itemToCustomize = null
             }
         )
     }
@@ -153,15 +181,23 @@ fun AddOrderScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filteredItems) { item ->
-                        val quantity = orderState.items[item.entity.firebaseId]?.quantity ?: 0
+                    items(filteredItems) { itemModel ->
+                        val totalQuantity = orderState.items
+                            .filter { it.menuItem.firebaseId == itemModel.entity.firebaseId }
+                            .sumOf { it.quantity }
+
                         MenuItemCard(
-                            item = item.entity,
-                            stockStatus = item.stockStatus,
-                            availableQuantity = item.availableQuantity,
-                            quantity = quantity,
-                            onAdd = { viewModel.addItem(item.entity) },
-                            onRemove = { viewModel.removeItem(item.entity) }
+                            item = itemModel.entity,
+                            stockStatus = itemModel.stockStatus,
+                            availableQuantity = itemModel.availableQuantity,
+                            quantity = totalQuantity,
+                            onAdd = { viewModel.addItem(itemModel.entity) },
+                            onRemove = { viewModel.removeItem(itemModel.entity) },
+                            onCustomize = {
+                                if (itemModel.ingredients.isNotEmpty()) {
+                                    itemToCustomize = itemModel
+                                }
+                            }
                         )
                     }
                 }
@@ -171,11 +207,112 @@ fun AddOrderScreen(
             OrderSummarySection(
                 modifier = Modifier.weight(1.2f),
                 orderState = orderState,
+                menuItems = menuItems,
                 total = viewModel.getTotal(),
                 onServiceTypeChange = { viewModel.setServiceType(it) },
                 onPaymentMethodSelect = { viewModel.setPaymentMethod(it) },
-                onProceedToPayment = { showPaymentDialog = true }
+                onProceedToPayment = { showPaymentDialog = true },
+                onRemoveItem = { item, exclusions, notes -> viewModel.removeItem(item, exclusions, notes) }
             )
+        }
+    }
+}
+
+@Composable
+fun CustomizationDialog(
+    itemModel: MenuItemUiModel,
+    onDismiss: () -> Unit,
+    onConfirm: (Map<String, String?>, String?) -> Unit
+) {
+    val exclusions = remember { mutableStateMapOf<String, String?>() }
+    var generalNotes by remember { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.width(450.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color.LightGray)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    text = "Customize ${itemModel.entity.name}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.Black
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Text("Select ingredients to REMOVE:", fontWeight = FontWeight.Medium, color = Color.Black)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    itemModel.ingredients.forEach { ingredient ->
+                        val isExcluded = exclusions.containsKey(ingredient.firebaseId)
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (isExcluded) exclusions.remove(ingredient.firebaseId)
+                                        else exclusions[ingredient.firebaseId] = null
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isExcluded,
+                                    onCheckedChange = { checked ->
+                                        if (checked) exclusions[ingredient.firebaseId] = null
+                                        else exclusions.remove(ingredient.firebaseId)
+                                    },
+                                    colors = CheckboxDefaults.colors(checkedColor = Color(0xFFFF751F))
+                                )
+                                Text(text = ingredient.name, color = Color.Black)
+                            }
+                            if (isExcluded) {
+                                OutlinedTextField(
+                                    value = exclusions[ingredient.firebaseId] ?: "",
+                                    onValueChange = { exclusions[ingredient.firebaseId] = it },
+                                    label = { Text("Reason/Description (optional)", fontSize = 12.sp) },
+                                    modifier = Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 8.dp),
+                                    textStyle = TextStyle(fontSize = 14.sp),
+                                    singleLine = true
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("General Item Notes:", fontWeight = FontWeight.Medium, color = Color.Black)
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = generalNotes,
+                    onValueChange = { generalNotes = it },
+                    placeholder = { Text("e.g. Extra spicy, No utensils", fontSize = 14.sp) },
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = TextStyle(fontSize = 14.sp)
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+                
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { 
+                        Text("CANCEL", color = Color.Gray) 
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { 
+                            onConfirm(exclusions.toMap(), generalNotes.ifBlank { null }) 
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("ADD TO ORDER")
+                    }
+                }
+            }
         }
     }
 }
@@ -306,10 +443,12 @@ fun PaymentDialog(
 fun OrderSummarySection(
     modifier: Modifier,
     orderState: OrderUiState,
+    menuItems: List<MenuItemUiModel>,
     total: Double,
     onServiceTypeChange: (ServiceType) -> Unit,
     onPaymentMethodSelect: (PaymentMethod) -> Unit,
-    onProceedToPayment: () -> Unit
+    onProceedToPayment: () -> Unit,
+    onRemoveItem: (MenuItemEntity, Map<String, String?>, String?) -> Unit
 ) {
     val hasItems = orderState.items.isNotEmpty()
 
@@ -320,7 +459,7 @@ fun OrderSummarySection(
         modifier = modifier.fillMaxHeight().padding(vertical = 16.dp).padding(end = 16.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).fillMaxSize()) {
-            Text("Order #5000", fontWeight = FontWeight.Black, fontSize = 24.sp, color = Color.Black)
+            Text("Order #${orderState.nextOrderNumber}", fontWeight = FontWeight.Black, fontSize = 24.sp, color = Color.Black)
             Spacer(modifier = Modifier.height(6.dp))
 
             // Service Type Toggles
@@ -344,8 +483,17 @@ fun OrderSummarySection(
             Text("Order Summary", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
             
             LazyColumn(modifier = Modifier.weight(1f)) {
-                items(orderState.items.values.toList()) { orderItem ->
-                    SummaryItemRow(orderItem.quantity, orderItem.menuItem.name, orderItem.menuItem.price * orderItem.quantity)
+                items(orderState.items) { orderItem ->
+                    val itemModel = menuItems.find { it.entity.firebaseId == orderItem.menuItem.firebaseId }
+                    SummaryItemRow(
+                        qty = orderItem.quantity,
+                        name = orderItem.menuItem.name,
+                        price = orderItem.menuItem.price * orderItem.quantity,
+                        exclusions = orderItem.excludedIngredients,
+                        notes = orderItem.notes,
+                        availableIngredients = itemModel?.ingredients ?: emptyList(),
+                        onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) }
+                    )
                 }
             }
             
@@ -457,10 +605,47 @@ fun PaymentMethodCard(
 }
 
 @Composable
-fun SummaryItemRow(qty: Int, name: String, price: Double) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("$qty  $name", color = Color.Black)
-        Text("₱${String.format(Locale.getDefault(), "%.2f", price)}", color = Color.Black)
+fun SummaryItemRow(
+    qty: Int, 
+    name: String, 
+    price: Double,
+    exclusions: Map<String, String?>,
+    notes: String?,
+    availableIngredients: List<IngredientEntity>,
+    onRemove: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(20.dp)) {
+                    Icon(Icons.Default.Remove, contentDescription = null, tint = Color.Red, modifier = Modifier.size(14.dp))
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("$qty  $name", color = Color.Black, fontSize = 14.sp)
+            }
+            Text("₱${String.format(Locale.getDefault(), "%.2f", price)}", color = Color.Black, fontSize = 14.sp)
+        }
+        
+        exclusions.forEach { (ingId, desc) ->
+            val ingName = availableIngredients.find { it.firebaseId == ingId }?.name ?: "Unknown"
+            val text = if (desc.isNullOrBlank()) "No $ingName" else "No $ingName ($desc)"
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                color = Color.Gray,
+                modifier = Modifier.padding(start = 24.dp)
+            )
+        }
+        
+        if (!notes.isNullOrBlank()) {
+            Text(
+                text = "Note: $notes",
+                fontSize = 12.sp,
+                color = Color(0xFFFF751F),
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 24.dp)
+            )
+        }
     }
 }
 
@@ -471,18 +656,22 @@ fun MenuItemCard(
     availableQuantity: Int,
     quantity: Int,
     onAdd: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onCustomize: () -> Unit
 ) {
     val isNoStock = stockStatus == StockStatus.NO_STOCK
     val canAdd = !isNoStock && availableQuantity > 0
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (isNoStock) Color.LightGray else Color.White
+            containerColor = if (isNoStock) Color(0xFFf1f4f9) else Color.White
         ),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .clickable(enabled = !isNoStock) { onCustomize() }
     ) {
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -501,6 +690,15 @@ fun MenuItemCard(
                         error = painterResource(R.drawable.ic_launcher_foreground),
                         placeholder = painterResource(R.drawable.ic_launcher_foreground)
                     )
+
+                    if (isNoStock) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFf1f4f9).copy(alpha = 0.75f))
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -550,6 +748,7 @@ fun MenuItemCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .size(26.dp)
+                        .padding(top = 4.dp, end = 4.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = icon),

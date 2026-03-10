@@ -25,4 +25,7 @@ interface MenuRecipeDao {
 
     @Query("SELECT * FROM menu_recipes")
     fun getAllRecipes(): Flow<List<MenuRecipeEntity>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM menu_recipes WHERE firebase_id = :firebaseId)")
+    suspend fun isRecipeIdTaken(firebaseId: String): Boolean
 }

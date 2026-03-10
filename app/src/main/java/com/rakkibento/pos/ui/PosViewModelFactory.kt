@@ -28,9 +28,15 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
             }
             modelClass.isAssignableFrom(AddOrderViewModel::class.java) -> {
                 AddOrderViewModel(
+                    appDatabase,
                     appDatabase.menuItemDao(),
                     appDatabase.menuRecipeDao(),
-                    appDatabase.ingredientDao()
+                    appDatabase.ingredientDao(),
+                    appDatabase.saleDao(),
+                    appDatabase.saleItemDao(),
+                    appDatabase.saleItemCustomizationDao(),
+                    appDatabase.inventoryMovementDao(),
+                    appDatabase.userSessionDao()
                 ) as T
             }
             modelClass.isAssignableFrom(MenuViewModel::class.java) -> {
@@ -54,7 +60,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                 OrderViewModel(
                     appDatabase.saleDao(),
                     appDatabase.saleItemDao(),
-                    appDatabase.saleItemCustomizationDao()
+                    appDatabase.saleItemCustomizationDao(),
+                    appDatabase.menuItemDao()
                 ) as T
             }
             modelClass.isAssignableFrom(SalesViewModel::class.java) -> {

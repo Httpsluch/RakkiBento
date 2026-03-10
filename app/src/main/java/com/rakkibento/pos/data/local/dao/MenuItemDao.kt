@@ -35,4 +35,7 @@ interface MenuItemDao {
 
     @Query("UPDATE menu_items SET last_synced = :timestamp WHERE firebase_id = :firebaseId")
     suspend fun updateLastSynced(firebaseId: String, timestamp: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM menu_items WHERE firebase_id = :firebaseId)")
+    suspend fun isMenuItemIdTaken(firebaseId: String): Boolean
 }

@@ -3,40 +3,29 @@ package com.rakkibento.pos.ui.orders
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rakkibento.pos.R
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
-fun OrderScreen (
+fun OrderScreen(
     userName: String,
     userRole: String,
     viewModel: OrderViewModel,
@@ -48,6 +37,7 @@ fun OrderScreen (
     onNavigateToSales: () -> Unit = {}
 ) {
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
+    val uiState by viewModel.uiState.collectAsState()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
@@ -62,7 +52,6 @@ fun OrderScreen (
                     .fillMaxSize()
                     .background(Color.White)
             ) {
-                // 1. Sidebar
                 if (!isMobile) {
                     Sidebar(
                         modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
@@ -93,13 +82,13 @@ fun OrderScreen (
                         viewModel.statuses.forEach { status ->
                             OrderChip(
                                 label = status.uppercase(),
-                                isSelected = viewModel.selectedStatus == status,
-                                onClick = { viewModel.selectedStatus = status }
+                                isSelected = uiState.filterStatus == status,
+                                onClick = { viewModel.setFilterStatus(status) }
                             )
                         }
                     }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Card(
                         modifier = Modifier.fillMaxSize(),
@@ -108,53 +97,28 @@ fun OrderScreen (
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
+                            // Header Row
                             Surface(
                                 color = Color(0xFFf3f4f0),
                                 shape = RoundedCornerShape(24.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(
-                                        vertical = 12.dp,
-                                        horizontal = 24.dp
-                                    ),
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 24.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        "Order no.",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Start),
-                                        color = Color.Black
-                                    )
-                                    Text(
-                                        "Order",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                                        color = Color.Black
-                                    )
-                                    Text(
-                                        "Status",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                                        color = Color.Black
-                                    )
-                                    Text(
-                                        "Order Total",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                                        color = Color.Black
-                                    )
-                                    Text(
-                                        "Date & Time",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.End),
-                                        color = Color.Black
-                                    )
+                                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Start, color = Color.Black)
+                                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f), textAlign = TextAlign.Start, color = Color.Black)
+                                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Order Total", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Date & Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.Black)
+                                }
+                            }
+
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                items(uiState.orders) { order ->
+                                    OrderRow(order)
+                                    HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
                                 }
                             }
                         }
@@ -162,6 +126,90 @@ fun OrderScreen (
                 }
             }
         }
+    }
+}
+
+@Composable
+fun OrderRow(order: OrderDetails) {
+    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+    val dateTimeString = dateFormat.format(Date(order.sale.createdAt))
+
+    // Group items by category
+    val itemsByCategory = order.items.groupBy { it.menuItem?.category ?: "Unknown" }
+    
+    val orderSummary = itemsByCategory.entries.joinToString("\n") { (category, items) ->
+        val itemDetails = items.joinToString(", ") { "${it.item.quantity.toInt()}x ${it.menuItem?.name ?: "Unknown"}" }
+        "[$category] $itemDetails"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp, horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Order No.
+        Text(
+            text = "#${order.sale.orderNumber}",
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Start,
+            fontWeight = FontWeight.Bold,
+            color = Color.Black
+        )
+
+        // Order Summary (Grouped by Category)
+        Column(modifier = Modifier.weight(2f)) {
+            Text(
+                text = orderSummary,
+                textAlign = TextAlign.Start,
+                color = Color.Black,
+                style = TextStyle(lineHeight = 18.sp)
+            )
+        }
+
+        // Status
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            val statusColor = when (order.sale.fulfillmentStatus.lowercase()) {
+                "completed" -> Color(0xFF4CAF50)
+                "pending" -> Color(0xFFFFC107)
+                "canceled" -> Color(0xFFF44336)
+                else -> Color.Gray
+            }
+            Surface(
+                color = statusColor.copy(alpha = 0.1f),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(
+                    text = order.sale.fulfillmentStatus.uppercase(),
+                    color = statusColor,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Order Total
+        Text(
+            text = "₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}",
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Bold,
+            color = Color.Black
+        )
+
+        // Date & Time
+        Text(
+            text = dateFormat.format(Date(order.sale.createdAt)),
+            modifier = Modifier.weight(1.5f),
+            textAlign = TextAlign.End,
+            fontSize = 14.sp,
+            color = Color.Gray
+        )
     }
 }
 
@@ -182,7 +230,6 @@ fun OrderChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
         )
     }
 }
-
 
 @Composable
 fun Sidebar(
