@@ -6,10 +6,12 @@ import com.rakkibento.pos.data.local.dao.SaleDao
 import com.rakkibento.pos.data.local.dao.SaleItemCustomizationDao
 import com.rakkibento.pos.data.local.dao.SaleItemDao
 import com.rakkibento.pos.data.local.dao.MenuItemDao
+import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.entities.SaleEntity
 import com.rakkibento.pos.data.local.entities.SaleItemCustomizationEntity
 import com.rakkibento.pos.data.local.entities.SaleItemEntity
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
+import com.rakkibento.pos.data.local.entities.IngredientEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,10 +21,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
+data class CustomizationDetails(
+    val entity: SaleItemCustomizationEntity,
+    val ingredient: IngredientEntity?
+)
+
 data class OrderItemDetails(
     val item: SaleItemEntity,
     val menuItem: MenuItemEntity?,
-    val customizations: List<SaleItemCustomizationEntity>
+    val customizations: List<CustomizationDetails>
 )
 
 data class OrderDetails(
@@ -40,7 +47,8 @@ class OrderViewModel(
     private val saleDao: SaleDao,
     private val saleItemDao: SaleItemDao,
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
-    private val menuItemDao: MenuItemDao
+    private val menuItemDao: MenuItemDao,
+    private val ingredientDao: IngredientDao
 ) : ViewModel() {
 
     val statuses = listOf("All", "processing", "completed", "canceled")
@@ -74,7 +82,13 @@ class OrderViewModel(
             val itemDetailsList = saleItems.map { item ->
                 val menuItem = menuItemDao.getMenuItemByFirebaseId(item.itemId)
                 val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
-                OrderItemDetails(item, menuItem, customizations)
+                
+                val customizationDetailsList = customizations.map { cust ->
+                    val ingredient = ingredientDao.getIngredientByFirebaseId(cust.ingredientId)
+                    CustomizationDetails(cust, ingredient)
+                }
+                
+                OrderItemDetails(item, menuItem, customizationDetailsList)
             }
             OrderDetails(sale, itemDetailsList)
         }

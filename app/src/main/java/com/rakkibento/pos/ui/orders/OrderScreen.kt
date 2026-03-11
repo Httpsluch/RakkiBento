@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.rakkibento.pos.R
 import java.text.SimpleDateFormat
 import java.util.*
@@ -38,6 +41,12 @@ fun OrderScreen(
 ) {
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
     val uiState by viewModel.uiState.collectAsState()
+    var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
+
+    // Always reset to "All" status when this screen is opened
+    LaunchedEffect(Unit) {
+        viewModel.setFilterStatus("All")
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
@@ -117,7 +126,10 @@ fun OrderScreen(
 
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
                                 items(uiState.orders) { order ->
-                                    OrderRow(order)
+                                    OrderRow(
+                                        order = order,
+                                        onClick = { selectedOrder = order }
+                                    )
                                     HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
                                 }
                             }
@@ -127,12 +139,137 @@ fun OrderScreen(
             }
         }
     }
+
+    if (selectedOrder != null) {
+        OrderDetailsDialog(
+            order = selectedOrder!!,
+            onDismiss = { selectedOrder = null },
+            onComplete = {
+                viewModel.completeOrder(it)
+                selectedOrder = null
+            },
+            onCancel = {
+                viewModel.cancelOrder(it)
+                selectedOrder = null
+            }
+        )
+    }
 }
 
 @Composable
-fun OrderRow(order: OrderDetails) {
+fun OrderDetailsDialog(
+    order: OrderDetails,
+    onDismiss: () -> Unit,
+    onComplete: (String) -> Unit,
+    onCancel: (String) -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Order #${order.sale.orderNumber}",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.Black
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "Items",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    order.items.forEach { itemDetail ->
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Text(
+                                text = "${itemDetail.item.quantity.toInt()}x ${itemDetail.menuItem?.name ?: "Unknown"}",
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.Black,
+                                fontSize = 16.sp
+                            )
+                            
+                            // Customizations (Ingredients removed)
+                            itemDetail.customizations.forEach { customization ->
+                                Text(
+                                    text = "  - No ${customization.ingredient?.name ?: customization.entity.ingredientId} ${if (customization.entity.description != null) "(${customization.entity.description})" else ""}",
+                                    fontSize = 14.sp,
+                                    color = Color.Gray
+                                )
+                            }
+
+                            // Item Notes
+                            if (!itemDetail.item.notes.isNullOrBlank()) {
+                                Text(
+                                    text = "  Note: ${itemDetail.item.notes}",
+                                    fontSize = 14.sp,
+                                    color = Color(0xFFFF751F),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = { onCancel(order.sale.saleId) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF44336)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("CANCEL ORDER", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+
+                    Button(
+                        onClick = { onComplete(order.sale.saleId) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("COMPLETE ORDER", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-    val dateTimeString = dateFormat.format(Date(order.sale.createdAt))
+    val isProcessing = order.sale.fulfillmentStatus.lowercase() == "processing"
 
     // Group items by category
     val itemsByCategory = order.items.groupBy { it.menuItem?.category ?: "Unknown" }
@@ -145,6 +282,7 @@ fun OrderRow(order: OrderDetails) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(enabled = isProcessing) { onClick() }
             .padding(vertical = 16.dp, horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -208,7 +346,7 @@ fun OrderRow(order: OrderDetails) {
             modifier = Modifier.weight(1.5f),
             textAlign = TextAlign.End,
             fontSize = 14.sp,
-            color = Color.Gray
+            color = Color.Black
         )
     }
 }
