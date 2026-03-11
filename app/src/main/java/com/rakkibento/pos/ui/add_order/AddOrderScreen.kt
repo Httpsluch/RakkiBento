@@ -195,15 +195,19 @@ fun AddOrderScreen(
                             .filter { it.menuItem.firebaseId == itemModel.entity.firebaseId }
                             .sumOf { it.quantity }
 
+                        val isCustomizable = itemModel.ingredients.isNotEmpty() && 
+                            itemModel.entity.category?.lowercase() !in listOf("sauces", "extra", "drinks")
+
                         MenuItemCard(
                             item = itemModel.entity,
                             stockStatus = itemModel.stockStatus,
                             availableQuantity = itemModel.availableQuantity,
                             quantity = totalQuantity,
+                            isCustomizable = isCustomizable,
                             onAdd = { viewModel.addItem(itemModel.entity) },
                             onRemove = { viewModel.removeItem(itemModel.entity) },
                             onCustomize = {
-                                if (itemModel.ingredients.isNotEmpty()) {
+                                if (isCustomizable) {
                                     itemToCustomize = itemModel
                                 }
                             }
@@ -601,7 +605,7 @@ fun OrderSummarySection(
                         notes = orderItem.notes,
                         availableIngredients = itemModel?.ingredients ?: emptyList(),
                         onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) },
-                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) },
+                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) }
                     )
                 }
             }
@@ -722,7 +726,7 @@ fun SummaryItemRow(
     notes: String?,
     availableIngredients: List<IngredientEntity>,
     onRemove: () -> Unit,
-    onAdd: () -> Unit,
+    onAdd: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -771,6 +775,7 @@ fun MenuItemCard(
     stockStatus: StockStatus,
     availableQuantity: Int,
     quantity: Int,
+    isCustomizable: Boolean = true,
     onAdd: () -> Unit,
     onRemove: () -> Unit,
     onCustomize: () -> Unit
@@ -787,7 +792,7 @@ fun MenuItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp)
-            .clickable(enabled = !isNoStock) { onCustomize() }
+            .clickable(enabled = !isNoStock && isCustomizable) { onCustomize() }
     ) {
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
