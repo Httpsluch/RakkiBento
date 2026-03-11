@@ -222,7 +222,7 @@ fun AddOrderScreen(
                 onPaymentMethodSelect = { viewModel.setPaymentMethod(it) },
                 onProceedToPayment = { showPaymentDialog = true },
                 onRemoveItem = { item, exclusions, notes -> viewModel.removeItem(item, exclusions, notes) },
-                onAddItem = { item -> viewModel.addItem(item) }
+                onAddItem = { item, exclusions, notes -> viewModel.addItem(item, exclusions, notes) }
             )
         }
     }
@@ -556,7 +556,7 @@ fun OrderSummarySection(
     onPaymentMethodSelect: (PaymentMethod) -> Unit,
     onProceedToPayment: () -> Unit,
     onRemoveItem: (MenuItemEntity, Map<String, String?>, String?) -> Unit,
-    onAddItem: (MenuItemEntity) -> Unit
+    onAddItem: (MenuItemEntity, Map<String, String?>, String?) -> Unit
 ) {
     val hasItems = orderState.items.isNotEmpty()
 
@@ -601,7 +601,7 @@ fun OrderSummarySection(
                         notes = orderItem.notes,
                         availableIngredients = itemModel?.ingredients ?: emptyList(),
                         onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) },
-                        onAdd = { onAddItem(orderItem.menuItem) }
+                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) },
                     )
                 }
             }
@@ -722,7 +722,7 @@ fun SummaryItemRow(
     notes: String?,
     availableIngredients: List<IngredientEntity>,
     onRemove: () -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
