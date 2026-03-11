@@ -54,7 +54,10 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                 ) as T
             }
             modelClass.isAssignableFrom(InventoryViewModel::class.java) -> {
-                InventoryViewModel(appDatabase.ingredientDao()) as T
+                InventoryViewModel(
+                    appDatabase.ingredientDao(),
+                    appDatabase.inventoryMovementDao()
+                ) as T
             }
             modelClass.isAssignableFrom(OrderViewModel::class.java) -> {
                 OrderViewModel(

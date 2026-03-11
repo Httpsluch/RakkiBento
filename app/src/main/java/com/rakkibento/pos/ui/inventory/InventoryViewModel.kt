@@ -3,7 +3,9 @@ package com.rakkibento.pos.ui.inventory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.IngredientDao
+import com.rakkibento.pos.data.local.dao.InventoryMovementDao
 import com.rakkibento.pos.data.local.entities.IngredientEntity
+import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator.generateFirestoreId
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -12,7 +14,8 @@ import kotlinx.coroutines.launch
 
 
 class InventoryViewModel(
-    private val ingredientDao: IngredientDao
+    private val ingredientDao: IngredientDao,
+    private val inventoryMovementDao: InventoryMovementDao
 ) : ViewModel() {
 
     val ingredients: StateFlow<List<IngredientEntity>> =
@@ -31,6 +34,18 @@ class InventoryViewModel(
             val ingredient = ingredientDao.getIngredientByFirebaseId(firebaseId)
             ingredient?.let {
                 ingredientDao.updateIngredient(it.copy(lastUpdated = System.currentTimeMillis()))
+                
+                // Record inventory movement
+                val movementId = generateFirestoreId()
+                val movement = InventoryMovementEntity(
+                    movementId = movementId,
+                    ingredientId = firebaseId,
+                    movementType = "restock",
+                    quantity = quantity,
+                    referenceId = null,
+                    reason = "Restock: ${it.name}"
+                )
+                inventoryMovementDao.insertMovement(movement)
             }
         }
     }
@@ -61,6 +76,18 @@ class InventoryViewModel(
                 lastUpdated = System.currentTimeMillis()
             )
             ingredientDao.insertOrUpdate(newIngredient)
+
+            // Record initial inventory movement
+            val movementId = generateFirestoreId()
+            val movement = InventoryMovementEntity(
+                movementId = movementId,
+                ingredientId = newId,
+                movementType = "initial",
+                quantity = quantity,
+                referenceId = null,
+                reason = "Initial Stock: $trimmedName"
+            )
+            inventoryMovementDao.insertMovement(movement)
         }
     }
 
