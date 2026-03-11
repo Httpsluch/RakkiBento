@@ -271,12 +271,12 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
     val isProcessing = order.sale.fulfillmentStatus.lowercase() == "processing"
 
-    // Group items by category
-    val itemsByCategory = order.items.groupBy { it.menuItem?.category ?: "Unknown" }
+    // Aggregate items by name, combining quantities even if they have different notes/customizations
+    val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
     
-    val orderSummary = itemsByCategory.entries.joinToString("\n") { (category, items) ->
-        val itemDetails = items.joinToString(", ") { "${it.item.quantity.toInt()}x ${it.menuItem?.name ?: "Unknown"}" }
-        "[$category] $itemDetails"
+    val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->
+        val totalQty = items.sumOf { it.item.quantity }.toInt()
+        "${totalQty}x $name"
     }
 
     Row(
@@ -296,7 +296,7 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
             color = Color.Black
         )
 
-        // Order Summary (Grouped by Category)
+        // Order Summary (Aggregated by Name)
         Column(modifier = Modifier.weight(2f)) {
             Text(
                 text = orderSummary,
