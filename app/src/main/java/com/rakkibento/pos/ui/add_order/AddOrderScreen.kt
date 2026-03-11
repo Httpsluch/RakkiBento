@@ -1,6 +1,7 @@
 package com.rakkibento.pos.ui.add_order
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,8 +18,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
@@ -41,8 +44,11 @@ import coil.compose.AsyncImage
 import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
+import com.rakkibento.pos.data.local.entities.SaleEntity
 import com.rakkibento.pos.data.local.entities.StockStatus
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -62,13 +68,6 @@ fun AddOrderScreen(
         viewModel.setUserId(userId)
     }
 
-    LaunchedEffect(orderState.isOrderConfirmed) {
-        if (orderState.isOrderConfirmed) {
-            viewModel.clearOrder()
-            onBack()
-        }
-    }
-
     val filteredItems = remember(selectedCategory, menuItems) {
         menuItems.filter { it.entity.category?.equals(selectedCategory, ignoreCase = true) == true }
     }
@@ -85,6 +84,16 @@ fun AddOrderScreen(
                 viewModel.setPaymentDetails(received, change)
                 viewModel.confirmOrder()
                 showPaymentDialog = false
+            }
+        )
+    }
+
+    if (orderState.isOrderConfirmed && orderState.lastOrderResult != null) {
+        PaymentSuccessDialog(
+            sale = orderState.lastOrderResult!!,
+            onDone = {
+                viewModel.clearOrder()
+                onBack()
             }
         )
     }
@@ -219,6 +228,87 @@ fun AddOrderScreen(
 }
 
 @Composable
+fun PaymentSuccessDialog(
+    sale: SaleEntity,
+    onDone: () -> Unit
+) {
+    Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
+        Card(
+            modifier = Modifier.width(400.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF7ED957),
+                    modifier = Modifier.size(100.dp)
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Text(
+                    text = "Payment Success!",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.Black
+                )
+                
+                Spacer(modifier = Modifier.height(24.dp))
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(24.dp))
+
+                DetailRow(label = "Order ID", value = "#${sale.orderNumber}")
+                DetailRow(label = "Payment Method", value = sale.paymentMethod.uppercase())
+                DetailRow(
+                    label = "Payment Time", 
+                    value = SimpleDateFormat("MM/dd/yyyy hh:mm a", Locale.getDefault()).format(Date(sale.createdAt))
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Button(
+                    onClick = onDone, // Returns to dashboard for now
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                    shape = RoundedCornerShape(25.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Print Ticket",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label, color = Color.Gray, fontSize = 16.sp)
+        Text(text = value, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    }
+}
+
+@Composable
 fun CustomizationDialog(
     itemModel: MenuItemUiModel,
     onDismiss: () -> Unit,
@@ -277,7 +367,15 @@ fun CustomizationDialog(
                                     label = { Text("Reason/Description (optional)", fontSize = 12.sp) },
                                     modifier = Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 8.dp),
                                     textStyle = TextStyle(fontSize = 14.sp),
-                                    singleLine = true
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color.Black,
+                                        unfocusedBorderColor = Color.LightGray,
+                                        focusedTextColor = Color.Black,
+                                        unfocusedTextColor = Color.Black,
+                                        focusedLabelColor = Color.Black,
+                                        unfocusedLabelColor = Color.LightGray
+                                    ),
                                 )
                             }
                         }
@@ -292,7 +390,15 @@ fun CustomizationDialog(
                     onValueChange = { generalNotes = it },
                     placeholder = { Text("e.g. Extra spicy, No utensils", fontSize = 14.sp) },
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = TextStyle(fontSize = 14.sp)
+                    textStyle = TextStyle(fontSize = 14.sp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Black,
+                        unfocusedBorderColor = Color.LightGray,
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedLabelColor = Color.Black,
+                        unfocusedLabelColor = Color.LightGray
+                    )
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -344,7 +450,7 @@ fun PaymentDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (method == PaymentMethod.CASH) "Cash Payment" else "QR Code Payment",
+                        text = if (method == PaymentMethod.CASH) "Cash Payment" else "E-Wallet Payment",
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                         color = Color.Black
@@ -516,12 +622,12 @@ fun OrderSummarySection(
                     onClick = { onPaymentMethodSelect(PaymentMethod.CASH) }
                 )
                 PaymentMethodCard(
-                    label = "QR Code",
-                    icon = Icons.Default.QrCodeScanner,
-                    isSelected = orderState.paymentMethod == PaymentMethod.QR_CODE,
+                    label = "E-Wallet",
+                    icon = Icons.Default.AccountBalanceWallet,
+                    isSelected = orderState.paymentMethod == PaymentMethod.E_WALLET,
                     modifier = Modifier.weight(1f).height(70.dp),
                     enabled = hasItems,
-                    onClick =  { onPaymentMethodSelect(PaymentMethod.QR_CODE) }
+                    onClick =  { onPaymentMethodSelect(PaymentMethod.E_WALLET) }
                 )
             }
             

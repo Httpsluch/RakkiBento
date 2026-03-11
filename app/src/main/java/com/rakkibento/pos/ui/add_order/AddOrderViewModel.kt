@@ -34,7 +34,7 @@ data class MenuItemUiModel(
 )
 
 enum class ServiceType { DINE_IN, TAKE_OUT }
-enum class PaymentMethod { CASH, QR_CODE }
+enum class PaymentMethod { CASH, E_WALLET }
 
 data class OrderUiState(
     val items: List<OrderItem> = emptyList(),
@@ -43,6 +43,7 @@ data class OrderUiState(
     val cashReceived: Double? = null,
     val change: Double? = null,
     val isOrderConfirmed: Boolean = false,
+    val lastOrderResult: SaleEntity? = null,
     val currentUserId: String? = null,
     val nextOrderNumber: Int = 1
 )
@@ -205,7 +206,8 @@ class AddOrderViewModel(
             paymentMethod = null,
             cashReceived = null,
             change = null,
-            isOrderConfirmed = false
+            isOrderConfirmed = false,
+            lastOrderResult = null
         ) }
         loadNextOrderNumber()
     }
@@ -222,6 +224,7 @@ class AddOrderViewModel(
             val paymentMethod = state.paymentMethod ?: return@launch
 
             try {
+                var savedSale: SaleEntity? = null
                 appDatabase.withTransaction {
                     // 1. Generate Sale ID
                     var saleId: String
@@ -242,6 +245,7 @@ class AddOrderViewModel(
                         userId = userId
                     )
                     saleDao.insertSale(sale)
+                    savedSale = sale
 
                     // Treat recipes for same item+ingredient as duplicates (fix for sync issues)
                     val allRecipes = menuRecipeDao.getAllRecipes().first()
@@ -299,7 +303,10 @@ class AddOrderViewModel(
                     }
                 }
                 
-                _orderUiState.update { it.copy(isOrderConfirmed = true) }
+                _orderUiState.update { it.copy(
+                    isOrderConfirmed = true,
+                    lastOrderResult = savedSale
+                ) }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

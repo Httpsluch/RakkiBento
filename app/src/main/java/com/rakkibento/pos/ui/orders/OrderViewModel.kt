@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 data class OrderItemDetails(
     val item: SaleItemEntity,
@@ -51,10 +52,21 @@ class OrderViewModel(
         saleDao.getAllSales(),
         _filterStatus
     ) { allSales, filter ->
+        // Calculate the start of today
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val startOfToday = calendar.timeInMillis
+
+        // Filter by date (only show today's orders)
+        val todaySales = allSales.filter { it.createdAt >= startOfToday }
+
         val filteredSales = if (filter == "All") {
-            allSales
+            todaySales
         } else {
-            allSales.filter { it.fulfillmentStatus == filter }
+            todaySales.filter { it.fulfillmentStatus == filter }
         }
 
         val details = filteredSales.map { sale ->
