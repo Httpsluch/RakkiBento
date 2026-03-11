@@ -33,7 +33,7 @@ data class OrderDetails(
 data class OrderUiState(
     val orders: List<OrderDetails> = emptyList(),
     val isLoading: Boolean = false,
-    val filterStatus: String = "All" // "All", "pending", "completed", "canceled"
+    val filterStatus: String = "All" // "All", "processing", "completed", "canceled"
 )
 
 class OrderViewModel(
@@ -43,7 +43,7 @@ class OrderViewModel(
     private val menuItemDao: MenuItemDao
 ) : ViewModel() {
 
-    val statuses = listOf("All", "pending", "completed", "canceled")
+    val statuses = listOf("All", "processing", "completed", "canceled")
 
     private val _filterStatus = MutableStateFlow("All")
     val filterStatus: StateFlow<String> = _filterStatus.asStateFlow()

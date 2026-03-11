@@ -175,7 +175,7 @@ fun OrderRow(order: OrderDetails) {
         ) {
             val statusColor = when (order.sale.fulfillmentStatus.lowercase()) {
                 "completed" -> Color(0xFF4CAF50)
-                "pending" -> Color(0xFFFFC107)
+                "processing" -> Color(0xFFFFC107)
                 "canceled" -> Color(0xFFF44336)
                 else -> Color.Gray
             }

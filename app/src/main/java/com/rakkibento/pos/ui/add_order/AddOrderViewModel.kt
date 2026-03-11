@@ -241,7 +241,7 @@ class AddOrderViewModel(
                         totalAmount = total,
                         paymentMethod = paymentMethod.name.lowercase(),
                         status = "paid",
-                        fulfillmentStatus = "pending",
+                        fulfillmentStatus = "processing",
                         userId = userId
                     )
                     saleDao.insertSale(sale)
