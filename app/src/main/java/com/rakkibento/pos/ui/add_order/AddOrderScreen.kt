@@ -221,7 +221,8 @@ fun AddOrderScreen(
                 onServiceTypeChange = { viewModel.setServiceType(it) },
                 onPaymentMethodSelect = { viewModel.setPaymentMethod(it) },
                 onProceedToPayment = { showPaymentDialog = true },
-                onRemoveItem = { item, exclusions, notes -> viewModel.removeItem(item, exclusions, notes) }
+                onRemoveItem = { item, exclusions, notes -> viewModel.removeItem(item, exclusions, notes) },
+                onAddItem = { item -> viewModel.addItem(item) }
             )
         }
     }
@@ -554,7 +555,8 @@ fun OrderSummarySection(
     onServiceTypeChange: (ServiceType) -> Unit,
     onPaymentMethodSelect: (PaymentMethod) -> Unit,
     onProceedToPayment: () -> Unit,
-    onRemoveItem: (MenuItemEntity, Map<String, String?>, String?) -> Unit
+    onRemoveItem: (MenuItemEntity, Map<String, String?>, String?) -> Unit,
+    onAddItem: (MenuItemEntity) -> Unit
 ) {
     val hasItems = orderState.items.isNotEmpty()
 
@@ -598,7 +600,8 @@ fun OrderSummarySection(
                         exclusions = orderItem.excludedIngredients,
                         notes = orderItem.notes,
                         availableIngredients = itemModel?.ingredients ?: emptyList(),
-                        onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) }
+                        onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) },
+                        onAdd = { onAddItem(orderItem.menuItem) }
                     )
                 }
             }
@@ -718,7 +721,8 @@ fun SummaryItemRow(
     exclusions: Map<String, String?>,
     notes: String?,
     availableIngredients: List<IngredientEntity>,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onAdd: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -727,7 +731,13 @@ fun SummaryItemRow(
                     Icon(Icons.Default.Remove, contentDescription = null, tint = Color.Red, modifier = Modifier.size(14.dp))
                 }
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("$qty  $name", color = Color.Black, fontSize = 14.sp)
+                Text("$qty", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(4.dp))
+                IconButton(onClick = onAdd, modifier = Modifier.size(20.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(14.dp))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(name, color = Color.Black, fontSize = 14.sp)
             }
             Text("₱${String.format(Locale.getDefault(), "%.2f", price)}", color = Color.Black, fontSize = 14.sp)
         }
