@@ -7,6 +7,7 @@ import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.sync.SyncManager
 import com.rakkibento.pos.ui.add_order.AddOrderViewModel
 import com.rakkibento.pos.ui.auth.LoginViewModel
+import com.rakkibento.pos.ui.dashboard.DashboardViewModel
 import com.rakkibento.pos.ui.edit_menu.EditMenuViewModel
 import com.rakkibento.pos.ui.inventory.InventoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
@@ -22,6 +23,14 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
         return when {
             modelClass.isAssignableFrom(LoginViewModel::class.java) -> {
                 LoginViewModel(appDatabase.userDao()) as T
+            }
+            modelClass.isAssignableFrom(DashboardViewModel::class.java) -> {
+                DashboardViewModel(
+                    appDatabase.saleDao(),
+                    appDatabase.saleItemDao(),
+                    appDatabase.menuItemDao(),
+                    appDatabase.ingredientDao()
+                ) as T
             }
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> {
                 SettingsViewModel(SyncManager(appDatabase, context), appDatabase.settingDao()) as T

@@ -22,6 +22,7 @@ import com.rakkibento.pos.ui.PosViewModelFactory
 import com.rakkibento.pos.ui.auth.LoginScreen
 import com.rakkibento.pos.ui.auth.LoginViewModel
 import com.rakkibento.pos.ui.dashboard.DashboardScreen
+import com.rakkibento.pos.ui.dashboard.DashboardViewModel
 import com.rakkibento.pos.ui.settings.SettingsScreen
 import com.rakkibento.pos.ui.settings.SettingsViewModel
 import com.rakkibento.pos.ui.menu.MenuScreen
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 var userRole by remember { mutableStateOf("") }
 
                 val loginViewModel: LoginViewModel = viewModel(factory = viewModelFactory)
+                val dashboardViewModel: DashboardViewModel = viewModel(factory = viewModelFactory)
                 val settingsViewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
                 val addOrderViewModel: AddOrderViewModel = viewModel(factory = viewModelFactory)
                 val menuViewModel: MenuViewModel = viewModel(factory = viewModelFactory)
@@ -246,6 +248,7 @@ class MainActivity : ComponentActivity() {
                             )
                         } else {
                             DashboardScreen(
+                                viewModel = dashboardViewModel,
                                 userName = currentUserName,
                                 userRole = userRole,
                                 onNavigateToSettings = { showSettings = true },

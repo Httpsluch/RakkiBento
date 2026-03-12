@@ -7,7 +7,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,14 +19,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rakkibento.pos.R
+import com.rakkibento.pos.ui.orders.OrderDetails
+import com.rakkibento.pos.ui.orders.OrderDetailsDialog
+import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun DashboardScreen(
+    viewModel: DashboardViewModel,
     userName: String,
     userRole: String,
     onNavigateToSettings: () -> Unit = {},
@@ -35,12 +46,18 @@ fun DashboardScreen(
     onNavigateToSales: () -> Unit
 ) {
     val userIsAdmin = userRole == "admin"
+    val preparingCount by viewModel.preparingCount.collectAsState()
+    val completedCount by viewModel.completedCount.collectAsState()
+    val totalOrdersCount by viewModel.totalOrdersCount.collectAsState()
+    val processingOrders by viewModel.processingOrders.collectAsState()
+    val popularDishes by viewModel.popularDishes.collectAsState()
+    
+    var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
-        val screenHeight = maxHeight
         val isCompact = screenWidth < 900.dp
-        val isLowHeight = screenHeight < 480.dp
+        val isLowHeight = maxHeight < 480.dp
         val isMobile = screenWidth < 600.dp
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -76,15 +93,13 @@ fun DashboardScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(
-                                Modifier.verticalScroll(rememberScrollState())
-                            )
+                            .verticalScroll(rememberScrollState())
                     ) {
                         // Summary Cards Grid - Responsive
                         SummaryCardsGrid(
-                            newOrder = 0,
-                            preparing = 0,
-                            totalOrders = 0,
+                            preparing = preparingCount,
+                            completed = completedCount,
+                            totalOrders = totalOrdersCount,
                             isMobile = isMobile,
                             isLowHeight = isLowHeight,
                             onNavigateToAddOrder = onNavigateToAddOrder
@@ -94,13 +109,20 @@ fun DashboardScreen(
 
                         if (isCompact) {
                             // Stacked layout for smaller screens
-                            CurrentOrdersSection(modifier = Modifier
-                                .fillMaxWidth()
-                                .height(300.dp))
+                            CurrentOrdersSection(
+                                orders = processingOrders,
+                                onOrderClick = { selectedOrder = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(350.dp)
+                            )
                             Spacer(modifier = Modifier.height(24.dp))
-                            PopularDishesSection(modifier = Modifier
-                                .fillMaxWidth()
-                                .height(300.dp))
+                            PopularDishesSection(
+                                popularDishes = popularDishes,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(300.dp)
+                            )
                             Spacer(modifier = Modifier.height(24.dp))
                             DateCard()
                         } else {
@@ -110,16 +132,21 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(20.dp)
                             ) {
                                 // Middle Section
-                                CurrentOrdersSection(modifier = Modifier
-                                    .weight(3f)
-                                    .height(460.dp))
+                                CurrentOrdersSection(
+                                    orders = processingOrders,
+                                    onOrderClick = { selectedOrder = it },
+                                    modifier = Modifier
+                                        .weight(3f)
+                                        .height(345.dp)
+                                )
 
                                 // Right Section
-                                Column(modifier = Modifier.weight(1.2f)) {
+                                Column(modifier = Modifier.weight(1.1f)) {
                                     PopularDishesSection(
+                                        popularDishes = popularDishes,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(350.dp)
+                                            .height(265.dp)
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
                                     DateCard()
@@ -131,12 +158,27 @@ fun DashboardScreen(
             }
         }
     }
+
+    if (selectedOrder != null) {
+        OrderDetailsDialog(
+            order = selectedOrder!!,
+            onDismiss = { selectedOrder = null },
+            onComplete = {
+                viewModel.completeOrder(it)
+                selectedOrder = null
+            },
+            onCancel = {
+                viewModel.cancelOrder(it)
+                selectedOrder = null
+            }
+        )
+    }
 }
 
 @Composable
 fun SummaryCardsGrid(
-    newOrder: Int,
     preparing: Int,
+    completed: Int,
     totalOrders: Int,
     isMobile: Boolean,
     isLowHeight: Boolean,
@@ -147,21 +189,21 @@ fun SummaryCardsGrid(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, isLowHeight, onClick = onNavigateToAddOrder)
-                SummaryCard("New Orders", newOrder.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight)
+                SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard("Preparing", preparing.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight)
+                SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight)
                 SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isLowHeight)
             }
         }
     } else {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, isLowHeight, onClick = onNavigateToAddOrder)
-            SummaryCard("New Orders", newOrder.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight)
-            SummaryCard("Preparing", preparing.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight)
+            SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight)
+            SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight)
             SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isLowHeight)
         }
     }
@@ -201,40 +243,95 @@ fun Sidebar(
 }
 
 @Composable
-fun CurrentOrdersSection(modifier: Modifier = Modifier) {
+fun CurrentOrdersSection(
+    orders: List<OrderDetails>,
+    onOrderClick: (OrderDetails) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Card(
-        modifier = modifier,
+        modifier = modifier.padding(start = 12.dp, end = 0.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(top = 12.dp, start = 24.dp, end = 24.dp)) {
             Text("Current Orders", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider()
+            HorizontalDivider(modifier = Modifier.padding(top = 8.dp), thickness = 2.dp, color = Color.LightGray)
             
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item{ OrderRow("Luis", "3 Katsudon\n1 Gyudon", "₱200") }
+            if (orders.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "No current orders for today.",
+                        color = Color.Gray,
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp, horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f), color = Color.Gray, fontSize = 14.sp)
+                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.2f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text("Payment", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text("Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text("Price", fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.End)
+                    Spacer(modifier = Modifier.width(24.dp)) 
+                }
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
+
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(orders) { order ->
+                        OrderRow(order) { onOrderClick(order) }
+                        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun PopularDishesSection(modifier: Modifier = Modifier) {
+fun PopularDishesSection(
+    popularDishes: List<PopularDish>,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier.fillMaxHeight(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
     ) {
         Column(modifier = Modifier
             .fillMaxHeight()
-            .padding(24.dp)) {
+            .padding(12.dp),
+            ) {
             Text("Popular Dishes", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), thickness = 2.dp, color = Color.LightGray)
             
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item { DishItem("01", "Katsudon", "10") }
-
+            if (popularDishes.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "No sales recorded yet today.",
+                        color = Color.Gray,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    itemsIndexed(popularDishes) { index, dish ->
+                        DishItem(
+                            rank = (index + 1).toString().padStart(2, '0'),
+                            name = dish.name,
+                            orders = dish.totalOrders.toString()
+                        )
+                    }
+                }
             }
         }
     }
@@ -350,17 +447,73 @@ fun SummaryCard(
 }
 
 @Composable
-fun OrderRow(name: String, items: String, price: String) {
+fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
+    val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
+    val orderSummary = itemsByName.entries.joinToString(", ") { (name, items) ->
+        val totalQty = items.sumOf { it.item.quantity }.toInt()
+        "${totalQty}x $name"
+    }
+    val dateFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .clickable { onClick() }
+            .padding(vertical = 12.dp, horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black)
-        Text(text = items, modifier = Modifier.weight(2f), color = Color.Black)
-        Text(text = price, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black)
-        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(28.dp))
+        Text(
+            text = "#${order.sale.orderNumber}",
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(0.9f),
+            color = Color.Black,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = orderSummary,
+            modifier = Modifier.weight(2.2f),
+            color = Color.Black,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+
+        val displayPaymentMethod = when (order.sale.paymentMethod.lowercase()) {
+            "e_wallet" -> "E-Wallet"
+            else -> order.sale.paymentMethod.replaceFirstChar { it.uppercase() }
+        }
+
+        Text(
+            text = displayPaymentMethod,
+            modifier = Modifier.weight(1f),
+            color = Color.Black,
+            textAlign = TextAlign.Center,
+            fontSize = 14.sp
+        )
+        Text(
+            text = dateFormat.format(Date(order.sale.createdAt)),
+            modifier = Modifier.weight(1.2f),
+            color = Color.Black,
+            textAlign = TextAlign.Center,
+            fontSize = 14.sp
+        )
+        Text(
+            text = "₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}",
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.weight(0.9f),
+            color = Color.Black,
+            textAlign = TextAlign.End,
+            fontSize = 14.sp
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForwardIos,
+            contentDescription = null,
+            tint = Color.LightGray,
+            modifier = Modifier.size(12.dp)
+        )
     }
 }
 
@@ -368,13 +521,14 @@ fun OrderRow(name: String, items: String, price: String) {
 fun DishItem(rank: String, name: String, orders: String) {
     Row(modifier = Modifier
         .fillMaxWidth()
-        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = rank, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.width(40.dp), color = Color.Black)
+        .padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = rank, fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.width(40.dp), color = Color.Black)
         Column {
-            Text(text = name, fontWeight = FontWeight.Bold, color = Color.Black)
-            Text(text = "Order: $orders", fontSize = 12.sp, color = Color.Black)
+            Text(text = name, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 14.sp, lineHeight = 16.sp)
+            Text(text = "Order: $orders", fontSize = 12.sp, color = Color.Black, lineHeight = 16.sp)
         }
     }
+    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), thickness = 1.dp, color = Color.LightGray)
 }
 
 @Composable
@@ -384,15 +538,15 @@ fun DateCard() {
     val dateFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy")
 
     Card(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE21A22))
     ) {
         Column(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(4.dp)
                 .fillMaxWidth()
-                .padding(5.dp),
+                .padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(text = now.format(dayFormatter), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
