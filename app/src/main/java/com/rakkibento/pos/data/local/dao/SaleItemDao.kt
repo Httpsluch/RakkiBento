@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SaleItemDao {
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSaleItems(items: List<SaleItemEntity>)
 
     @Query("SELECT * FROM sale_items WHERE sale_id = :saleId")
@@ -14,4 +14,7 @@ interface SaleItemDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM sale_items WHERE sale_item_id = :id)")
     suspend fun isSaleItemIdTaken(id: String): Boolean
+
+    @Query("SELECT * FROM sale_items WHERE sale_item_id = :id")
+    suspend fun getSaleItemById(id: String): SaleItemEntity?
 }

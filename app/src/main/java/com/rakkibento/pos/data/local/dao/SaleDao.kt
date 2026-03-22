@@ -23,7 +23,7 @@ interface SaleDao {
     @Query("SELECT EXISTS(SELECT 1 FROM sale_items WHERE sale_item_id = :saleItemId)")
     suspend fun isSaleItemIdTaken(saleItemId: String): Boolean
 
-    @Query("SELECT * FROM sales WHERE last_synced IS NULL")
+    @Query("SELECT * FROM sales WHERE last_synced IS NULL OR last_updated > last_synced")
     suspend fun getUnsyncedSales(): List<SaleEntity>
 
     @Query("UPDATE sales SET last_synced = :timestamp WHERE sale_id = :saleId")

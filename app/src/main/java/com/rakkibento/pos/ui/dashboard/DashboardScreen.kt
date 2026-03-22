@@ -260,7 +260,7 @@ fun CurrentOrdersSection(
             if (orders.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "No current orders for today.",
+                        text = "No current preparing orders today.",
                         color = Color.Gray,
                         fontSize = 16.sp,
                         textAlign = TextAlign.Center

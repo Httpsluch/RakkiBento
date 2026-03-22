@@ -22,7 +22,7 @@ import com.rakkibento.pos.data.local.entities.*
         SettingEntity::class, 
         DailyReportEntity::class
     ],
-    version = 21,
+    version = 25, // Incremented for new last_updated columns
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -50,7 +50,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "rakki_bento_db"
                 )
-                //.fallbackToDestructiveMigration(true) // Destroys and recreates the DB on schema change
+                //.fallbackToDestructiveMigration(true)
                 .build()
                 INSTANCE = instance
                 instance

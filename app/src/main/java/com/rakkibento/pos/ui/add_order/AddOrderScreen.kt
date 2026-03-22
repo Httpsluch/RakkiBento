@@ -1,7 +1,6 @@
 package com.rakkibento.pos.ui.add_order
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,6 +23,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -63,6 +63,7 @@ fun AddOrderScreen(
 
     val menuItems by viewModel.menuItems.collectAsState()
     val orderState by viewModel.orderUiState.collectAsState()
+    val sauces by viewModel.sauces.collectAsState()
 
     LaunchedEffect(userId) {
         viewModel.setUserId(userId)
@@ -101,9 +102,10 @@ fun AddOrderScreen(
     if (itemToCustomize != null) {
         CustomizationDialog(
             itemModel = itemToCustomize!!,
+            sauceOptions = sauces,
             onDismiss = { itemToCustomize = null },
-            onConfirm = { exclusions, notes ->
-                viewModel.addItem(itemToCustomize!!.entity, exclusions, notes)
+            onConfirm = { exclusions, sauceId, notes ->
+                viewModel.addItem(itemToCustomize!!.entity, exclusions, sauceId, notes)
                 itemToCustomize = null
             }
         )
@@ -221,12 +223,13 @@ fun AddOrderScreen(
                 modifier = Modifier.weight(1.2f),
                 orderState = orderState,
                 menuItems = menuItems,
+                sauces = sauces,
                 total = viewModel.getTotal(),
                 onServiceTypeChange = { viewModel.setServiceType(it) },
                 onPaymentMethodSelect = { viewModel.setPaymentMethod(it) },
                 onProceedToPayment = { showPaymentDialog = true },
-                onRemoveItem = { item, exclusions, notes -> viewModel.removeItem(item, exclusions, notes) },
-                onAddItem = { item, exclusions, notes -> viewModel.addItem(item, exclusions, notes) }
+                onRemoveItem = { item, exclusions, sauceId, notes -> viewModel.removeItem(item, exclusions, sauceId, notes) },
+                onAddItem = { item, exclusions, sauceId, notes -> viewModel.addItem(item, exclusions, sauceId, notes) }
             )
         }
     }
@@ -316,10 +319,13 @@ fun DetailRow(label: String, value: String) {
 @Composable
 fun CustomizationDialog(
     itemModel: MenuItemUiModel,
+    sauceOptions: List<MenuItemEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (Map<String, String?>, String?) -> Unit
+    onConfirm: (Map<String, String?>, String?, String?) -> Unit
 ) {
     val exclusions = remember { mutableStateMapOf<String, String?>() }
+    var selectedSauceId by remember { mutableStateOf<String?>(null) }
+    var sauceExpanded by remember { mutableStateOf(false) }
     var generalNotes by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -388,6 +394,58 @@ fun CustomizationDialog(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+                Text("Select Sauce:", fontWeight = FontWeight.Medium, color = Color.Black)
+                Spacer(modifier = Modifier.height(4.dp))
+                
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { sauceExpanded = true },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, Color.LightGray)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .padding(12.dp)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = sauceOptions.find { it.firebaseId == selectedSauceId }?.name ?: "None",
+                                color = Color.Black,
+                                fontSize = 14.sp
+                            )
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = sauceExpanded,
+                        onDismissRequest = { sauceExpanded = false },
+                        modifier = Modifier.background(Color.White)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("None") },
+                            onClick = {
+                                selectedSauceId = null
+                                sauceExpanded = false
+                            }
+                        )
+                        sauceOptions.forEach { sauce ->
+                            DropdownMenuItem(
+                                text = { Text(sauce.name) },
+                                onClick = {
+                                    selectedSauceId = sauce.firebaseId
+                                    sauceExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
                 Text("General Item Notes:", fontWeight = FontWeight.Medium, color = Color.Black)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
@@ -415,7 +473,7 @@ fun CustomizationDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = { 
-                            onConfirm(exclusions.toMap(), generalNotes.ifBlank { null }) 
+                            onConfirm(exclusions.toMap(), selectedSauceId, generalNotes.ifBlank { null }) 
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                         shape = RoundedCornerShape(8.dp)
@@ -555,12 +613,13 @@ fun OrderSummarySection(
     modifier: Modifier,
     orderState: OrderUiState,
     menuItems: List<MenuItemUiModel>,
+    sauces: List<MenuItemEntity>,
     total: Double,
     onServiceTypeChange: (ServiceType) -> Unit,
     onPaymentMethodSelect: (PaymentMethod) -> Unit,
     onProceedToPayment: () -> Unit,
-    onRemoveItem: (MenuItemEntity, Map<String, String?>, String?) -> Unit,
-    onAddItem: (MenuItemEntity, Map<String, String?>, String?) -> Unit
+    onRemoveItem: (MenuItemEntity, Map<String, String?>, String?, String?) -> Unit,
+    onAddItem: (MenuItemEntity, Map<String, String?>, String?, String?) -> Unit
 ) {
     val hasItems = orderState.items.isNotEmpty()
 
@@ -602,10 +661,12 @@ fun OrderSummarySection(
                         name = orderItem.menuItem.name,
                         price = orderItem.menuItem.price * orderItem.quantity,
                         exclusions = orderItem.excludedIngredients,
+                        sauceId = orderItem.sauceId,
                         notes = orderItem.notes,
                         availableIngredients = itemModel?.ingredients ?: emptyList(),
-                        onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) },
-                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.notes) }
+                        sauces = sauces,
+                        onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.sauceId, orderItem.notes) },
+                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.sauceId, orderItem.notes) }
                     )
                 }
             }
@@ -723,8 +784,10 @@ fun SummaryItemRow(
     name: String, 
     price: Double,
     exclusions: Map<String, String?>,
+    sauceId: String?,
     notes: String?,
     availableIngredients: List<IngredientEntity>,
+    sauces: List<MenuItemEntity>,
     onRemove: () -> Unit,
     onAdd: () -> Unit
 ) {
@@ -751,6 +814,16 @@ fun SummaryItemRow(
             val text = if (desc.isNullOrBlank()) "No $ingName" else "No $ingName ($desc)"
             Text(
                 text = text,
+                fontSize = 12.sp,
+                color = Color.Gray,
+                modifier = Modifier.padding(start = 24.dp)
+            )
+        }
+
+        sauceId?.let { id ->
+            val sauceName = sauces.find { it.firebaseId == id }?.name ?: "Unknown Sauce"
+            Text(
+                text = sauceName,
                 fontSize = 12.sp,
                 color = Color.Gray,
                 modifier = Modifier.padding(start = 24.dp)

@@ -14,11 +14,6 @@ import androidx.room.PrimaryKey
             parentColumns = ["sale_item_id"],
             childColumns = ["sale_item_id"],
             onDelete = ForeignKey.CASCADE
-        ),
-        ForeignKey(
-            entity = IngredientEntity::class,
-            parentColumns = ["firebase_id"],
-            childColumns = ["ingredient_id"]
         )
     ],
     indices = [
@@ -31,7 +26,7 @@ data class SaleItemCustomizationEntity(
     @ColumnInfo(name = "customization_id") val customizationId: String,
     @ColumnInfo(name = "sale_item_id") val saleItemId: String,
     @ColumnInfo(name = "ingredient_id") val ingredientId: String,
-    val action: String, // 'add', 'remove', 'extra', 'less'
+    val action: String, // 'add', 'remove', 'extra', 'less', 'sauce'
     val quantity: Double,
     @ColumnInfo(name = "price_change") val priceChange: Double = 0.0,
     val description: String? = null

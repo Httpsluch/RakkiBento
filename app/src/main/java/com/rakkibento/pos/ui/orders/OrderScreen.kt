@@ -124,13 +124,33 @@ fun OrderScreen(
                                 }
                             }
 
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                items(uiState.orders) { order ->
-                                    OrderRow(
-                                        order = order,
-                                        onClick = { selectedOrder = order }
+                            if (uiState.orders.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val emptyMessage = when (uiState.filterStatus) {
+                                        "preparing" -> "No current preparing orders today"
+                                        "completed" -> "No completed orders today"
+                                        "canceled" -> "No canceled orders today"
+                                        else -> "No current orders today"
+                                    }
+                                    Text(
+                                        text = emptyMessage,
+                                        color = Color.Gray,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Medium
                                     )
-                                    HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+                                }
+                            } else {
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    items(uiState.orders) { order ->
+                                        OrderRow(
+                                            order = order,
+                                            onClick = { selectedOrder = order }
+                                        )
+                                        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+                                    }
                                 }
                             }
                         }
@@ -215,10 +235,15 @@ fun OrderDetailsDialog(
                                 fontSize = 16.sp
                             )
                             
-                            // Customizations (Ingredients removed)
+                            // Customizations
                             itemDetail.customizations.forEach { customization ->
+                                val text = if (customization.entity.action == "sauce") {
+                                    "  - ${customization.menuItem?.name ?: "Unknown Sauce"}"
+                                } else {
+                                    "  - No ${customization.ingredient?.name ?: customization.entity.ingredientId} ${if (customization.entity.description != null) "(${customization.entity.description})" else ""}"
+                                }
                                 Text(
-                                    text = "  - No ${customization.ingredient?.name ?: customization.entity.ingredientId} ${if (customization.entity.description != null) "(${customization.entity.description})" else ""}",
+                                    text = text,
                                     fontSize = 14.sp,
                                     color = Color.Gray
                                 )
@@ -239,26 +264,28 @@ fun OrderDetailsDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(
-                        onClick = { onCancel(order.sale.saleId) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF44336)),
-                        shape = RoundedCornerShape(12.dp)
+                if (order.sale.fulfillmentStatus.lowercase() == "processing") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("CANCEL ORDER", fontWeight = FontWeight.Bold, color = Color.White)
-                    }
+                        Button(
+                            onClick = { onCancel(order.sale.saleId) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF44336)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("CANCEL ORDER", fontWeight = FontWeight.Bold, color = Color.White)
+                        }
 
-                    Button(
-                        onClick = { onComplete(order.sale.saleId) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("COMPLETE ORDER", fontWeight = FontWeight.Bold, color = Color.White)
+                        Button(
+                            onClick = { onComplete(order.sale.saleId) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("COMPLETE ORDER", fontWeight = FontWeight.Bold, color = Color.White)
+                        }
                     }
                 }
             }
@@ -311,18 +338,18 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center
         ) {
-            val statusColor = when (order.sale.fulfillmentStatus.lowercase()) {
-                "completed" -> Color(0xFF4CAF50)
-                "processing" -> Color(0xFFFFC107)
-                "canceled" -> Color(0xFFF44336)
-                else -> Color.Gray
+            val (statusText, statusColor) = when (order.sale.fulfillmentStatus.lowercase()) {
+                "completed" -> "COMPLETED" to Color(0xFF4CAF50)
+                "processing" -> "PREPARING" to Color(0xFFFFC107)
+                "canceled" -> "CANCELED" to Color(0xFFF44336)
+                else -> order.sale.fulfillmentStatus.uppercase() to Color.Gray
             }
             Surface(
                 color = statusColor.copy(alpha = 0.1f),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    text = order.sale.fulfillmentStatus.uppercase(),
+                    text = statusText,
                     color = statusColor,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     fontSize = 12.sp,

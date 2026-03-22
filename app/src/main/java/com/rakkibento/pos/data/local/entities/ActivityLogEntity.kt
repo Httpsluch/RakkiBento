@@ -26,5 +26,6 @@ data class ActivityLogEntity(
     @ColumnInfo(name = "related_table") val relatedTable: String? = null,
     @ColumnInfo(name = "related_id") val relatedId: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "last_updated") val lastUpdated: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "last_synced") val lastSynced: Long? = null
 )

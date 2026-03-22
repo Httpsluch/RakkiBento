@@ -30,11 +30,10 @@ class InventoryViewModel(
         if (quantity <= 0) return
         
         viewModelScope.launch {
-            ingredientDao.updateStock(firebaseId, quantity)
+            val now = System.currentTimeMillis()
+            ingredientDao.updateStock(firebaseId, quantity, now)
             val ingredient = ingredientDao.getIngredientByFirebaseId(firebaseId)
             ingredient?.let {
-                ingredientDao.updateIngredient(it.copy(lastUpdated = System.currentTimeMillis()))
-                
                 // Record inventory movement
                 val movementId = generateFirestoreId()
                 val movement = InventoryMovementEntity(
@@ -43,9 +42,11 @@ class InventoryViewModel(
                     movementType = "restock",
                     quantity = quantity,
                     referenceId = null,
-                    reason = "Restock: ${it.name}"
+                    reason = "Restock: ${it.name}",
+                    createdAt = now,
+                    lastUpdated = now
                 )
-                inventoryMovementDao.insertMovement(movement)
+                inventoryMovementDao.insertOrUpdate(movement)
             }
         }
     }
@@ -57,6 +58,7 @@ class InventoryViewModel(
         if (reorder <= 0) return
 
         viewModelScope.launch {
+            val now = System.currentTimeMillis()
             val existingIngredient = ingredients.value.find { it.name.equals(trimmedName, ignoreCase = true) }
             if (existingIngredient != null) return@launch
 
@@ -73,7 +75,7 @@ class InventoryViewModel(
                 stockQty = quantity,
                 reorderLevel = reorder,
                 isActive = 1,
-                lastUpdated = System.currentTimeMillis()
+                lastUpdated = now
             )
             ingredientDao.insertOrUpdate(newIngredient)
 
@@ -85,20 +87,23 @@ class InventoryViewModel(
                 movementType = "initial",
                 quantity = quantity,
                 referenceId = null,
-                reason = "Initial Stock: $trimmedName"
+                reason = "Initial Stock: $trimmedName",
+                createdAt = now,
+                lastUpdated = now
             )
-            inventoryMovementDao.insertMovement(movement)
+            inventoryMovementDao.insertOrUpdate(movement)
         }
     }
 
     fun updateIngredient(firebaseId: String, name: String, unit: String, reorder: Double) {
         viewModelScope.launch {
+            val now = System.currentTimeMillis()
             val existing = ingredientDao.getIngredientByFirebaseId(firebaseId) ?: return@launch
             val updated = existing.copy(
                 name = name,
                 unit = unit,
                 reorderLevel = reorder,
-                lastUpdated = System.currentTimeMillis()
+                lastUpdated = now
             )
             ingredientDao.updateIngredient(updated)
         }

@@ -21,8 +21,8 @@ interface IngredientDao {
     @Update
     suspend fun updateIngredient(ingredient: IngredientEntity)
 
-    @Query("UPDATE ingredients SET stock_qty = stock_qty + :quantity WHERE firebase_id = :firebaseId")
-    suspend fun updateStock(firebaseId: String, quantity: Double)
+    @Query("UPDATE ingredients SET stock_qty = stock_qty + :quantity, last_updated = :timestamp WHERE firebase_id = :firebaseId")
+    suspend fun updateStock(firebaseId: String, quantity: Double, timestamp: Long)
 
     @Query("SELECT * FROM ingredients WHERE last_synced IS NULL OR last_updated > last_synced")
     suspend fun getUnsyncedIngredients(): List<IngredientEntity>

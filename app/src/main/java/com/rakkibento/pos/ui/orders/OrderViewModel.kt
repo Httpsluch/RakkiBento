@@ -23,7 +23,8 @@ import java.util.Calendar
 
 data class CustomizationDetails(
     val entity: SaleItemCustomizationEntity,
-    val ingredient: IngredientEntity?
+    val ingredient: IngredientEntity?,
+    val menuItem: MenuItemEntity? = null
 )
 
 data class OrderItemDetails(
@@ -40,7 +41,7 @@ data class OrderDetails(
 data class OrderUiState(
     val orders: List<OrderDetails> = emptyList(),
     val isLoading: Boolean = false,
-    val filterStatus: String = "All" // "All", "processing", "completed", "canceled"
+    val filterStatus: String = "All" // "All", "preparing", "completed", "canceled"
 )
 
 class OrderViewModel(
@@ -51,7 +52,7 @@ class OrderViewModel(
     private val ingredientDao: IngredientDao
 ) : ViewModel() {
 
-    val statuses = listOf("All", "processing", "completed", "canceled")
+    val statuses = listOf("All", "preparing", "completed", "canceled")
 
     private val _filterStatus = MutableStateFlow("All")
     val filterStatus: StateFlow<String> = _filterStatus.asStateFlow()
@@ -71,10 +72,11 @@ class OrderViewModel(
         // Filter by date (only show today's orders)
         val todaySales = allSales.filter { it.createdAt >= startOfToday }
 
+        val dbFilter = if (filter == "preparing") "processing" else filter
         val filteredSales = if (filter == "All") {
             todaySales
         } else {
-            todaySales.filter { it.fulfillmentStatus == filter }
+            todaySales.filter { it.fulfillmentStatus == dbFilter }
         }
 
         val details = filteredSales.map { sale ->
@@ -84,8 +86,13 @@ class OrderViewModel(
                 val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
                 
                 val customizationDetailsList = customizations.map { cust ->
-                    val ingredient = ingredientDao.getIngredientByFirebaseId(cust.ingredientId)
-                    CustomizationDetails(cust, ingredient)
+                    if (cust.action == "sauce") {
+                        val sauceItem = menuItemDao.getMenuItemByFirebaseId(cust.ingredientId)
+                        CustomizationDetails(cust, null, sauceItem)
+                    } else {
+                        val ingredient = ingredientDao.getIngredientByFirebaseId(cust.ingredientId)
+                        CustomizationDetails(cust, ingredient)
+                    }
                 }
                 
                 OrderItemDetails(item, menuItem, customizationDetailsList)

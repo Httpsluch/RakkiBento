@@ -29,25 +29,32 @@ class DashboardViewModel(
 ) : ViewModel() {
     private val allSales = saleDao.getAllSales()
 
-    val preparingCount = allSales.map { list ->
-        list.count { it.fulfillmentStatus == "processing" }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val completedCount = allSales.map { list ->
-        list.count { it.fulfillmentStatus == "completed" }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val totalOrdersCount = allSales.map { list ->
-        list.count { it.fulfillmentStatus != "canceled" }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val processingOrders: StateFlow<List<OrderDetails>> = allSales.map { list ->
+    private fun getStartOfToday(): Long {
         val calendar = Calendar.getInstance()
         calendar.set(Calendar.HOUR_OF_DAY, 0)
         calendar.set(Calendar.MINUTE, 0)
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 0)
-        val startOfToday = calendar.timeInMillis
+        return calendar.timeInMillis
+    }
+
+    val preparingCount = allSales.map { list ->
+        val startOfToday = getStartOfToday()
+        list.count { it.fulfillmentStatus == "processing" && it.createdAt >= startOfToday }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val completedCount = allSales.map { list ->
+        val startOfToday = getStartOfToday()
+        list.count { it.fulfillmentStatus == "completed" && it.createdAt >= startOfToday }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val totalOrdersCount = allSales.map { list ->
+        val startOfToday = getStartOfToday()
+        list.count { it.fulfillmentStatus != "canceled" && it.createdAt >= startOfToday }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val processingOrders: StateFlow<List<OrderDetails>> = allSales.map { list ->
+        val startOfToday = getStartOfToday()
 
         list.filter { it.fulfillmentStatus == "processing" && it.createdAt >= startOfToday }
             .map { sale ->
@@ -57,8 +64,13 @@ class DashboardViewModel(
                     val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
                     
                     val customizationDetailsList = customizations.map { cust ->
-                        val ingredient = ingredientDao.getIngredientByFirebaseId(cust.ingredientId)
-                        CustomizationDetails(cust, ingredient)
+                        if (cust.action == "sauce") {
+                            val sauceItem = menuItemDao.getMenuItemByFirebaseId(cust.ingredientId)
+                            CustomizationDetails(cust, null, sauceItem)
+                        } else {
+                            val ingredient = ingredientDao.getIngredientByFirebaseId(cust.ingredientId)
+                            CustomizationDetails(cust, ingredient)
+                        }
                     }
                     
                     OrderItemDetails(item, menuItem, customizationDetailsList)
@@ -68,12 +80,7 @@ class DashboardViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val popularDishes: StateFlow<List<PopularDish>> = allSales.map { list ->
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        val startOfToday = calendar.timeInMillis
+        val startOfToday = getStartOfToday()
 
         val todaySales = list.filter { it.fulfillmentStatus != "canceled" && it.createdAt >= startOfToday }
         
@@ -99,14 +106,23 @@ class DashboardViewModel(
     fun completeOrder(saleId: String) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
-            saleDao.updateSale(sale.copy(fulfillmentStatus = "completed", lastSynced = null))
+            saleDao.updateSale(sale.copy(
+                fulfillmentStatus = "completed", 
+                lastUpdated = System.currentTimeMillis(),
+                lastSynced = null
+            ))
         }
     }
 
     fun cancelOrder(saleId: String) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
-            saleDao.updateSale(sale.copy(fulfillmentStatus = "canceled", status = "voided", lastSynced = null))
+            saleDao.updateSale(sale.copy(
+                fulfillmentStatus = "canceled", 
+                status = "voided", 
+                lastUpdated = System.currentTimeMillis(),
+                lastSynced = null
+            ))
         }
     }
 }
