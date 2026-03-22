@@ -427,7 +427,7 @@ fun CustomizationDialog(
                         modifier = Modifier.background(Color.White)
                     ) {
                         DropdownMenuItem(
-                            text = { Text("None") },
+                            text = { Text("None", color = Color.Black) },
                             onClick = {
                                 selectedSauceId = null
                                 sauceExpanded = false
@@ -435,7 +435,7 @@ fun CustomizationDialog(
                         )
                         sauceOptions.forEach { sauce ->
                             DropdownMenuItem(
-                                text = { Text(sauce.name) },
+                                text = { Text(sauce.name, color = Color.Black) },
                                 onClick = {
                                     selectedSauceId = sauce.firebaseId
                                     sauceExpanded = false

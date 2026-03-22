@@ -94,13 +94,18 @@ class DashboardViewModel(
             }
         }
 
-        itemCounts.entries
-            .sortedByDescending { it.value }
-            .take(5)
-            .map { entry ->
-                val menuItem = menuItemDao.getMenuItemByFirebaseId(entry.key)
-                PopularDish(menuItem?.name ?: "Unknown", entry.value)
+        val filteredDishes = mutableListOf<PopularDish>()
+        itemCounts.forEach { (itemId, count) ->
+            val menuItem = menuItemDao.getMenuItemByFirebaseId(itemId)
+            // Only include Bento Bowls and Donburi Bowls
+            if (menuItem != null && (menuItem.category == "Bento Bowls" || menuItem.category == "Donburi Bowls")) {
+                filteredDishes.add(PopularDish(menuItem.name, count))
             }
+        }
+
+        filteredDishes
+            .sortedByDescending { it.totalOrders }
+            .take(5)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun completeOrder(saleId: String) {

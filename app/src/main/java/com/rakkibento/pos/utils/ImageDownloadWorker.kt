@@ -25,8 +25,8 @@ class ImageDownloadWorker(
             val menuItemDao = database.menuItemDao()
             val menuItem = menuItemDao.getMenuItemByFirebaseId(firebaseId) ?: return@withContext Result.failure()
 
-            // Define local file destination
-            val fileName = "menu_item_$firebaseId.jpg"
+            // Define local file destination - consistent with MenuViewModel and EditMenuViewModel
+            val fileName = "menu_$firebaseId.jpg"
             val file = File(applicationContext.filesDir, "menu_images/$fileName")
             
             // Create directory if it doesn't exist
