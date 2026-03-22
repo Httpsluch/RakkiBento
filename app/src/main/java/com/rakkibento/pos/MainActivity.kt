@@ -157,9 +157,32 @@ class MainActivity : ComponentActivity() {
                             )
                         } else if (showEditMenu != null) {
                             EditMenuScreen(
+                                userName = currentUserName,
+                                userRole = userRole,
                                 viewModel = editMenuViewModel,
                                 menuItemId = showEditMenu!!,
-                                onBack = { showEditMenu = null }
+                                onBack = { showEditMenu = null },
+                                onNavigateToSettings = { showSettings = true },
+                                onNavigateToDashboard = {
+                                    showMenu = false
+                                    showEditMenu = null
+                                },
+                                onNavigateToInventory = {
+                                    showEditMenu = null
+                                    showMenu = false
+                                    showInventory = true
+                                },
+                                onNavigateToOrders = {
+                                    showEditMenu = null
+                                    showMenu = false
+                                    showOrders = true
+                                },
+                                onNavigateToSales = {
+                                    showEditMenu = null
+                                    showMenu = false
+                                    showSales = true
+                                },
+                                onNavigateToMenu = { showEditMenu = null }
                             )
                         } else if (showMenu){
                             MenuScreen(

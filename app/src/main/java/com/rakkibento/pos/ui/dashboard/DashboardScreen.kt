@@ -449,7 +449,7 @@ fun SummaryCard(
 @Composable
 fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
     val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
-    val orderSummary = itemsByName.entries.joinToString(", ") { (name, items) ->
+    val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->
         val totalQty = items.sumOf { it.item.quantity }.toInt()
         "${totalQty}x $name"
     }
@@ -465,19 +465,18 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
         Text(
             text = "#${order.sale.orderNumber}",
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(0.9f),
+            modifier = Modifier.weight(1f),
             color = Color.Black,
             fontSize = 14.sp,
             textAlign = TextAlign.Center
         )
         Text(
             text = orderSummary,
-            modifier = Modifier.weight(2.2f),
+            modifier = Modifier.weight(2f),
             color = Color.Black,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             fontSize = 14.sp,
-            textAlign = TextAlign.Center
+            lineHeight = 16.sp,
+            textAlign = TextAlign.Start
         )
 
         val displayPaymentMethod = when (order.sale.paymentMethod.lowercase()) {
@@ -487,14 +486,14 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
 
         Text(
             text = displayPaymentMethod,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(0.9f),
             color = Color.Black,
             textAlign = TextAlign.Center,
             fontSize = 14.sp
         )
         Text(
             text = dateFormat.format(Date(order.sale.createdAt)),
-            modifier = Modifier.weight(1.2f),
+            modifier = Modifier.weight(1f),
             color = Color.Black,
             textAlign = TextAlign.Center,
             fontSize = 14.sp

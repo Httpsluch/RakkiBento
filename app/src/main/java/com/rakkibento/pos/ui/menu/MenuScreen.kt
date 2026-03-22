@@ -442,9 +442,9 @@ fun IngredientSelectionRow(
                 ),
                 shape = RoundedCornerShape(12.dp)
             )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, Modifier.background(Color.White).height(200.dp)) {
                 allIngredients.forEach { ing ->
-                    DropdownMenuItem(text = { Text(ing.name) }, onClick = { onUpdate(ing.firebaseId, qty); expanded = false })
+                    DropdownMenuItem(text = { Text(ing.name, color = Color.Black) }, onClick = { onUpdate(ing.firebaseId, qty); expanded = false })
                 }
             }
         }

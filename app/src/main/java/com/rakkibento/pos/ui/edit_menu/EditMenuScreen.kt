@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,24 +20,37 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.menu.IngredientSelectionRow
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.io.File
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditMenuScreen(
+    userName: String,
+    userRole: String,
     viewModel: EditMenuViewModel,
     menuItemId: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToDashboard: () -> Unit = {},
+    onNavigateToInventory: () -> Unit = {},
+    onNavigateToOrders: () -> Unit = {},
+    onNavigateToMenu: () -> Unit = {},
+    onNavigateToSales: () -> Unit = {},
 ) {
+    val userIsAdmin = remember(userRole) { userRole.equals("admin", ignoreCase = true) }
+
     val menuItem by viewModel.menuItem.collectAsState()
     val recipes by viewModel.recipes.collectAsState()
     val allIngredients by viewModel.allActiveIngredients.collectAsState()
@@ -49,12 +61,12 @@ fun EditMenuScreen(
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var errorMsg by remember { mutableStateOf("") }
     var isUpdating by remember { mutableStateOf(false) }
+    var showConfirmDialog by remember { mutableStateOf(false) }
 
     val categories = remember { listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks") }
     val selectedIngredients = remember { mutableStateListOf<Pair<String, String>>() }
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(menuItemId) {
         viewModel.loadMenuItem(menuItemId)
@@ -86,216 +98,417 @@ fun EditMenuScreen(
         imageUri = uri
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Edit Menu Item", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions =  {
-                    IconButton(onClick = {
-                        if (menuItem?.isActive == 1) {
-                            viewModel.archiveMenuItem()
-                        } else if (menuItem?.isActive == 0) {
-                            viewModel.activateMenuItem()
-                        }
-                        onBack()
-                    }) {
-                        Icon(if (menuItem?.isActive == 1) Icons.Default.Delete else Icons.Default.Restore,
-                            contentDescription = if  (menuItem?.isActive == 1)"Delete" else "Restore",
-                            tint = if (menuItem?.isActive == 1) Color.Red else Color.Green
-                        )
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(Color(0xFFf3f4f0))
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp)
-        ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+    if (showConfirmDialog) {
+        val isActive = menuItem?.isActive == 1
+        Dialog(onDismissRequest = { showConfirmDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Color.White,
+                modifier = Modifier.width(400.dp)
             ) {
-                Column(modifier = Modifier.padding(24.dp)) {
-                    // Image Selection
-                    Column(
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (isActive) "Hide Menu?" else "Show Menu?",
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 24.sp,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(150.dp)
-                                .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
-                                .clickable { launcher.launch("image/*") },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (imageUri != null) {
-                                AsyncImage(
-                                    model = imageUri,
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else if (!menuItem?.imagePath.isNullOrEmpty()) {
-                                AsyncImage(
-                                    model = File(menuItem!!.imagePath!!),
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else if (!menuItem?.imageUrl.isNullOrEmpty()) {
-                                AsyncImage(
-                                    model = menuItem!!.imageUrl,
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(64.dp), tint = Color.Gray)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = { launcher.launch("image/*") },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
-                            shape = RoundedCornerShape(20.dp)
-                        ) {
-                            Text("Change Image", color = Color.White)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Text("Product Name", fontWeight = FontWeight.Bold, color = Color.Black)
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.Black,
-                            unfocusedTextColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(12.dp)
+                        textAlign = TextAlign.Start
                     )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("Price", fontWeight = FontWeight.Bold, color = Color.Black)
-                    OutlinedTextField(
-                        value = price,
-                        onValueChange = { price = it },
-                        modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.Black,
-                            unfocusedTextColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("Category", fontWeight = FontWeight.Bold, color = Color.Black)
-                    var catExpanded by remember { mutableStateOf(false) }
-                    Box {
-                        OutlinedTextField(
-                            value = selectedCategory,
-                            onValueChange = {},
-                            readOnly = true,
-                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.clickable { catExpanded = true }) },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedTextColor = Color.Black,
-                                unfocusedTextColor = Color.Black
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        DropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
-                            categories.forEach { cat ->
-                                DropdownMenuItem(text = { Text(cat) }, onClick = { selectedCategory = cat; catExpanded = false })
-                            }
-                        }
-                    }
-
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
                     Spacer(modifier = Modifier.height(24.dp))
-
-                    Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black)
-                    selectedIngredients.forEachIndexed { index, pair ->
-                        IngredientSelectionRow(
-                            allIngredients = allIngredients,
-                            selectedIngId = pair.first,
-                            qty = pair.second,
-                            onRemove = { selectedIngredients.removeAt(index) },
-                            onUpdate = { id, q -> selectedIngredients[index] = id to q }
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.padding(vertical = 8.dp).clickable { selectedIngredients.add("" to "") },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add ingredient", color = Color.Red, fontWeight = FontWeight.Bold)
-                    }
-
+                    Text(
+                        text = if (isActive) "You can show it again anytime from\nthe Edit menu."
+                        else "This will make the menu item visible to customers again.",
+                        fontSize = 20.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 28.sp,
+                        color = Color.Black
+                    )
                     Spacer(modifier = Modifier.height(32.dp))
-
-                    if (isUpdating) {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-                    } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Button(
+                            onClick = { showConfirmDialog = false },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                            modifier = Modifier.weight(1f).height(50.dp).padding(horizontal = 8.dp),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
+                            Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        }
                         Button(
                             onClick = {
-                                val priceVal = price.toDoubleOrNull() ?: 0.0
-                                if (name.isBlank()) errorMsg = "Product name should be filled up"
-                                else if (priceVal <= 0) errorMsg = "Price should be filled up"
-                                else if (selectedIngredients.isEmpty() && selectedCategory != "Sauces" && selectedCategory != "Extra") errorMsg = "Add at least one ingredient"
-                                else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
-                                else {
-                                    isUpdating = true
-                                    viewModel.updateMenuWithImage(
-                                        context = context,
-                                        firebaseId = menuItemId,
-                                        name = name,
-                                        price = priceVal,
-                                        category = selectedCategory,
-                                        imageUri = imageUri,
-                                        ingredients = selectedIngredients.map { it.first to (it.second.toDoubleOrNull() ?: 0.0) },
-                                        onSuccess = { onBack() },
-                                        onError = { errorMsg = it; isUpdating = false }
-                                    )
-                                }
+                                if (isActive) viewModel.archiveMenuItem() else viewModel.activateMenuItem()
+                                showConfirmDialog = false
                             },
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
-                            shape = RoundedCornerShape(28.dp)
+                            colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
+                            modifier = Modifier.weight(1f).height(50.dp).padding(horizontal = 8.dp),
+                            shape = RoundedCornerShape(25.dp)
                         ) {
-                            Text("Update Menu Item", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(if (isActive) "Hide" else "Show", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         }
-                    }
-
-                    if (errorMsg.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     }
                 }
             }
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
+        val isMobile = screenWidth < 600.dp
+        val isCompact = screenWidth < 900.dp
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            Header(userName = userName)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White)
+            ) {
+                if (!isMobile) {
+                    Sidebar(
+                        modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
+                        onNavigateToSettings = onNavigateToSettings,
+                        onNavigateToDashboard = onNavigateToDashboard,
+                        onNavigateToInventory = onNavigateToInventory,
+                        onNavigateToOrders = onNavigateToOrders,
+                        onNavigateToMenu = onNavigateToMenu,
+                        onNavigateToSales = onNavigateToSales,
+                        userIsAdmin = userIsAdmin
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFFf3f4f0))
+                        .padding(horizontal = if (isMobile) 16.dp else 24.dp)
+                ) {
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "EDIT MENU",
+                            fontSize = 42.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.Black
+                        )
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Button(
+                                onClick = onBack,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEE2222)),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier.padding(end = 12.dp).height(40.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Cancel, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("CANCEL", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Button(
+                                onClick = {
+                                    val priceVal = price.toDoubleOrNull() ?: 0.0
+                                    if (name.isBlank()) errorMsg = "Product name should be filled up"
+                                    else if (priceVal <= 0) errorMsg = "Price should be filled up"
+                                    else if (selectedIngredients.isEmpty() && selectedCategory != "Sauces" && selectedCategory != "Extra") errorMsg = "Add at least one ingredient"
+                                    else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
+                                    else {
+                                        isUpdating = true
+                                        viewModel.updateMenuWithImage(
+                                            context = context,
+                                            firebaseId = menuItemId,
+                                            name = name,
+                                            price = priceVal,
+                                            category = selectedCategory,
+                                            imageUri = imageUri,
+                                            ingredients = selectedIngredients.map { it.first to (it.second.toDoubleOrNull() ?: 0.0) },
+                                            onSuccess = { onBack() },
+                                            onError = { errorMsg = it; isUpdating = false }
+                                        )
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF81C784)),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier.height(40.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("SAVE", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFf3f4f0))
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().background(Color.White, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(modifier = Modifier.padding(32.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    // Left side: Image selection
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(220.dp)
+                                                .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
+                                                .clickable { launcher.launch("image/*") },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (imageUri != null) {
+                                                AsyncImage(
+                                                    model = imageUri,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else if (!menuItem?.imagePath.isNullOrEmpty()) {
+                                                AsyncImage(
+                                                    model = File(menuItem!!.imagePath!!),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else if (!menuItem?.imageUrl.isNullOrEmpty()) {
+                                                AsyncImage(
+                                                    model = menuItem!!.imageUrl,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else {
+                                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(100.dp), tint = Color.Gray.copy(alpha = 0.5f))
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Button(
+                                            onClick = { launcher.launch("image/*") },
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                            shape = RoundedCornerShape(24.dp),
+                                            modifier = Modifier.width(220.dp).height(48.dp)
+                                        ) {
+                                            Text("Add Image", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.width(48.dp))
+
+                                    // Right side: Name, Category, Price
+                                    Column(modifier = Modifier.weight(1.5f)) {
+                                        Text("Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        OutlinedTextField(
+                                            value = name,
+                                            onValueChange = { name = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = OutlinedTextFieldDefaults.colors(
+                                                unfocusedContainerColor = Color(0xFFf3f4f0),
+                                                focusedContainerColor = Color(0xFFf3f4f0),
+                                                focusedBorderColor = Color.Transparent,
+                                                unfocusedBorderColor = Color.Transparent,
+                                                focusedTextColor = Color.Black,
+                                                unfocusedTextColor = Color.Black
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+
+                                        Spacer(modifier = Modifier.height(12.dp))
+
+                                        Text("Category", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        var catExpanded by remember { mutableStateOf(false) }
+                                        
+                                        ExposedDropdownMenuBox(
+                                            expanded = catExpanded,
+                                            onExpandedChange = { catExpanded = !catExpanded },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            OutlinedTextField(
+                                                value = selectedCategory,
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                                                colors = OutlinedTextFieldDefaults.colors(
+                                                    unfocusedContainerColor = Color(0xFFf3f4f0),
+                                                    focusedContainerColor = Color(0xFFf3f4f0),
+                                                    focusedBorderColor = Color.Transparent,
+                                                    unfocusedBorderColor = Color.Transparent,
+                                                    focusedTextColor = Color.Black,
+                                                    unfocusedTextColor = Color.Black
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = catExpanded,
+                                                onDismissRequest = { catExpanded = false },
+                                                modifier = Modifier.background(Color.White)
+                                            ) {
+                                                categories.forEach { cat ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(cat, color = Color.Black) },
+                                                        onClick = {
+                                                            selectedCategory = cat
+                                                            catExpanded = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(12.dp))
+
+                                        Text("Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        OutlinedTextField(
+                                            value = price,
+                                            onValueChange = { price = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            colors = OutlinedTextFieldDefaults.colors(
+                                                unfocusedContainerColor = Color(0xFFf3f4f0),
+                                                focusedContainerColor = Color(0xFFf3f4f0),
+                                                focusedBorderColor = Color.Transparent,
+                                                unfocusedBorderColor = Color.Transparent,
+                                                focusedTextColor = Color.Black,
+                                                unfocusedTextColor = Color.Black
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(32.dp))
+
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f), fontSize = 20.sp)
+                                    Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(0.15f), fontSize = 20.sp)
+                                    Spacer(modifier = Modifier.width(48.dp)) // Aligns with delete icon
+                                }
+
+                                selectedIngredients.forEachIndexed { index, pair ->
+                                    IngredientSelectionRow(
+                                        allIngredients = allIngredients,
+                                        selectedIngId = pair.first,
+                                        qty = pair.second,
+                                        onRemove = { selectedIngredients.removeAt(index) },
+                                        onUpdate = { id, q -> selectedIngredients[index] = id to q }
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.padding(vertical = 12.dp).clickable { selectedIngredients.add("" to "") },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(24.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Add ingredients", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                }
+
+                                Spacer(modifier = Modifier.height(24.dp))
+
+                                if (isUpdating) {
+                                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                                } else {
+                                    val isActive = menuItem?.isActive == 1
+                                    Button(
+                                        onClick = { showConfirmDialog = true },
+                                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
+                                        shape = RoundedCornerShape(20.dp)
+                                    ) {
+                                        Text(if (isActive) "HIDE MENU" else "SHOW MENU", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    }
+                                }
+
+                                if (errorMsg.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Header(userName: String) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = Color.White) {
+        Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "RAKKI BENTO", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF751F), fontSize = 32.sp)
+            Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 22.sp)
+        }
+    }
+    HorizontalDivider(thickness = 2.dp, color = Color.LightGray)
+}
+
+@Composable
+fun Sidebar(
+    modifier: Modifier = Modifier,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToDashboard: () -> Unit,
+    onNavigateToInventory: () -> Unit,
+    onNavigateToOrders: () -> Unit,
+    onNavigateToMenu: () -> Unit,
+    onNavigateToSales: () -> Unit,
+    userIsAdmin: Boolean
+) {
+    Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        NavigationItem(
+            "Dashboard",
+            R.drawable.dashboard_icon,
+            false,
+            onClick = onNavigateToDashboard
+        )
+        NavigationItem("Menu", R.drawable.menu_icon, true, onClick = onNavigateToMenu)
+        NavigationItem("Orders", R.drawable.order_icon, false, onClick = onNavigateToOrders)
+        NavigationItem("Inventory", R.drawable.inventory_icon, false, onClick = onNavigateToInventory)
+        NavigationItem("Sales", R.drawable.sales_icon, false, onClick = onNavigateToSales)
+        NavigationItem("Settings", R.drawable.settings_icon, false, onClick = onNavigateToSettings)
+        if (userIsAdmin) NavigationItem("Admin Panel", R.drawable.ic_launcher_foreground, false)
+        Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun NavigationItem(label: String, icon: Int, isActive: Boolean, onClick: () -> Unit = {}) {
+    val brandOrange = Color(0xFFFF751F)
+    val contentColor = if (isActive) brandOrange else Color.Gray
+    val bgColor = if (isActive) Color(0xFFFFE5B4).copy(alpha = 0.5f) else Color.Transparent
+    Surface(modifier = Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(12.dp), color = bgColor) {
+        Row(modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painter = painterResource(id = icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
