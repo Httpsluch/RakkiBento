@@ -22,7 +22,7 @@ import com.rakkibento.pos.data.local.entities.*
         SettingEntity::class, 
         DailyReportEntity::class
     ],
-    version = 25, // Incremented for new last_updated columns
+    version = 26, // Incremented for new last_updated columns
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

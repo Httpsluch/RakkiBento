@@ -113,6 +113,7 @@ class DashboardViewModel(
             val sale = saleDao.getSaleById(saleId) ?: return@launch
             saleDao.updateSale(sale.copy(
                 fulfillmentStatus = "completed", 
+                finishedAt = System.currentTimeMillis(),
                 lastUpdated = System.currentTimeMillis(),
                 lastSynced = null
             ))
@@ -125,6 +126,7 @@ class DashboardViewModel(
             saleDao.updateSale(sale.copy(
                 fulfillmentStatus = "canceled", 
                 status = "voided", 
+                finishedAt = System.currentTimeMillis(),
                 lastUpdated = System.currentTimeMillis(),
                 lastSynced = null
             ))

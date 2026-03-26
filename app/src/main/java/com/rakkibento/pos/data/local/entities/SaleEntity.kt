@@ -19,6 +19,7 @@ data class SaleEntity(
     @ColumnInfo(name = "status") val status: String, 
     @ColumnInfo(name = "fulfillment_status") val fulfillmentStatus: String = "processing",
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
     @ColumnInfo(name = "user_id") val userId: String,
     @ColumnInfo(name = "last_updated") val lastUpdated: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "last_synced") val lastSynced: Long? = null

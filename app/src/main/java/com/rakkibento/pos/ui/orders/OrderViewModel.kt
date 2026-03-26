@@ -113,7 +113,12 @@ class OrderViewModel(
     fun completeOrder(saleId: String) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
-            saleDao.updateSale(sale.copy(fulfillmentStatus = "completed", lastSynced = null))
+            saleDao.updateSale(sale.copy(
+                fulfillmentStatus = "completed",
+                finishedAt = System.currentTimeMillis(),
+                lastUpdated = System.currentTimeMillis(),
+                lastSynced = null
+            ))
         }
     }
 
@@ -121,7 +126,13 @@ class OrderViewModel(
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
             // Here you would also revert inventory if required
-            saleDao.updateSale(sale.copy(fulfillmentStatus = "canceled", status = "voided", lastSynced = null))
+            saleDao.updateSale(sale.copy(
+                fulfillmentStatus = "canceled",
+                status = "voided",
+                finishedAt = System.currentTimeMillis(),
+                lastUpdated = System.currentTimeMillis(),
+                lastSynced = null
+            ))
         }
     }
 }

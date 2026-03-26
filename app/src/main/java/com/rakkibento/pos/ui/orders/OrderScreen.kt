@@ -297,6 +297,13 @@ fun OrderDetailsDialog(
 fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
     val isProcessing = order.sale.fulfillmentStatus.lowercase() == "processing"
+    
+    // logic: Show finishedAt if completed or canceled, otherwise show createdAt
+    val displayTimestamp = if (order.sale.fulfillmentStatus.lowercase() in listOf("completed", "canceled")) {
+        order.sale.finishedAt ?: order.sale.createdAt
+    } else {
+        order.sale.createdAt
+    }
 
     // Aggregate items by name, combining quantities even if they have different notes/customizations
     val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
@@ -369,7 +376,7 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
 
         // Date & Time
         Text(
-            text = dateFormat.format(Date(order.sale.createdAt)),
+            text = dateFormat.format(Date(displayTimestamp)),
             modifier = Modifier.weight(1.5f),
             textAlign = TextAlign.End,
             fontSize = 14.sp,
