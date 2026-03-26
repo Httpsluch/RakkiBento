@@ -105,7 +105,7 @@ fun DashboardScreen(
                             onNavigateToAddOrder = onNavigateToAddOrder
                         )
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
                         if (isCompact) {
                             // Stacked layout for smaller screens
@@ -136,8 +136,8 @@ fun DashboardScreen(
                                     orders = processingOrders,
                                     onOrderClick = { selectedOrder = it },
                                     modifier = Modifier
-                                        .weight(3f)
-                                        .height(345.dp)
+                                        .weight(3.1f)
+                                        .height(420.dp)
                                 )
 
                                 // Right Section
@@ -146,7 +146,7 @@ fun DashboardScreen(
                                         popularDishes = popularDishes,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(265.dp)
+                                            .height(340.dp)
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
                                     DateCard()
@@ -198,7 +198,7 @@ fun SummaryCardsGrid(
         }
     } else {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, isLowHeight, onClick = onNavigateToAddOrder)
@@ -253,7 +253,7 @@ fun CurrentOrdersSection(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
-        Column(modifier = Modifier.padding(top = 12.dp, start = 24.dp, end = 24.dp)) {
+        Column(modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp)) {
             Text("Current Orders", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 20.sp)
             HorizontalDivider(modifier = Modifier.padding(top = 8.dp), thickness = 2.dp, color = Color.LightGray)
             
@@ -307,10 +307,11 @@ fun PopularDishesSection(
     ) {
         Column(modifier = Modifier
             .fillMaxHeight()
-            .padding(12.dp),
+            .padding(12.dp)
+            .padding(top = 4.dp),
             ) {
-            Text("Popular Dishes", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), thickness = 2.dp, color = Color.LightGray)
+            Text("Popular Dishes", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 2.dp, color = Color.LightGray)
             
             if (popularDishes.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -417,7 +418,7 @@ fun SummaryCard(
     onClick: (() -> Unit)? = null
 ) {
     val cardModifier = Modifier
-        .height(140.dp)
+        .height(160.dp)
         .let { baseModifier ->
             if (onClick != null) {
                 baseModifier.clickable { onClick() }
@@ -439,9 +440,9 @@ fun SummaryCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(text = title, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(text = title, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 24.sp)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = value, color = contentColor, fontSize = if (isAdd) 48.sp else 40.sp, fontWeight = FontWeight.ExtraBold)
+            Text(text = value, color = contentColor, fontSize = if (isAdd) 50.sp else 46.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -537,15 +538,14 @@ fun DateCard() {
     val dateFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy")
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE21A22))
     ) {
         Column(
             modifier = Modifier
-                .padding(4.dp)
-                .fillMaxWidth()
-                .padding(4.dp),
+                .padding(8.dp)
+                .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(text = now.format(dayFormatter), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
