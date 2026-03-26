@@ -40,4 +40,13 @@ interface SaleDao {
 
     @Query("SELECT COUNT(*) FROM sales WHERE created_at >= :startOfDay AND created_at <= :endOfDay")
     suspend fun getSalesCountForDay(startOfDay: Long, endOfDay: Long): Int
+
+    @Query("SELECT * FROM sales WHERE created_at >= :startOfDay AND created_at <= :endOfDay")
+    fun getSalesForDay(startOfDay: Long, endOfDay: Long): Flow<List<SaleEntity>>
+
+    @Query("SELECT SUM(total_amount) FROM sales WHERE created_at >= :startOfDay AND created_at <= :endOfDay AND LOWER(fulfillment_status) = 'completed'")
+    fun getTotalSalesAmountForDay(startOfDay: Long, endOfDay: Long): Flow<Double?>
+
+    @Query("SELECT SUM(quantity) FROM sale_items si JOIN sales s ON si.sale_id = s.sale_id WHERE s.created_at >= :startOfDay AND s.created_at <= :endOfDay AND LOWER(s.fulfillment_status) = 'completed'")
+    fun getTotalItemsSoldForDay(startOfDay: Long, endOfDay: Long): Flow<Double?>
 }
