@@ -16,6 +16,7 @@ data class SaleEntity(
     @ColumnInfo(name = "order_number") val orderNumber: Int = 0,
     @ColumnInfo(name = "total_amount") val totalAmount: Double,
     @ColumnInfo(name = "payment_method") val paymentMethod: String, 
+    @ColumnInfo(name = "service_type") val serviceType: String = "dine_in",
     @ColumnInfo(name = "status") val status: String, 
     @ColumnInfo(name = "fulfillment_status") val fulfillmentStatus: String = "processing",
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),

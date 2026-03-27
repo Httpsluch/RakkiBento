@@ -14,7 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -27,6 +29,9 @@ import com.rakkibento.pos.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.text.DecimalFormat
+import java.math.RoundingMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -236,51 +241,80 @@ fun SalesScreen(
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
-                                // Sales by Peak Hours (Bar Graph)
-                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Surface(
-                                        color = Color(0xFFf3f4f0),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text("Sales by Peak Hours", modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
-                                    }
-                                }
-                                
-                                Spacer(modifier = Modifier.height(20.dp))
-                                
-                                BarChart(
-                                    data = uiState.hourlySales,
-                                    modifier = Modifier.fillMaxWidth().height(250.dp)
-                                )
-
-                                Spacer(modifier = Modifier.height(20.dp))
-                                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 1.dp)
-                                Spacer(modifier = Modifier.height(20.dp))
-
-                                // Payment Method Split
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    // Donut Chart
-                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Surface(
-                                                color = Color(0xFFf3f4f0),
-                                                shape = RoundedCornerShape(12.dp)
-                                            ) {
-                                                Text("Payment Method Split", modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
-                                            }
+                                if (uiState.selectedSummaryType == SalesSummaryType.ITEMS_SOLD) {
+                                    ItemsSoldVisualization(
+                                        popularItems = uiState.popularItems,
+                                        popularSauces = uiState.popularSauces,
+                                        itemsSoldDetails = uiState.itemsSoldDetails
+                                    )
+                                } else {
+                                    // Default Visualizations (Sales/Orders)
+                                    val upperLabel = if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) "Speed of Service" else "Sales by Peak Hours"
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Surface(
+                                            color = Color(0xFFf3f4f0),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(upperLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                                         }
-                                        Spacer(modifier = Modifier.height(40.dp))
-                                        DonutChart(
-                                            stats = uiState.paymentMethodStats,
-                                            modifier = Modifier.size(200.dp)
+                                    }
+                                    
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    
+                                    if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
+                                        LineChart(
+                                            data = uiState.speedOfService,
+                                            modifier = Modifier.fillMaxWidth().height(250.dp)
+                                        )
+                                    } else {
+                                        BarChart(
+                                            data = uiState.hourlySales,
+                                            modifier = Modifier.fillMaxWidth().height(250.dp)
                                         )
                                     }
 
-                                    Spacer(modifier = Modifier.width(48.dp))
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 1.dp)
+                                    Spacer(modifier = Modifier.height(20.dp))
 
-                                    // Payment Method Table
-                                    Column(modifier = Modifier.weight(1.5f)) {
-                                        PaymentMethodTable(stats = uiState.paymentMethodStats)
+                                    // Lower Visualization: Donut & Table
+                                    val lowerLabel = if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) "Order Source" else "Payment Method Split"
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        // Donut Chart
+                                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Surface(
+                                                    color = Color(0xFFf3f4f0),
+                                                    shape = RoundedCornerShape(12.dp)
+                                                ) {
+                                                    Text(lowerLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(24.dp))
+                                            
+                                            if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
+                                                OrderSourceDonut(
+                                                    stats = uiState.orderSourceStats,
+                                                    modifier = Modifier.size(240.dp)
+                                                )
+                                            } else {
+                                                PaymentMethodDonut(
+                                                    stats = uiState.paymentMethodStats,
+                                                    modifier = Modifier.size(240.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.width(48.dp))
+
+                                        // Table
+                                        Column(modifier = Modifier.weight(1.5f)) {
+                                            if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
+                                                OrderSourceTable(stats = uiState.orderSourceStats)
+                                            } else {
+                                                PaymentMethodTable(stats = uiState.paymentMethodStats)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -292,10 +326,144 @@ fun SalesScreen(
     }
 }
 
+@Composable
+fun ItemsSoldVisualization(
+    popularItems: List<PopularItem>,
+    popularSauces: List<PopularSauce>,
+    itemsSoldDetails: List<ItemSoldDetail>
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                HorizontalBarChart(
+                    title = "Popular Dishes",
+                    labels = popularItems.map { it.name },
+                    values = popularItems.map { it.count.toFloat() },
+                    modifier = Modifier.height(250.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                HorizontalBarChart(
+                    title = "Most Requested Sauces",
+                    labels = popularSauces.map { it.name },
+                    values = popularSauces.map { it.count.toFloat() },
+                    modifier = Modifier.height(250.dp)
+                )
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(32.dp))
+        
+        ItemsSoldTable(itemsSoldDetails)
+    }
+}
+
+@Composable
+fun HorizontalBarChart(
+    title: String,
+    labels: List<String>,
+    values: List<Float>,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        // Chart Body
+        Row(modifier = Modifier.weight(1f)) {
+            // Y-axis Labels
+            Column(
+                modifier = Modifier.fillMaxHeight().width(100.dp),
+                verticalArrangement = Arrangement.SpaceAround,
+                horizontalAlignment = Alignment.End
+            ) {
+                labels.forEach { label ->
+                    Text(label, fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                if (labels.isEmpty()) {
+                    repeat(5) { Spacer(modifier = Modifier.height(20.dp)) }
+                }
+            }
+            
+            Spacer(modifier = Modifier.width(8.dp))
+            
+            // Bars
+            Column(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.weight(1f)) {
+                    val maxVal = 20f // Fixed max as requested: 0 5 10 15 20
+                    
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        // Grid lines
+                        for (i in 0..4) {
+                            val x = size.width * (i * 5f / maxVal)
+                            drawLine(Color.LightGray.copy(alpha = 0.5f), start = Offset(x, 0f), end = Offset(x, size.height))
+                        }
+                        
+                        // Bars
+                        val barHeight = size.height / (labels.size.coerceAtLeast(5) * 2)
+                        labels.forEachIndexed { index, _ ->
+                            val value = values.getOrNull(index) ?: 0f
+                            val barWidth = (value / maxVal) * size.width
+                            val y = (size.height / labels.size.coerceAtLeast(1)) * index + (size.height / labels.size.coerceAtLeast(1) - barHeight) / 2
+                            
+                            drawRect(
+                                color = Color(0xFFEC1C24),
+                                topLeft = Offset(0f, y),
+                                size = Size(barWidth.coerceAtMost(size.width), barHeight)
+                            )
+                        }
+                    }
+                }
+                
+                // X-axis Labels
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf(0, 5, 10, 15, 20).forEach { valLabel ->
+                        Text(valLabel.toString(), fontSize = 12.sp, color = Color.Gray)
+                    }
+                }
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        Surface(
+            color = Color(0xFFf3f4f0),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text(title, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+        }
+    }
+}
+
+@Composable
+fun ItemsSoldTable(details: List<ItemSoldDetail>) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFFFFBD59), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Item Name", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), color = Color.White, fontSize = 16.sp)
+                Text("Category", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
+                Text("Quantity Sold", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
+                Text("Total Revenue", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.White, fontSize = 16.sp)
+                Icon(Icons.Default.FilterAlt, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        details.forEach { detail ->
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(detail.itemName, modifier = Modifier.weight(1.5f), color = Color.Black, fontSize = 16.sp)
+                Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", detail.totalRevenue)}", modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(20.dp))
+            }
+            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+        }
+    }
+}
+
 fun formatValue(value: Double): String {
     return if (value >= 1000) {
-        val formatted = value / 1000
-        if (formatted % 1 == 0.0) "${formatted.toInt()}k" else "${"%.1f".format(formatted)}k"
+        val kValue = value / 1000.0
+        val df = DecimalFormat("0.##")
+        df.roundingMode = RoundingMode.DOWN
+        "${df.format(kValue)}k"
     } else {
         value.toInt().toString()
     }
@@ -336,7 +504,6 @@ fun BarChart(data: List<HourlySales>, modifier: Modifier = Modifier) {
     val brandOrange = Color(0xFFFFBD59)
 
     Row(modifier = modifier) {
-        // Y-Axis Labels
         Column(
             modifier = Modifier.fillMaxHeight().width(50.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.SpaceBetween,
@@ -347,51 +514,24 @@ fun BarChart(data: List<HourlySales>, modifier: Modifier = Modifier) {
                 Text(text = label.toString(), fontSize = 14.sp, color = Color.Gray)
             }
         }
-
         Spacer(modifier = Modifier.width(12.dp))
-
-        // Chart Area
         Column(modifier = Modifier.weight(1f)) {
             Box(modifier = Modifier.weight(1f)) {
-                // Grid Lines
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     for (i in 0..yAxisSteps) {
                         val y = size.height * i / yAxisSteps
-                        drawLine(
-                            color = Color.LightGray.copy(alpha = 0.3f),
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1.dp.toPx()
-                        )
+                        drawLine(color = Color.LightGray.copy(alpha = 0.3f), start = Offset(0f, y), end = Offset(size.width, y), strokeWidth = 1.dp.toPx())
                     }
                 }
-
-                // Bars
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.Bottom
-                ) {
+                Row(modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.Bottom) {
                     data.forEach { hourly ->
                         val barHeightFactor = (hourly.amount / maxAmount).toFloat().coerceIn(0.01f, 1f)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(barHeightFactor)
-                                .padding(horizontal = 6.dp)
-                                .background(brandOrange, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight(barHeightFactor).padding(horizontal = 6.dp).background(brandOrange, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)))
                     }
                 }
             }
-
             Spacer(modifier = Modifier.height(12.dp))
-
-            // X-Axis Labels
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceAround
-            ) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceAround) {
                 data.forEach { hourly ->
                     val hourText = when {
                         hourly.hour == 12 -> "12:00"
@@ -406,107 +546,182 @@ fun BarChart(data: List<HourlySales>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun DonutChart(stats: List<PaymentMethodStats>, modifier: Modifier = Modifier) {
-    val totalAmount = stats.sumOf { it.amount }
-    val colors = listOf(Color(0xFFFFBD59), Color(0xFFE21A22), Color(0xFF4CAF50), Color(0xFF2196F3))
-    
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                if (totalAmount <= 0) {
-                    drawArc(
-                        color = Color.LightGray,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt)
-                    )
-                } else {
-                    var startAngle = -90f
-                    stats.forEachIndexed { index, stat ->
-                        val sweepAngle = (stat.amount / totalAmount * 360f).toFloat()
-                        drawArc(
-                            color = colors[index % colors.size],
-                            startAngle = startAngle,
-                            sweepAngle = sweepAngle,
-                            useCenter = false,
-                            style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt)
-                        )
-                        startAngle += sweepAngle
+fun LineChart(data: List<SpeedOfService>, modifier: Modifier = Modifier) {
+    val maxMinutes = (data.maxOfOrNull { it.avgMinutes } ?: 10.0).coerceAtLeast(10.0).let { if (it % 2 == 0.0) it else it + 1 }
+    val yAxisSteps = 5
+    val brandOrange = Color(0xFFFF751F)
+
+    Row(modifier = modifier) {
+        Column(
+            modifier = Modifier.fillMaxHeight().width(50.dp).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.End
+        ) {
+            for (i in yAxisSteps downTo 0) {
+                val label = (maxMinutes * i / yAxisSteps).toInt()
+                Text(text = label.toString(), fontSize = 14.sp, color = Color.Gray)
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f)) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    for (i in 0..yAxisSteps) {
+                        val y = size.height * i / yAxisSteps
+                        drawLine(color = Color.LightGray.copy(alpha = 0.3f), start = Offset(0f, y), end = Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                    }
+                    
+                    if (data.isNotEmpty()) {
+                        val points = data.mapIndexed { index, sos ->
+                            val x = size.width * (index.toFloat() / (data.size - 1).coerceAtLeast(1))
+                            val y = size.height - (size.height * (sos.avgMinutes.toFloat() / maxMinutes.toFloat()))
+                            Offset(x, y)
+                        }
+                        
+                        val path = Path().apply {
+                            points.forEachIndexed { i, offset ->
+                                if (i == 0) moveTo(offset.x, offset.y) else lineTo(offset.x, offset.y)
+                            }
+                        }
+                        drawPath(path = path, color = brandOrange, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                        
+                        points.forEach { offset ->
+                            drawCircle(color = brandOrange, radius = 5.dp.toPx(), center = offset)
+                            drawCircle(color = Color.White, radius = 2.dp.toPx(), center = offset)
+                        }
                     }
                 }
             }
-        }
-        
-        Spacer(modifier = Modifier.height(30.dp))
-        
-        // Legend Row
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            stats.forEachIndexed { index, stat ->
-                val percentage = if (totalAmount > 0) (stat.amount / totalAmount * 100).toInt() else 0
-                val displayName = formatPaymentMethod(stat.method)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(12.dp).background(colors[index % colors.size], RoundedCornerShape(6.dp)))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("$displayName $percentage%", fontSize = 14.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                data.forEach { sos ->
+                    val hourText = when {
+                        sos.hour == 12 -> "12:00"
+                        sos.hour > 12 -> "${sos.hour - 12}:00"
+                        else -> "${sos.hour}:00"
+                    }
+                    Text(text = hourText, fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
             }
         }
     }
 }
 
-fun formatPaymentMethod(method: String): String {
-    return when (method.lowercase()) {
-        "cash" -> "Cash"
-        "e_wallet", "e-wallet" -> "E-Wallet"
-        else -> method.replaceFirstChar { it.uppercase() }
+@Composable
+fun PaymentMethodDonut(stats: List<PaymentMethodStats>, modifier: Modifier = Modifier) {
+    val totalCount = stats.sumOf { it.count }
+    val colors = listOf(Color(0xFFFFBD59), Color(0xFFE21A22))
+    
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                if (totalCount <= 0) {
+                    drawArc(color = Color.LightGray, startAngle = 0f, sweepAngle = 360f, useCenter = false, style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt))
+                } else {
+                    var startAngle = -90f
+                    stats.forEachIndexed { index, stat ->
+                        val sweepAngle = (stat.count.toFloat() / totalCount * 360f)
+                        drawArc(color = colors[index % colors.size], startAngle = startAngle, sweepAngle = sweepAngle, useCenter = false, style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt))
+                        startAngle += sweepAngle
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(30.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            stats.forEachIndexed { index, stat ->
+                val percentage = if (totalCount > 0) (stat.count.toFloat() / totalCount * 100).toInt() else 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(12.dp).background(colors[index % colors.size], RoundedCornerShape(6.dp)))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("${stat.method} $percentage%", fontSize = 14.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OrderSourceDonut(stats: List<OrderSourceStats>, modifier: Modifier = Modifier) {
+    val totalCount = stats.sumOf { it.count }
+    val colors = listOf(Color(0xFFE21A22), Color(0xFFFFBD59))
+    
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                if (totalCount <= 0) {
+                    drawArc(color = Color.LightGray, startAngle = 0f, sweepAngle = 360f, useCenter = false, style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt))
+                } else {
+                    var startAngle = -90f
+                    stats.forEachIndexed { index, stat ->
+                        val sweepAngle = (stat.count.toFloat() / totalCount * 360f)
+                        drawArc(color = colors[index % colors.size], startAngle = startAngle, sweepAngle = sweepAngle, useCenter = false, style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt))
+                        startAngle += sweepAngle
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            stats.forEachIndexed { index, stat ->
+                val percentage = if (totalCount > 0) (stat.count.toFloat() / totalCount * 100).toInt() else 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(12.dp).background(colors[index % colors.size], RoundedCornerShape(6.dp)))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("${stat.source} $percentage%", fontSize = 14.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 
 @Composable
 fun PaymentMethodTable(stats: List<PaymentMethodStats>) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Surface(
-            color = Color(0xFFFF751F),
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+        Surface(color = Color(0xFFFF751F), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Method", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 16.sp)
                 Text("Transaction Count", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
                 Text("Amount", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.White, fontSize = 16.sp)
             }
         }
-
         Spacer(modifier = Modifier.height(12.dp))
-
         stats.forEach { stat ->
-            Row(
-                modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(formatPaymentMethod(stat.method), modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp)
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stat.method, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp)
                 Text(stat.count.toString(), modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                Text("₱${"%,.0f".format(stat.amount)}", modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.amount)}", modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
         }
-
-        // Total Row
-        Row(
-            modifier = Modifier.padding(vertical = 20.dp, horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.padding(vertical = 20.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Total", fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
-            val totalCount = stats.sumOf { it.count }
-            val totalAmount = stats.sumOf { it.amount }
-            Text(totalCount.toString(), fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
-            Text("₱${"%,.0f".format(totalAmount)}", fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 18.sp)
+            Text(stats.sumOf { it.count }.toString(), fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
+            Text("₱${String.format(Locale.getDefault(), "%,.0f", stats.sumOf { it.amount })}", fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 18.sp)
+        }
+    }
+}
+
+@Composable
+fun OrderSourceTable(stats: List<OrderSourceStats>) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color(0xFFFF751F), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Source", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 16.sp)
+                Text("Order Count", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
+                Text("Avg. Order Value", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.White, fontSize = 16.sp)
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        stats.forEach { stat ->
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stat.source, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp)
+                Text(stat.count.toString(), modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.avgOrderValue)}", modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
         }
     }
 }

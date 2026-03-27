@@ -95,7 +95,6 @@ class AddOrderViewModel(
         ingredientDao.getAllActiveIngredients(),
         _orderUiState
     ) { items, recipes, ingredients, orderState ->
-        // Use a composite key to deduplicate recipes that might have been synced multiple times
         val distinctRecipes = recipes.distinctBy { "${it.itemId}_${it.ingredientId}" }
 
         items.map { item ->
@@ -216,7 +215,8 @@ class AddOrderViewModel(
             cashReceived = null,
             change = null,
             isOrderConfirmed = false,
-            lastOrderResult = null
+            lastOrderResult = null,
+            serviceType = ServiceType.DINE_IN
         ) }
         loadNextOrderNumber()
     }
@@ -236,20 +236,19 @@ class AddOrderViewModel(
             try {
                 var savedSale: SaleEntity? = null
                 appDatabase.withTransaction {
-                    // 1. Generate Sale ID
                     var saleId: String
                     while (true) {
                         saleId = FirebaseUUIDGenerator.generateFirestoreId()
                         if (!saleDao.isSaleIdTaken(saleId)) break
                     }
 
-                    // 2. Insert Sale
                     val sale = SaleEntity(
                         saleId = saleId,
                         receiptNo = "REC-${System.currentTimeMillis()}",
                         orderNumber = state.nextOrderNumber,
                         totalAmount = total,
                         paymentMethod = paymentMethod.name.lowercase(),
+                        serviceType = state.serviceType.name.lowercase(),
                         status = "paid",
                         fulfillmentStatus = "processing",
                         userId = userId,
@@ -259,11 +258,9 @@ class AddOrderViewModel(
                     saleDao.insertSale(sale)
                     savedSale = sale
 
-                    // Treat recipes for same item+ingredient as duplicates (fix for sync issues)
                     val allRecipes = menuRecipeDao.getAllRecipes().first()
                         .distinctBy { "${it.itemId}_${it.ingredientId}" }
 
-                    // 3. Process Sale Items
                     state.items.forEach { orderItem ->
                         val saleItem = SaleItemEntity(
                             saleItemId = orderItem.id,
@@ -276,7 +273,6 @@ class AddOrderViewModel(
                         )
                         saleItemDao.insertSaleItems(listOf(saleItem))
 
-                        // 4. Process Customizations
                         val customizationList = mutableListOf<SaleItemCustomizationEntity>()
                         
                         orderItem.excludedIngredients.forEach { (ingId, desc) ->
@@ -291,13 +287,12 @@ class AddOrderViewModel(
                             ))
                         }
                         
-                        // Add Sauce as customization if selected (free)
                         orderItem.sauceId?.let { sauceId ->
                             val customizationId = FirebaseUUIDGenerator.generateFirestoreId()
                             customizationList.add(SaleItemCustomizationEntity(
                                 customizationId = customizationId,
                                 saleItemId = orderItem.id,
-                                ingredientId = sauceId, // Using ingredientId field for MenuItemId of Sauce
+                                ingredientId = sauceId,
                                 action = "sauce",
                                 quantity = 1.0,
                                 description = null
@@ -308,7 +303,6 @@ class AddOrderViewModel(
                             saleItemCustomizationDao.insertCustomizations(customizationList)
                         }
 
-                        // 5. Update Inventory
                         val itemRecipes = allRecipes.filter { it.itemId == orderItem.menuItem.firebaseId }
 
                         itemRecipes.forEach { recipe ->
