@@ -46,7 +46,8 @@ data class MenuItemUiModel(
     val entity: MenuItemEntity,
     val stockStatus: StockStatus,
     val availableQuantity: Int,
-    val ingredients: List<IngredientEntity> = emptyList()
+    val ingredients: List<IngredientEntity> = emptyList(),
+    val recipe: List<MenuRecipeEntity> = emptyList()
 )
 
 enum class ServiceType { DINE_IN, TAKE_OUT }
@@ -80,6 +81,13 @@ class AddOrderViewModel(
     private val _orderUiState = MutableStateFlow(OrderUiState())
     val orderUiState: StateFlow<OrderUiState> = _orderUiState.asStateFlow()
 
+    private val allIngredientsFlow = ingredientDao.getAllActiveIngredients()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val allRecipesFlow = menuRecipeDao.getAllRecipes()
+        .map { it.distinctBy { r -> "${r.itemId}_${r.ingredientId}" } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     init {
         loadNextOrderNumber()
     }
@@ -92,7 +100,7 @@ class AddOrderViewModel(
             calendar.set(Calendar.SECOND, 0)
             calendar.set(Calendar.MILLISECOND, 0)
             val startOfDay = calendar.timeInMillis
-            
+
             calendar.set(Calendar.HOUR_OF_DAY, 23)
             calendar.set(Calendar.MINUTE, 59)
             calendar.set(Calendar.SECOND, 59)
@@ -106,16 +114,15 @@ class AddOrderViewModel(
 
     val menuItems: StateFlow<List<MenuItemUiModel>> = combine(
         menuItemDao.getAllActiveMenuItems(),
-        menuRecipeDao.getAllRecipes(),
-        ingredientDao.getAllActiveIngredients(),
+        allRecipesFlow,
+        allIngredientsFlow,
         _orderUiState
     ) { items, recipes, ingredients, orderState ->
-        val distinctRecipes = recipes.distinctBy { "${it.itemId}_${it.ingredientId}" }
         val allCurrentItems = orderState.items + listOfNotNull(orderState.pendingItem)
 
         items.map { item ->
-            val itemRecipes = distinctRecipes.filter { it.itemId == item.firebaseId }
-            
+            val itemRecipes = recipes.filter { it.itemId == item.firebaseId }
+
             val itemIngredients = itemRecipes.mapNotNull { recipe ->
                 ingredients.find { it.firebaseId == recipe.ingredientId }
             }
@@ -128,14 +135,15 @@ class AddOrderViewModel(
             }
 
             val remainingAvailable = calculateRemainingAvailable(
-                itemRecipes, distinctRecipes, ingredients, allCurrentItems, item.firebaseId
+                itemRecipes, recipes, ingredients, allCurrentItems, item.firebaseId
             )
 
             MenuItemUiModel(
                 entity = item,
                 stockStatus = stockStatus,
                 availableQuantity = remainingAvailable,
-                ingredients = itemIngredients
+                ingredients = itemIngredients,
+                recipe = itemRecipes
             )
         }
     }.stateIn(
@@ -145,18 +153,17 @@ class AddOrderViewModel(
     )
 
     val ingredientUiModels: StateFlow<List<MenuItemUiModel>> = combine(
-        ingredientDao.getAllActiveIngredients(),
-        menuRecipeDao.getAllRecipes(),
+        allIngredientsFlow,
+        allRecipesFlow,
         _orderUiState
     ) { ingredients, recipes, orderState ->
         val allCurrentItems = orderState.items + listOfNotNull(orderState.pendingItem)
-        val distinctRecipes = recipes.distinctBy { "${it.itemId}_${it.ingredientId}" }
 
         ingredients.map { ingredient ->
             val remaining = calculateRemainingAvailable(
-                emptyList(), distinctRecipes, ingredients, allCurrentItems, ingredient.firebaseId
+                emptyList(), recipes, ingredients, allCurrentItems, ingredient.firebaseId
             )
-            
+
             MenuItemUiModel(
                 entity = MenuItemEntity(
                     firebaseId = ingredient.firebaseId,
@@ -187,6 +194,57 @@ class AddOrderViewModel(
         .map { list -> list.filter { it.entity.category?.startsWith("Extra", ignoreCase = true) == true || it.entity.category?.startsWith("Add", ignoreCase = true) == true } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+
+     // Computes combined ingredient requirements (recipe + extras) for one more unit of an item.
+    private fun computeAdditionalRequiredPerUnit(
+        orderItem: OrderItem,
+        allRecipes: List<MenuRecipeEntity>
+    ): Map<String, Double> {
+        val required = mutableMapOf<String, Double>()
+        // From the item's own recipe
+        allRecipes.filter { it.itemId == orderItem.menuItem.firebaseId }.forEach { r ->
+            required[r.ingredientId] = (required[r.ingredientId] ?: 0.0) + r.quantityRequired
+        }
+        // From extras — combined into the same map so shared ingredients accumulate
+        orderItem.extras.forEach { extra ->
+            val extraRecipes = allRecipes.filter { it.itemId == extra.menuItemId }
+            if (extraRecipes.isNotEmpty()) {
+                extraRecipes.forEach { er ->
+                    required[er.ingredientId] = (required[er.ingredientId] ?: 0.0) + (extra.quantity * er.quantityRequired)
+                }
+            } else {
+                // Direct ingredient extra (e.g. +1 Tonkatsu added as raw ingredient)
+                required[extra.menuItemId] = (required[extra.menuItemId] ?: 0.0) + extra.quantity.toDouble()
+            }
+        }
+        return required
+    }
+
+
+     // Calculates total ingredient consumption for the provided order items.
+    private fun computeUsedStock(
+        orderItems: List<OrderItem>,
+        allRecipes: List<MenuRecipeEntity>
+    ): Map<String, Double> {
+        val usedStock = mutableMapOf<String, Double>()
+        orderItems.forEach { item ->
+            allRecipes.filter { it.itemId == item.menuItem.firebaseId }.forEach { r ->
+                usedStock[r.ingredientId] = (usedStock[r.ingredientId] ?: 0.0) + (item.quantity * r.quantityRequired)
+            }
+            item.extras.forEach { extra ->
+                val extraRecipes = allRecipes.filter { it.itemId == extra.menuItemId }
+                if (extraRecipes.isNotEmpty()) {
+                    extraRecipes.forEach { er ->
+                        usedStock[er.ingredientId] = (usedStock[er.ingredientId] ?: 0.0) + (item.quantity * extra.quantity * er.quantityRequired)
+                    }
+                } else {
+                    usedStock[extra.menuItemId] = (usedStock[extra.menuItemId] ?: 0.0) + (item.quantity * extra.quantity)
+                }
+            }
+        }
+        return usedStock
+    }
+
     fun setUserId(userId: String) {
         _orderUiState.update { it.copy(currentUserId = userId) }
     }
@@ -211,23 +269,70 @@ class AddOrderViewModel(
         _orderUiState.update { it.copy(pendingItem = null) }
     }
 
+     // Checks if there is enough stock to add one more unit of the given [orderItem], combining both main recipe and extras requirements.
+    fun canAddMoreOf(orderItem: OrderItem, includePending: Boolean = true): Boolean {
+        val ingredients = allIngredientsFlow.value.associateBy { it.firebaseId }
+        val allRecipes = allRecipesFlow.value
+
+        val itemsToCount = _orderUiState.value.items +
+                (if (includePending) listOfNotNull(_orderUiState.value.pendingItem) else emptyList())
+
+        val usedStock = computeUsedStock(itemsToCount, allRecipes)
+
+        // Combined requirement for ONE more unit of this exact order item bundle
+        val additionalRequired = computeAdditionalRequiredPerUnit(orderItem, allRecipes)
+
+        // Items with no recipe/extras (e.g. purely category-based) are always addable
+        if (additionalRequired.isEmpty()) return true
+
+        return additionalRequired.all { (ingredientId, required) ->
+            val available = (ingredients[ingredientId]?.stockQty ?: 0.0) - (usedStock[ingredientId] ?: 0.0)
+            available >= required
+        }
+    }
+
+     // StateFlow mapping item IDs to whether they can be incremented based on stock.
+    val itemCanAddMore: StateFlow<Map<String, Boolean>> = combine(
+        _orderUiState,
+        allIngredientsFlow,
+        allRecipesFlow
+    ) { orderState, ingredientList, allRecipes ->
+        val ingredients = ingredientList.associateBy { it.firebaseId }
+        val usedStock = computeUsedStock(orderState.items, allRecipes)
+
+        orderState.items.associate { orderItem ->
+            val additionalRequired = computeAdditionalRequiredPerUnit(orderItem, allRecipes)
+
+            val canAdd = additionalRequired.isEmpty() || additionalRequired.all { (ingredientId, required) ->
+                val available = (ingredients[ingredientId]?.stockQty ?: 0.0) - (usedStock[ingredientId] ?: 0.0)
+                available >= required
+            }
+
+            orderItem.id to canAdd
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     fun addItem(
-        item: MenuItemEntity, 
+        item: MenuItemEntity,
         sauceId: String? = null,
         riceOption: RiceOption = RiceOption.PLAIN_RICE,
         extras: List<ExtraItem> = emptyList(),
         notes: String? = null
     ) {
         viewModelScope.launch {
-            val currentModel = menuItems.value.find { it.entity.firebaseId == item.firebaseId }
-            if (currentModel == null || currentModel.availableQuantity < 0) return@launch
+            val sortedExtras = extras.sortedBy { it.menuItemId }
+            val dummyItem = OrderItem("", item, 1, sauceId, riceOption, sortedExtras, notes)
+
+            // Fix: When confirming from customization dialog, ignore the pendingItem in stock check
+            // because it is exactly what we are trying to add.
+            if (!canAddMoreOf(dummyItem, includePending = false)) return@launch
 
             val existingItem = _orderUiState.value.items.find {
-                it.menuItem.firebaseId == item.firebaseId && 
-                it.sauceId == sauceId &&
-                it.riceOption == riceOption &&
-                it.extras == extras &&
-                it.notes == notes
+                it.menuItem.firebaseId == item.firebaseId &&
+                        it.sauceId == sauceId &&
+                        it.riceOption == riceOption &&
+                        it.extras.sortedBy { e -> e.menuItemId } == sortedExtras &&
+                        it.notes == notes
             }
 
             if (existingItem != null) {
@@ -243,16 +348,16 @@ class AddOrderViewModel(
                     newId = FirebaseUUIDGenerator.generateFirestoreId()
                     if (!saleItemDao.isSaleItemIdTaken(newId)) break
                 }
-                
+
                 _orderUiState.update { state ->
                     state.copy(
                         items = state.items + OrderItem(
-                            id = newId, 
-                            menuItem = item, 
-                            quantity = 1, 
+                            id = newId,
+                            menuItem = item,
+                            quantity = 1,
                             sauceId = sauceId,
                             riceOption = riceOption,
-                            extras = extras,
+                            extras = sortedExtras,
                             notes = notes
                         ),
                         pendingItem = null
@@ -263,19 +368,20 @@ class AddOrderViewModel(
     }
 
     fun removeItem(
-        item: MenuItemEntity, 
+        item: MenuItemEntity,
         sauceId: String? = null,
         riceOption: RiceOption = RiceOption.PLAIN_RICE,
         extras: List<ExtraItem> = emptyList(),
         notes: String? = null
     ) {
         _orderUiState.update { state ->
-            val existingItem = state.items.findLast { 
-                it.menuItem.firebaseId == item.firebaseId && 
-                it.sauceId == sauceId &&
-                it.riceOption == riceOption &&
-                it.extras == extras &&
-                it.notes == notes
+            val sortedExtras = extras.sortedBy { it.menuItemId }
+            val existingItem = state.items.findLast {
+                it.menuItem.firebaseId == item.firebaseId &&
+                        it.sauceId == sauceId &&
+                        it.riceOption == riceOption &&
+                        it.extras.sortedBy { e -> e.menuItemId } == sortedExtras &&
+                        it.notes == notes
             } ?: return@update state
 
             if (existingItem.quantity <= 1) {
@@ -356,8 +462,7 @@ class AddOrderViewModel(
                     saleDao.insertSale(sale)
                     savedSale = sale
 
-                    val allRecipes = menuRecipeDao.getAllRecipes().first()
-                        .distinctBy { "${it.itemId}_${it.ingredientId}" }
+                    val allRecipes = allRecipesFlow.value
 
                     state.items.forEach { orderItem ->
                         val itemUnitPrice = orderItem.menuItem.price + orderItem.riceOption.priceAdjustment
@@ -376,7 +481,7 @@ class AddOrderViewModel(
                         saleItemDao.insertSaleItems(listOf(saleItem))
 
                         val customizationList = mutableListOf<SaleItemCustomizationEntity>()
-                        
+
                         orderItem.sauceId?.let { sauceId ->
                             val customizationId = FirebaseUUIDGenerator.generateFirestoreId()
                             customizationList.add(SaleItemCustomizationEntity(
@@ -414,7 +519,7 @@ class AddOrderViewModel(
                                 description = extra.menuItemName
                             ))
                         }
-                        
+
                         if (customizationList.isNotEmpty()) {
                             saleItemCustomizationDao.insertCustomizations(customizationList)
                         }
@@ -483,7 +588,7 @@ class AddOrderViewModel(
                         }
                     }
                 }
-                
+
                 _orderUiState.update { it.copy(
                     isOrderConfirmed = true,
                     lastOrderResult = savedSale
@@ -500,7 +605,7 @@ class AddOrderViewModel(
     ): Int {
         if (itemRecipes.isEmpty()) return 999
         var minPortions = Double.MAX_VALUE
-        
+
         for (recipe in itemRecipes) {
             val ingredient = ingredients.find { it.firebaseId == recipe.ingredientId }
             if (ingredient == null || ingredient.stockQty <= 0) return 0
@@ -545,7 +650,7 @@ class AddOrderViewModel(
 
         for (recipe in itemRecipes) {
             val ingredient = ingredients.find { it.firebaseId == recipe.ingredientId } ?: continue
-            
+
             var totalUsedInOrder = 0.0
             orderItems.forEach { orderItem ->
                 // Check main item usage
@@ -570,7 +675,7 @@ class AddOrderViewModel(
 
             val remainingStock = ingredient.stockQty - totalUsedInOrder
             val canAddMore = remainingStock / recipe.quantityRequired
-            
+
             if (canAddMore < minRemaining) {
                 minRemaining = canAddMore
             }
