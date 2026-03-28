@@ -82,7 +82,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.saleDao(),
                     appDatabase.saleItemDao(),
                     appDatabase.saleItemCustomizationDao(),
-                    appDatabase.menuItemDao()
+                    appDatabase.menuItemDao(),
+                    appDatabase.ingredientDao()
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

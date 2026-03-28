@@ -9,6 +9,9 @@ interface IngredientDao {
     @Query("SELECT * FROM ingredients WHERE is_active = 1 ORDER BY name COLLATE NOCASE ASC")
     fun getAllActiveIngredients(): Flow<List<IngredientEntity>>
 
+    @Query("SELECT * FROM ingredients")
+    fun getAllIngredientsFlow(): Flow<List<IngredientEntity>>
+
     @Query("SELECT * FROM ingredients WHERE firebase_id = :firebaseId LIMIT 1")
     suspend fun getIngredientByFirebaseId(firebaseId: String): IngredientEntity?
 

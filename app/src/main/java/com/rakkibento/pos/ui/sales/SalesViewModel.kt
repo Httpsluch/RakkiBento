@@ -2,11 +2,16 @@ package com.rakkibento.pos.ui.sales
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.dao.MenuItemDao
 import com.rakkibento.pos.data.local.dao.SaleDao
 import com.rakkibento.pos.data.local.dao.SaleItemCustomizationDao
 import com.rakkibento.pos.data.local.dao.SaleItemDao
+import com.rakkibento.pos.data.local.entities.IngredientEntity
+import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.SaleEntity
+import com.rakkibento.pos.data.local.entities.SaleItemCustomizationEntity
+import com.rakkibento.pos.data.local.entities.SaleItemEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import java.time.Instant
@@ -78,7 +83,8 @@ class SalesViewModel(
     private val saleDao: SaleDao,
     private val saleItemDao: SaleItemDao,
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
-    private val menuItemDao: MenuItemDao
+    private val menuItemDao: MenuItemDao,
+    private val ingredientDao: IngredientDao
 ): ViewModel() {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -97,12 +103,30 @@ class SalesViewModel(
         val startOfDay = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val endOfDay = date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
 
+        val salesFlow = saleDao.getSalesForDay(startOfDay, endOfDay)
+        val amountFlow = saleDao.getTotalSalesAmountForDay(startOfDay, endOfDay)
+        val itemsSoldFlow = saleDao.getTotalItemsSoldForDay(startOfDay, endOfDay)
+        val menuFlow = menuItemDao.getAllMenuItems()
+        val saleItemsFlow = saleItemDao.getCompletedSaleItemsForDayFlow(startOfDay, endOfDay)
+        val customizationsFlow = saleItemCustomizationDao.getCompletedCustomizationsForDayFlow(startOfDay, endOfDay)
+        val ingredientsFlow = ingredientDao.getAllIngredientsFlow()
+
         combine(
-            saleDao.getSalesForDay(startOfDay, endOfDay),
-            saleDao.getTotalSalesAmountForDay(startOfDay, endOfDay),
-            saleDao.getTotalItemsSoldForDay(startOfDay, endOfDay),
-            menuItemDao.getAllMenuItems()
-        ) { sales, totalAmount, itemsSold, allMenuItems ->
+            salesFlow,
+            amountFlow,
+            itemsSoldFlow,
+            menuFlow,
+            saleItemsFlow,
+            customizationsFlow,
+            ingredientsFlow
+        ) { args: Array<Any?> ->
+            val sales = args[0] as List<SaleEntity>
+            val totalAmount = args[1] as Double?
+            val totalItemsSold = args[2] as Double?
+            val allMenuItems = args[3] as List<MenuItemEntity>
+            val allSaleItems = args[4] as List<SaleItemEntity>
+            val allCustomizations = args[5] as List<SaleItemCustomizationEntity>
+            val allIngredients = args[6] as List<IngredientEntity>
             
             val completedSales = sales.filter { it.fulfillmentStatus.lowercase() == "completed" }
 
@@ -160,16 +184,16 @@ class SalesViewModel(
             var itemsSoldDetails = emptyList<ItemSoldDetail>()
 
             if (summaryType == SalesSummaryType.ITEMS_SOLD) {
-                val allSaleItems = saleItemDao.getCompletedSaleItemsForDay(startOfDay, endOfDay)
-                val allCustomizations = saleItemCustomizationDao.getCompletedCustomizationsForDay(startOfDay, endOfDay)
-
                 val menuMap = allMenuItems.associateBy { it.firebaseId }
+                val ingredientMap = allIngredients.associateBy { it.firebaseId }
                 
                 // Popular Dishes (Bento Bowl and Donburi Bowl only)
                 popularItems = allSaleItems
+                    .asSequence()
                     .mapNotNull { item ->
                         val menu = menuMap[item.itemId]
-                        if (menu != null && (menu.category?.trim()?.equals("Bento Bowl", true) == true || menu.category?.trim()?.equals("Donburi Bowl", true) == true)) {
+                        val category = menu?.category?.trim()?.lowercase() ?: ""
+                        if (menu != null && (category.startsWith("bento") || category.startsWith("donburi"))) {
                             menu.name to item.quantity.toInt()
                         } else null
                     }
@@ -177,20 +201,26 @@ class SalesViewModel(
                     .map { (name, pairs) -> PopularItem(name, pairs.sumOf { it.second }) }
                     .sortedByDescending { it.count }
                     .take(5)
+                    .toList()
 
                 // Popular Sauces
-                // Map customizations to their sale item quantity
                 val saleItemQtyMap = allSaleItems.associate { it.saleItemId to it.quantity.toInt() }
                 popularSauces = allCustomizations
+                    .asSequence()
                     .filter { it.action.lowercase() == "sauce" }
                     .mapNotNull { cust ->
                         val qty = saleItemQtyMap[cust.saleItemId] ?: 0
-                        if (qty > 0 && cust.description != null) cust.description to qty else null
+                        // Lookup sauce name: check menuMap first (since sauces are menu items), then ingredientMap, then description
+                        val sauceName = menuMap[cust.ingredientId]?.name
+                            ?: ingredientMap[cust.ingredientId]?.name
+                            ?: cust.description
+                        if (qty > 0 && sauceName != null) sauceName to qty else null
                     }
                     .groupBy { it.first }
                     .map { (name, pairs) -> PopularSauce(name, pairs.sumOf { it.second }) }
                     .sortedByDescending { it.count }
                     .take(5)
+                    .toList()
 
                 // Items Sold Details
                 itemsSoldDetails = allSaleItems
@@ -222,7 +252,7 @@ class SalesViewModel(
                 selectedSummaryType = summaryType,
                 sales = sales,
                 totalSalesAmount = totalAmount ?: 0.0,
-                totalItemsSold = itemsSold ?: 0.0,
+                totalItemsSold = totalItemsSold ?: 0.0,
                 totalOrdersCount = sales.size,
                 hourlySales = hourlySalesList,
                 speedOfService = speedOfServiceList,

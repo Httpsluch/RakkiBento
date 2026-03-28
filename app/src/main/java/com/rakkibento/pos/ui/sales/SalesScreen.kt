@@ -445,15 +445,22 @@ fun ItemsSoldTable(details: List<ItemSoldDetail>) {
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-        details.forEach { detail ->
-            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(detail.itemName, modifier = Modifier.weight(1.5f), color = Color.Black, fontSize = 16.sp)
-                Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                Text("₱${String.format(Locale.getDefault(), "%,.0f", detail.totalRevenue)}", modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.width(20.dp))
+        
+        if (details.isEmpty()) {
+            Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                Text("no current item sold", fontSize = 18.sp, fontStyle = FontStyle.Italic, color = Color.Gray)
             }
-            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+        } else {
+            details.forEach { detail ->
+                Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(detail.itemName, modifier = Modifier.weight(1.5f), color = Color.Black, fontSize = 16.sp)
+                    Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                    Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                    Text("₱${String.format(Locale.getDefault(), "%,.0f", detail.totalRevenue)}", modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(20.dp))
+                }
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+            }
         }
     }
 }

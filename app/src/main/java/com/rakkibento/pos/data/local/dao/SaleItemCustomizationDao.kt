@@ -20,4 +20,7 @@ interface SaleItemCustomizationDao {
 
     @Query("SELECT sic.* FROM sale_item_customizations sic JOIN sale_items si ON sic.sale_item_id = si.sale_item_id JOIN sales s ON si.sale_id = s.sale_id WHERE s.created_at >= :start AND s.created_at <= :end AND LOWER(s.fulfillment_status) = 'completed'")
     suspend fun getCompletedCustomizationsForDay(start: Long, end: Long): List<SaleItemCustomizationEntity>
+
+    @Query("SELECT sic.* FROM sale_item_customizations sic JOIN sale_items si ON sic.sale_item_id = si.sale_item_id JOIN sales s ON si.sale_id = s.sale_id WHERE s.created_at >= :start AND s.created_at <= :end AND LOWER(s.fulfillment_status) = 'completed'")
+    fun getCompletedCustomizationsForDayFlow(start: Long, end: Long): Flow<List<SaleItemCustomizationEntity>>
 }
