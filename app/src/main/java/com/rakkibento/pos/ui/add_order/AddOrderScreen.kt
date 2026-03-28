@@ -2,6 +2,7 @@ package com.rakkibento.pos.ui.add_order
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,6 +65,7 @@ fun AddOrderScreen(
     val menuItems by viewModel.menuItems.collectAsState()
     val orderState by viewModel.orderUiState.collectAsState()
     val sauces by viewModel.sauces.collectAsState()
+    val extraOptions by viewModel.extraMenuItems.collectAsState()
 
     LaunchedEffect(userId) {
         viewModel.setUserId(userId)
@@ -103,9 +105,16 @@ fun AddOrderScreen(
         CustomizationDialog(
             itemModel = itemToCustomize!!,
             sauceOptions = sauces,
+            extraOptions = extraOptions,
             onDismiss = { itemToCustomize = null },
-            onConfirm = { exclusions, sauceId, notes ->
-                viewModel.addItem(itemToCustomize!!.entity, exclusions, sauceId, notes)
+            onConfirm = { rice, sauceId, extras, notes ->
+                viewModel.addItem(
+                    item = itemToCustomize!!.entity,
+                    sauceId = sauceId,
+                    riceOption = rice,
+                    extras = extras,
+                    notes = notes
+                )
                 itemToCustomize = null
             }
         )
@@ -193,12 +202,7 @@ fun AddOrderScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(filteredItems) { itemModel ->
-                        val totalQuantity = orderState.items
-                            .filter { it.menuItem.firebaseId == itemModel.entity.firebaseId }
-                            .sumOf { it.quantity }
-
-                        val isCustomizable = itemModel.ingredients.isNotEmpty() && 
-                            itemModel.entity.category?.lowercase() !in listOf("sauces", "extra", "drinks")
+                        val isCustomizable = itemModel.entity.category?.lowercase() !in listOf("sauces", "extra", "drinks")
 
                         MenuItemCard(
                             item = itemModel.entity,
@@ -209,7 +213,7 @@ fun AddOrderScreen(
                                 if (isCustomizable) {
                                     itemToCustomize = itemModel
                                 } else {
-                                    viewModel.addItem(itemModel.entity, emptyMap(), null, null)
+                                    viewModel.addItem(itemModel.entity)
                                 }
                             }
                         )
@@ -227,8 +231,12 @@ fun AddOrderScreen(
                 onServiceTypeChange = { viewModel.setServiceType(it) },
                 onPaymentMethodSelect = { viewModel.setPaymentMethod(it) },
                 onProceedToPayment = { showPaymentDialog = true },
-                onRemoveItem = { item, exclusions, sauceId, notes -> viewModel.removeItem(item, exclusions, sauceId, notes) },
-                onAddItem = { item, exclusions, sauceId, notes -> viewModel.addItem(item, exclusions, sauceId, notes) }
+                onRemoveItem = { item, sauceId, rice, extras, notes -> 
+                    viewModel.removeItem(item, sauceId, rice, extras, notes) 
+                },
+                onAddItem = { item, sauceId, rice, extras, notes -> 
+                    viewModel.addItem(item, sauceId, rice, extras, notes) 
+                }
             )
         }
     }
@@ -319,13 +327,31 @@ fun DetailRow(label: String, value: String) {
 fun CustomizationDialog(
     itemModel: MenuItemUiModel,
     sauceOptions: List<MenuItemEntity>,
+    extraOptions: List<MenuItemEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (Map<String, String?>, String?, String?) -> Unit
+    onConfirm: (RiceOption, String?, List<ExtraItem>, String?) -> Unit
 ) {
-    val exclusions = remember { mutableStateMapOf<String, String?>() }
     var selectedSauceId by remember { mutableStateOf<String?>(null) }
     var sauceExpanded by remember { mutableStateOf(false) }
-    var generalNotes by remember { mutableStateOf("") }
+    
+    var selectedRice by remember { mutableStateOf(RiceOption.PLAIN_RICE) }
+    var riceExpanded by remember { mutableStateOf(false) }
+
+    val selectedExtras = remember { mutableStateListOf<ExtraItem>() }
+    var extraToSelectIndex by remember { mutableStateOf<Int?>(null) }
+    var extraExpanded by remember { mutableStateOf(false) }
+
+    var notes by remember { mutableStateOf("") }
+
+    val filteredExtraOptions = remember(extraOptions, itemModel.entity) {
+        val filtered = extraOptions.filter { !it.name.contains("Chowfan", ignoreCase = true) }
+        // Ensure current item is added as an option if not already there
+        if (filtered.none { it.firebaseId == itemModel.entity.firebaseId }) {
+            listOf(itemModel.entity) + filtered
+        } else {
+            filtered
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -336,148 +362,213 @@ fun CustomizationDialog(
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
-                    text = "Customize ${itemModel.entity.name}",
-                    fontWeight = FontWeight.Bold,
+                    text = "${itemModel.entity.name} - ${itemModel.entity.category}",
+                    fontWeight = FontWeight.Black,
                     fontSize = 20.sp,
                     color = Color.Black
                 )
-                Spacer(modifier = Modifier.height(16.dp))
                 
-                Text("Select ingredients to REMOVE:", fontWeight = FontWeight.Medium, color = Color.Black)
-                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
 
-                Column(modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                    itemModel.ingredients.forEach { ingredient ->
-                        val isExcluded = exclusions.containsKey(ingredient.firebaseId)
-                        Column {
+                Column(modifier = Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState())) {
+                    // Sauce
+                    Text("Sauce", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth().clickable { sauceExpanded = true },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                            border = BorderStroke(0.dp, Color.Transparent)
+                        ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (isExcluded) exclusions.remove(ingredient.firebaseId)
-                                        else exclusions[ingredient.firebaseId] = null
-                                    }
-                                    .padding(vertical = 4.dp),
+                                modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(
-                                    checked = isExcluded,
-                                    onCheckedChange = { checked ->
-                                        if (checked) exclusions[ingredient.firebaseId] = null
-                                        else exclusions.remove(ingredient.firebaseId)
-                                    },
-                                    colors = CheckboxDefaults.colors(checkedColor = Color(0xFFFF751F))
+                                Text(
+                                    text = sauceOptions.find { it.firebaseId == selectedSauceId }?.name ?: "None",
+                                    color = Color.Black,
+                                    fontSize = 14.sp
                                 )
-                                Text(text = ingredient.name, color = Color.Black)
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
                             }
-                            if (isExcluded) {
-                                OutlinedTextField(
-                                    value = exclusions[ingredient.firebaseId] ?: "",
-                                    onValueChange = { exclusions[ingredient.firebaseId] = it },
-                                    label = { Text("Reason/Description (optional)", fontSize = 12.sp) },
-                                    modifier = Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 8.dp),
-                                    textStyle = TextStyle(fontSize = 14.sp),
-                                    singleLine = true,
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = Color.Black,
-                                        unfocusedBorderColor = Color.LightGray,
-                                        focusedTextColor = Color.Black,
-                                        unfocusedTextColor = Color.Black,
-                                        focusedLabelColor = Color.Black,
-                                        unfocusedLabelColor = Color.LightGray
-                                    ),
-                                )
+                        }
+                        DropdownMenu(
+                            expanded = sauceExpanded,
+                            onDismissRequest = { sauceExpanded = false },
+                            modifier = Modifier.background(Color.White)
+                        ) {
+                            DropdownMenuItem(text = { Text("None", color = Color.Black) }, onClick = { selectedSauceId = null; sauceExpanded = false })
+                            sauceOptions.forEach { sauce ->
+                                DropdownMenuItem(text = { Text(sauce.name, color = Color.Black) }, onClick = { selectedSauceId = sauce.firebaseId; sauceExpanded = false })
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("Select Sauce:", fontWeight = FontWeight.Medium, color = Color.Black)
-                Spacer(modifier = Modifier.height(4.dp))
-                
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { sauceExpanded = true },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Color.LightGray)
-                    ) {
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Rice
+                    Text("Rice", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth().clickable { riceExpanded = true },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                            border = BorderStroke(0.dp, Color.Transparent)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(text = selectedRice.label, color = Color.Black, fontSize = 14.sp)
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = riceExpanded,
+                            onDismissRequest = { riceExpanded = false },
+                            modifier = Modifier.background(Color.White)
+                        ) {
+                            RiceOption.entries.forEach { option ->
+                                DropdownMenuItem(text = { Text(option.label, color = Color.Black) }, onClick = { selectedRice = option; riceExpanded = false })
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Extras
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Extra (Optional)", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f))
+                        Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.width(60.dp), textAlign = TextAlign.Center)
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    selectedExtras.forEachIndexed { index, extra ->
                         Row(
-                            modifier = Modifier
-                                .padding(12.dp)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), 
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), 
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = sauceOptions.find { it.firebaseId == selectedSauceId }?.name ?: "None",
-                                color = Color.Black,
-                                fontSize = 14.sp
-                            )
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
-                        }
-                    }
-                    DropdownMenu(
-                        expanded = sauceExpanded,
-                        onDismissRequest = { sauceExpanded = false },
-                        modifier = Modifier.background(Color.White)
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("None", color = Color.Black) },
-                            onClick = {
-                                selectedSauceId = null
-                                sauceExpanded = false
+                            IconButton(onClick = { selectedExtras.removeAt(index) }, modifier = Modifier.size(24.dp)) {
+                                Icon(Icons.Default.Remove, contentDescription = "Remove Extra", tint = Color.Red)
                             }
-                        )
-                        sauceOptions.forEach { sauce ->
-                            DropdownMenuItem(
-                                text = { Text(sauce.name, color = Color.Black) },
-                                onClick = {
-                                    selectedSauceId = sauce.firebaseId
-                                    sauceExpanded = false
+                            Box(modifier = Modifier.weight(1f)) {
+                                OutlinedCard(
+                                    modifier = Modifier.fillMaxWidth().clickable { 
+                                        extraToSelectIndex = index
+                                        extraExpanded = true 
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                                    border = BorderStroke(0.dp, Color.Transparent)
+                                ) {
+                                    Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(text = extra.menuItemName, color = Color.Black, fontSize = 14.sp)
+                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
+                                    }
+                                }
+                            }
+                            BasicTextField(
+                                value = if (extra.quantity == 0) "" else extra.quantity.toString(),
+                                onValueChange = { qty -> 
+                                    if (qty.isEmpty() || qty.all { it.isDigit() }) {
+                                        selectedExtras[index] = extra.copy(quantity = qty.toIntOrNull() ?: 0)
+                                    }
+                                },
+                                modifier = Modifier.width(60.dp).height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
+                                textStyle = TextStyle(fontSize = 14.sp, color = Color.Black, textAlign = TextAlign.Center),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                decorationBox = { innerTextField ->
+                                    Box(contentAlignment = Alignment.Center) { innerTextField() }
                                 }
                             )
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("General Item Notes:", fontWeight = FontWeight.Medium, color = Color.Black)
-                Spacer(modifier = Modifier.height(4.dp))
-                OutlinedTextField(
-                    value = generalNotes,
-                    onValueChange = { generalNotes = it },
-                    placeholder = { Text("e.g. Extra spicy, No utensils", fontSize = 14.sp) },
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = TextStyle(fontSize = 14.sp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Black,
-                        unfocusedBorderColor = Color.LightGray,
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black,
-                        focusedLabelColor = Color.Black,
-                        unfocusedLabelColor = Color.LightGray
+                    DropdownMenu(
+                        expanded = extraExpanded,
+                        onDismissRequest = { extraExpanded = false },
+                        modifier = Modifier.background(Color.White)
+                    ) {
+                        filteredExtraOptions.forEach { opt ->
+                            DropdownMenuItem(
+                                text = { Text(opt.name, color = Color.Black) },
+                                onClick = {
+                                    extraToSelectIndex?.let { idx ->
+                                        selectedExtras[idx] = selectedExtras[idx].copy(
+                                            menuItemId = opt.firebaseId,
+                                            menuItemName = opt.name,
+                                            price = opt.price
+                                        )
+                                    }
+                                    extraExpanded = false
+                                }
+                            )
+                        }
+                    }
+
+                    TextButton(
+                        onClick = { 
+                            if (filteredExtraOptions.isNotEmpty()) {
+                                val firstExtra = filteredExtraOptions.first()
+                                selectedExtras.add(ExtraItem(firstExtra.firebaseId, firstExtra.name, 1, firstExtra.price)) 
+                            }
+                        },
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Add, 
+                                contentDescription = null, 
+                                tint = Color.Red, 
+                                modifier = Modifier.size(16.dp).border(1.dp, Color.Red, CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Extra", color = Color.Red, fontWeight = FontWeight.Medium)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Note
+                    Text("Note", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    BasicTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
+                        textStyle = TextStyle(fontSize = 14.sp, color = Color.Black),
+                        decorationBox = { innerTextField ->
+                            Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                                if (notes.isEmpty()) Text("Spicy", color = Color.Gray, fontSize = 14.sp)
+                                innerTextField()
+                            }
+                        }
                     )
-                )
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
                 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { 
-                        Text("CANCEL", color = Color.Gray) 
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Button(
-                        onClick = { 
-                            onConfirm(exclusions.toMap(), selectedSauceId, generalNotes.ifBlank { null }) 
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
-                        shape = RoundedCornerShape(8.dp)
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).height(45.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                        shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("ADD TO ORDER")
+                        Text("Cancel", color = Color(0xFF555555), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                    Button(
+                        onClick = { onConfirm(selectedRice, selectedSauceId, selectedExtras.toList(), notes.ifBlank { null }) },
+                        modifier = Modifier.weight(1f).height(45.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                        shape = RoundedCornerShape(25.dp)
+                    ) {
+                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
             }
@@ -617,8 +708,8 @@ fun OrderSummarySection(
     onServiceTypeChange: (ServiceType) -> Unit,
     onPaymentMethodSelect: (PaymentMethod) -> Unit,
     onProceedToPayment: () -> Unit,
-    onRemoveItem: (MenuItemEntity, Map<String, String?>, String?, String?) -> Unit,
-    onAddItem: (MenuItemEntity, Map<String, String?>, String?, String?) -> Unit
+    onRemoveItem: (MenuItemEntity, String?, RiceOption, List<ExtraItem>, String?) -> Unit,
+    onAddItem: (MenuItemEntity, String?, RiceOption, List<ExtraItem>, String?) -> Unit
 ) {
     val hasItems = orderState.items.isNotEmpty()
 
@@ -658,15 +749,15 @@ fun OrderSummarySection(
                     SummaryItemRow(
                         qty = orderItem.quantity,
                         name = orderItem.menuItem.name,
-                        price = orderItem.menuItem.price * orderItem.quantity,
-                        exclusions = orderItem.excludedIngredients,
+                        price = (orderItem.menuItem.price + orderItem.riceOption.priceAdjustment + orderItem.extras.sumOf { it.price * it.quantity }) * orderItem.quantity,
+                        rice = orderItem.riceOption,
+                        extras = orderItem.extras,
                         sauceId = orderItem.sauceId,
                         notes = orderItem.notes,
-                        availableIngredients = itemModel?.ingredients ?: emptyList(),
                         sauces = sauces,
-                        onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.sauceId, orderItem.notes) },
-                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.sauceId, orderItem.notes) },
-                        canAddMore = itemModel?.availableQuantity ?: 0 > 0
+                        onRemove = { onRemoveItem(orderItem.menuItem, orderItem.sauceId, orderItem.riceOption, orderItem.extras, orderItem.notes) },
+                        onAdd = { onAddItem(orderItem.menuItem, orderItem.sauceId, orderItem.riceOption, orderItem.extras, orderItem.notes) },
+                        canAddMore = (itemModel?.availableQuantity ?: 0) > 0
                     )
                 }
             }
@@ -783,10 +874,10 @@ fun SummaryItemRow(
     qty: Int, 
     name: String, 
     price: Double,
-    exclusions: Map<String, String?>,
+    rice: RiceOption,
+    extras: List<ExtraItem>,
     sauceId: String?,
     notes: String?,
-    availableIngredients: List<IngredientEntity>,
     sauces: List<MenuItemEntity>,
     onRemove: () -> Unit,
     onAdd: () -> Unit,
@@ -815,35 +906,21 @@ fun SummaryItemRow(
             Text("₱${String.format(Locale.getDefault(), "%.2f", price)}", color = Color.Black, fontSize = 14.sp)
         }
         
-        exclusions.forEach { (ingId, desc) ->
-            val ingName = availableIngredients.find { it.firebaseId == ingId }?.name ?: "Unknown"
-            val text = if (desc.isNullOrBlank()) "No $ingName" else "No $ingName ($desc)"
-            Text(
-                text = text,
-                fontSize = 12.sp,
-                color = Color.Gray,
-                modifier = Modifier.padding(start = 24.dp)
-            )
+        if (rice != RiceOption.PLAIN_RICE) {
+            Text(text = rice.label, fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 24.dp))
+        }
+
+        extras.forEach { extra ->
+            Text(text = "+ ${extra.quantity} ${extra.menuItemName}", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 24.dp))
         }
 
         sauceId?.let { id ->
             val sauceName = sauces.find { it.firebaseId == id }?.name ?: "Unknown Sauce"
-            Text(
-                text = sauceName,
-                fontSize = 12.sp,
-                color = Color.Gray,
-                modifier = Modifier.padding(start = 24.dp)
-            )
+            Text(text = sauceName, fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 24.dp))
         }
         
         if (!notes.isNullOrBlank()) {
-            Text(
-                text = "Note: $notes",
-                fontSize = 12.sp,
-                color = Color(0xFFFF751F),
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 24.dp)
-            )
+            Text(text = "Note: $notes", fontSize = 12.sp, color = Color(0xFFFF751F), fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 24.dp))
         }
     }
 }

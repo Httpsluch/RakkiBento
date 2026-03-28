@@ -237,16 +237,23 @@ fun OrderDetailsDialog(
                             
                             // Customizations
                             itemDetail.customizations.forEach { customization ->
-                                val text = if (customization.entity.action == "sauce") {
-                                    "  - ${customization.menuItem?.name ?: "Unknown Sauce"}"
-                                } else {
-                                    "  - No ${customization.ingredient?.name ?: customization.entity.ingredientId} ${if (customization.entity.description != null) "(${customization.entity.description})" else ""}"
+                                val text = when (customization.entity.action) {
+                                    "sauce" -> "  - ${customization.menuItem?.name ?: customization.entity.description ?: "Sauce"}"
+                                    "rice" -> if (customization.entity.description?.contains("Plain", true) == true) null 
+                                              else "  - ${customization.entity.description}"
+                                    "extra" -> "  - Extra ${customization.entity.description ?: "Item"} (x${customization.entity.quantity.toInt()})"
+                                    "tag" -> "  - [${customization.entity.description?.uppercase()}]"
+                                    "remove" -> "  - No ${customization.ingredient?.name ?: customization.entity.description ?: customization.entity.ingredientId}"
+                                    else -> "  - ${customization.entity.description ?: customization.entity.ingredientId}"
                                 }
-                                Text(
-                                    text = text,
-                                    fontSize = 14.sp,
-                                    color = Color.Gray
-                                )
+                                
+                                if (text != null) {
+                                    Text(
+                                        text = text,
+                                        fontSize = 14.sp,
+                                        color = Color.Gray
+                                    )
+                                }
                             }
 
                             // Item Notes
@@ -316,7 +323,7 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = isProcessing) { onClick() }
+            .let { if (isProcessing) it.clickable { onClick() } else it }
             .padding(vertical = 16.dp, horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
