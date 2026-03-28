@@ -51,7 +51,7 @@ data class MenuItemUiModel(
 )
 
 enum class ServiceType { DINE_IN, TAKE_OUT }
-enum class PaymentMethod { CASH, E_WALLET }
+enum class PaymentMethod { CASH, E_WALLET, PAY_LATER }
 
 data class OrderUiState(
     val items: List<OrderItem> = emptyList(),
@@ -437,6 +437,8 @@ class AddOrderViewModel(
             val paymentMethod = state.paymentMethod ?: return@launch
             val now = System.currentTimeMillis()
 
+            val orderStatus = if (paymentMethod == PaymentMethod.PAY_LATER) "pending" else "paid"
+
             try {
                 var savedSale: SaleEntity? = null
                 appDatabase.withTransaction {
@@ -453,7 +455,7 @@ class AddOrderViewModel(
                         totalAmount = total,
                         paymentMethod = paymentMethod.name.lowercase(),
                         serviceType = state.serviceType.name.lowercase(),
-                        status = "paid",
+                        status = orderStatus,
                         fulfillmentStatus = "processing",
                         userId = userId,
                         createdAt = now,

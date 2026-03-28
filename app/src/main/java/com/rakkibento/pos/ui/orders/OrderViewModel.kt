@@ -2,21 +2,17 @@ package com.rakkibento.pos.ui.orders
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.rakkibento.pos.data.local.dao.SaleDao
-import com.rakkibento.pos.data.local.dao.SaleItemCustomizationDao
-import com.rakkibento.pos.data.local.dao.SaleItemDao
-import com.rakkibento.pos.data.local.dao.MenuItemDao
-import com.rakkibento.pos.data.local.dao.IngredientDao
-import com.rakkibento.pos.data.local.entities.SaleEntity
-import com.rakkibento.pos.data.local.entities.SaleItemCustomizationEntity
-import com.rakkibento.pos.data.local.entities.SaleItemEntity
-import com.rakkibento.pos.data.local.entities.MenuItemEntity
-import com.rakkibento.pos.data.local.entities.IngredientEntity
+import androidx.room.withTransaction
+import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.dao.*
+import com.rakkibento.pos.data.local.entities.*
+import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -45,11 +41,14 @@ data class OrderUiState(
 )
 
 class OrderViewModel(
+    private val appDatabase: AppDatabase,
     private val saleDao: SaleDao,
     private val saleItemDao: SaleItemDao,
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
     private val menuItemDao: MenuItemDao,
-    private val ingredientDao: IngredientDao
+    private val ingredientDao: IngredientDao,
+    private val menuRecipeDao: MenuRecipeDao,
+    private val inventoryMovementDao: InventoryMovementDao
 ) : ViewModel() {
 
     val statuses = listOf("All", "preparing", "completed", "canceled")
@@ -61,7 +60,6 @@ class OrderViewModel(
         saleDao.getAllSales(),
         _filterStatus
     ) { allSales, filter ->
-        // Calculate the start of today
         val calendar = Calendar.getInstance()
         calendar.set(Calendar.HOUR_OF_DAY, 0)
         calendar.set(Calendar.MINUTE, 0)
@@ -69,7 +67,6 @@ class OrderViewModel(
         calendar.set(Calendar.MILLISECOND, 0)
         val startOfToday = calendar.timeInMillis
 
-        // Filter by date (only show today's orders)
         val todaySales = allSales.filter { it.createdAt >= startOfToday }
 
         val dbFilter = if (filter == "preparing") "processing" else filter
@@ -110,11 +107,13 @@ class OrderViewModel(
         _filterStatus.value = status
     }
 
-    fun completeOrder(saleId: String) {
+    fun completeOrder(saleId: String, paymentMethod: String? = null) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
             saleDao.updateSale(sale.copy(
                 fulfillmentStatus = "completed",
+                status = "paid",
+                paymentMethod = paymentMethod ?: sale.paymentMethod,
                 finishedAt = System.currentTimeMillis(),
                 lastUpdated = System.currentTimeMillis(),
                 lastSynced = null
@@ -122,17 +121,83 @@ class OrderViewModel(
         }
     }
 
-    fun cancelOrder(saleId: String) {
+    fun cancelOrder(saleId: String, reason: String, hasBeenPrepared: Boolean) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
-            // Here you would also revert inventory if required
-            saleDao.updateSale(sale.copy(
-                fulfillmentStatus = "canceled",
-                status = "voided",
-                finishedAt = System.currentTimeMillis(),
-                lastUpdated = System.currentTimeMillis(),
-                lastSynced = null
-            ))
+            val now = System.currentTimeMillis()
+
+            appDatabase.withTransaction {
+                saleDao.updateSale(sale.copy(
+                    fulfillmentStatus = "canceled",
+                    status = "voided",
+                    cancelReason = reason,
+                    finishedAt = now,
+                    lastUpdated = now,
+                    lastSynced = null
+                ))
+
+                if (!hasBeenPrepared) {
+                    val saleItems = saleDao.getSaleItemsForSale(saleId)
+                    val allRecipes = menuRecipeDao.getAllRecipes().first()
+
+                    saleItems.forEach { item ->
+                        val itemRecipes = allRecipes.filter { it.itemId == item.itemId }
+                        itemRecipes.forEach { recipe ->
+                            val totalRestore = recipe.quantityRequired * item.quantity
+                            ingredientDao.updateStock(recipe.ingredientId, totalRestore, now)
+
+                            inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
+                                movementId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                ingredientId = recipe.ingredientId,
+                                movementType = "restock",
+                                quantity = totalRestore,
+                                referenceId = saleId,
+                                reason = "Order Cancelled (Not Prepared): ${item.itemId}",
+                                createdAt = now,
+                                lastUpdated = now
+                            ))
+                        }
+
+                        val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
+                        customizations.forEach { cust ->
+                            if (cust.action == "extra") {
+                                val extraRecipes = allRecipes.filter { it.itemId == cust.ingredientId }
+                                if (extraRecipes.isNotEmpty()) {
+                                    extraRecipes.forEach { recipe ->
+                                        val totalRestore = (recipe.quantityRequired * cust.quantity) * item.quantity
+                                        ingredientDao.updateStock(recipe.ingredientId, totalRestore, now)
+                                        
+                                        inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
+                                            movementId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                            ingredientId = recipe.ingredientId,
+                                            movementType = "restock",
+                                            quantity = totalRestore,
+                                            referenceId = saleId,
+                                            reason = "Extra Cancelled (Not Prepared): ${cust.description}",
+                                            createdAt = now,
+                                            lastUpdated = now
+                                        ))
+                                    }
+                                } else {
+                                    val totalRestore = cust.quantity * item.quantity
+                                    ingredientDao.updateStock(cust.ingredientId, totalRestore, now)
+                                    
+                                    inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
+                                        movementId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                        ingredientId = cust.ingredientId,
+                                        movementType = "restock",
+                                        quantity = totalRestore,
+                                        referenceId = saleId,
+                                        reason = "Extra Ingredient Cancelled (Not Prepared): ${cust.description}",
+                                        createdAt = now,
+                                        lastUpdated = now
+                                    ))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

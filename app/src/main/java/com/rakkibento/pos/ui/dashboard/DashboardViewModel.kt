@@ -2,15 +2,22 @@ package com.rakkibento.pos.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
+import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.local.dao.SaleDao
 import com.rakkibento.pos.data.local.dao.SaleItemDao
 import com.rakkibento.pos.data.local.dao.MenuItemDao
 import com.rakkibento.pos.data.local.dao.IngredientDao
+import com.rakkibento.pos.data.local.dao.MenuRecipeDao
+import com.rakkibento.pos.data.local.dao.InventoryMovementDao
+import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
 import com.rakkibento.pos.ui.orders.OrderDetails
 import com.rakkibento.pos.ui.orders.OrderItemDetails
 import com.rakkibento.pos.ui.orders.CustomizationDetails
+import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,10 +29,13 @@ data class PopularDish(
 )
 
 class DashboardViewModel(
+    private val appDatabase: AppDatabase,
     private val saleDao: SaleDao,
     private val saleItemDao: SaleItemDao,
     private val menuItemDao: MenuItemDao,
-    private val ingredientDao: IngredientDao
+    private val ingredientDao: IngredientDao,
+    private val menuRecipeDao: MenuRecipeDao,
+    private val inventoryMovementDao: InventoryMovementDao
 ) : ViewModel() {
     private val allSales = saleDao.getAllSales()
 
@@ -77,6 +87,7 @@ class DashboardViewModel(
                 }
                 OrderDetails(sale, itemDetailsList)
             }
+            .sortedBy { it.sale.orderNumber }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val popularDishes: StateFlow<List<PopularDish>> = allSales.map { list ->
@@ -108,28 +119,106 @@ class DashboardViewModel(
             .take(5)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun completeOrder(saleId: String) {
+    fun completeOrder(saleId: String, paymentMethod: String? = null) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
-            saleDao.updateSale(sale.copy(
-                fulfillmentStatus = "completed", 
+            val updatedSale = sale.copy(
+                fulfillmentStatus = "completed",
+                status = "paid",
+                paymentMethod = paymentMethod ?: sale.paymentMethod,
                 finishedAt = System.currentTimeMillis(),
                 lastUpdated = System.currentTimeMillis(),
                 lastSynced = null
-            ))
+            )
+            saleDao.updateSale(updatedSale)
         }
     }
 
-    fun cancelOrder(saleId: String) {
+    fun cancelOrder(saleId: String, reason: String, hasBeenPrepared: Boolean) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
-            saleDao.updateSale(sale.copy(
-                fulfillmentStatus = "canceled", 
-                status = "voided", 
-                finishedAt = System.currentTimeMillis(),
-                lastUpdated = System.currentTimeMillis(),
-                lastSynced = null
-            ))
+            val now = System.currentTimeMillis()
+
+            appDatabase.withTransaction {
+                saleDao.updateSale(sale.copy(
+                    fulfillmentStatus = "canceled",
+                    status = "voided",
+                    cancelReason = reason,
+                    finishedAt = now,
+                    lastUpdated = now,
+                    lastSynced = null
+                ))
+
+                // Revert stock if NOT prepared (if prepared, it's considered waste and we don't restore stock)
+                if (!hasBeenPrepared) {
+                    val saleItems = saleDao.getSaleItemsForSale(saleId)
+                    val allRecipes = menuRecipeDao.getAllRecipes().first()
+
+                    saleItems.forEach { item ->
+                        val itemRecipes = allRecipes.filter { it.itemId == item.itemId }
+                        itemRecipes.forEach { recipe ->
+                            val totalRestore = recipe.quantityRequired * item.quantity
+                            ingredientDao.updateStock(recipe.ingredientId, totalRestore, now)
+
+                            val movementId = FirebaseUUIDGenerator.generateFirestoreId()
+                            val movement = InventoryMovementEntity(
+                                movementId = movementId,
+                                ingredientId = recipe.ingredientId,
+                                movementType = "restock",
+                                quantity = totalRestore,
+                                referenceId = saleId,
+                                reason = "Order Cancelled (Not Prepared): ${item.itemId}",
+                                createdAt = now,
+                                lastUpdated = now
+                            )
+                            inventoryMovementDao.insertOrUpdate(movement)
+                        }
+
+                        // Revert customizations/extras
+                        val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
+                        customizations.forEach { cust ->
+                            if (cust.action == "extra") {
+                                val extraRecipes = allRecipes.filter { it.itemId == cust.ingredientId }
+                                if (extraRecipes.isNotEmpty()) {
+                                    extraRecipes.forEach { recipe ->
+                                        val totalRestore = (recipe.quantityRequired * cust.quantity) * item.quantity
+                                        ingredientDao.updateStock(recipe.ingredientId, totalRestore, now)
+                                        
+                                        inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
+                                            movementId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                            ingredientId = recipe.ingredientId,
+                                            movementType = "restock",
+                                            quantity = totalRestore,
+                                            referenceId = saleId,
+                                            reason = "Extra Cancelled (Not Prepared): ${cust.description}",
+                                            createdAt = now,
+                                            lastUpdated = now
+                                        ))
+                                    }
+                                } else {
+                                    val totalRestore = cust.quantity * item.quantity
+                                    ingredientDao.updateStock(cust.ingredientId, totalRestore, now)
+                                    
+                                    inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
+                                        movementId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                        ingredientId = cust.ingredientId,
+                                        movementType = "restock",
+                                        quantity = totalRestore,
+                                        referenceId = saleId,
+                                        reason = "Extra Ingredient Cancelled (Not Prepared): ${cust.description}",
+                                        createdAt = now,
+                                        lastUpdated = now
+                                    ))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // If prepared, we can log it as waste movement if needed, 
+                    // but the stock was already deducted during confirmOrder.
+                    // Just log the reason for cancellation.
+                }
+            }
         }
     }
 }

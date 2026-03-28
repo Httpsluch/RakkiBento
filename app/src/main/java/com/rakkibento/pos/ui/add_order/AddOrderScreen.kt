@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -80,26 +82,46 @@ fun AddOrderScreen(
     var itemToCustomize by remember { mutableStateOf<MenuItemUiModel?>(null) }
 
     if (showPaymentDialog && orderState.paymentMethod != null) {
-        PaymentDialog(
-            method = orderState.paymentMethod!!,
-            total = viewModel.getTotal(),
-            onDismiss = { showPaymentDialog = false },
-            onConfirm = { received, change ->
-                viewModel.setPaymentDetails(received, change)
+        if (orderState.paymentMethod == PaymentMethod.PAY_LATER) {
+             // For pay later, we confirm directly or we can show a prompt. 
+             // Based on user request, click "Add Order" shows Image 1.
+             // Confirming here to trigger the success/pending dialog logic.
+            LaunchedEffect(Unit) {
                 viewModel.confirmOrder()
                 showPaymentDialog = false
             }
-        )
+        } else {
+            PaymentDialog(
+                method = orderState.paymentMethod!!,
+                total = viewModel.getTotal(),
+                onDismiss = { showPaymentDialog = false },
+                onConfirm = { received, change ->
+                    viewModel.setPaymentDetails(received, change)
+                    viewModel.confirmOrder()
+                    showPaymentDialog = false
+                }
+            )
+        }
     }
 
     if (orderState.isOrderConfirmed && orderState.lastOrderResult != null) {
-        PaymentSuccessDialog(
-            sale = orderState.lastOrderResult!!,
-            onDone = {
-                viewModel.clearOrder()
-                onBack()
-            }
-        )
+        if (orderState.lastOrderResult!!.paymentMethod == PaymentMethod.PAY_LATER.name.lowercase()) {
+            PaymentPendingDialog(
+                sale = orderState.lastOrderResult!!,
+                onDone = {
+                    viewModel.clearOrder()
+                    onBack()
+                }
+            )
+        } else {
+            PaymentSuccessDialog(
+                sale = orderState.lastOrderResult!!,
+                onDone = {
+                    viewModel.clearOrder()
+                    onBack()
+                }
+            )
+        }
     }
 
     if (itemToCustomize != null) {
@@ -288,7 +310,7 @@ fun PaymentSuccessDialog(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 DetailRow(label = "Order ID", value = "#${sale.orderNumber}")
-                DetailRow(label = "Payment Method", value = sale.paymentMethod.uppercase())
+                DetailRow(label = "Payment Method", value = "Cash or QR Code")
                 DetailRow(
                     label = "Payment Time",
                     value = SimpleDateFormat("MM/dd/yyyy hh:mm a", Locale.getDefault()).format(Date(sale.createdAt))
@@ -297,7 +319,82 @@ fun PaymentSuccessDialog(
                 Spacer(modifier = Modifier.height(32.dp))
 
                 Button(
-                    onClick = onDone, // Returns to dashboard for now
+                    onClick = onDone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                    shape = RoundedCornerShape(25.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Print Ticket",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PaymentPendingDialog(
+    sale: SaleEntity,
+    onDone: () -> Unit
+) {
+    Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
+        Card(
+            modifier = Modifier.width(400.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Circular arrow icon as seen in Image 1
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .background(Color(0xFFfca168).copy(alpha = 0.2f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        tint = Color(0xFFfca168),
+                        modifier = Modifier.size(70.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Payment Pending",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.Black
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(24.dp))
+
+                DetailRow(label = "Order ID", value = "#${sale.orderNumber}")
+                DetailRow(
+                    label = "Payment Time",
+                    value = SimpleDateFormat("MM/dd/yyyy hh:mm a", Locale.getDefault()).format(Date(sale.createdAt))
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Button(
+                    onClick = onDone,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
@@ -360,7 +457,7 @@ fun CustomizationDialog(
         val relevantIngredients = allIngredientOptions.filter { it.entity.firebaseId in itemIngredientIds }
 
         (extraMenuItems + relevantIngredients)
-            .filter { it.entity.firebaseId != itemModel.entity.firebaseId }
+            .filter { it.entity.firebaseId != itemModel.entity.firebaseId && !it.entity.name.lowercase().contains("chowfan") }
             .distinctBy { it.entity.name.lowercase().trim() }
     }
 
@@ -669,9 +766,6 @@ fun PaymentDialog(
                         fontSize = 20.sp,
                         color = Color.Black
                     )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = Color.Black)
-                    }
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(top = 0.dp, bottom = 8.dp), thickness = 2.dp, color = Color(0xFFe6e7e2))
@@ -679,79 +773,100 @@ fun PaymentDialog(
                 Column(
                     modifier = Modifier.padding(horizontal = 32.dp)
                 ){
-                    Text("Cash Tendered", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 18.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (method == PaymentMethod.CASH) {
+                        Text("Cash Tendered", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 18.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                    // Using BasicTextField for custom 40dp height without clipping
-                    BasicTextField(
-                        value = cashTendered,
-                        onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) cashTendered = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
-                        textStyle = TextStyle(
-                            fontSize = 16.sp,
-                            color = Color.Black,
-                            textAlign = TextAlign.Start
-                        ),
-                        cursorBrush = SolidColor(Color.Black),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        decorationBox = { innerTextField ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (cashTendered.isEmpty()) {
-                                    Text(
-                                        text = "Enter amount",
-                                        color = Color.Gray,
-                                        fontSize = 14.sp
-                                    )
+                        BasicTextField(
+                            value = cashTendered,
+                            onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) cashTendered = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
+                            textStyle = TextStyle(
+                                fontSize = 16.sp,
+                                color = Color.Black,
+                                textAlign = TextAlign.Start
+                            ),
+                            cursorBrush = SolidColor(Color.Black),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (cashTendered.isEmpty()) {
+                                        Text(
+                                            text = "Enter amount",
+                                            color = Color.Gray,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                    innerTextField()
                                 }
-                                innerTextField()
                             }
-                        }
-                    )
+                        )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
+                    } else {
+                         // E-Wallet layout (Image 3)
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Total", color = Color.Black)
                         Text("₱${String.format(Locale.getDefault(), "%.2f", total)}", fontWeight = FontWeight.Bold, color = Color.Black)
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Change", color = Color.Black)
-                        Text(
-                            text = if (change != null) "₱${String.format(Locale.getDefault(), "%.2f", change)}" else "---",
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black
-                        )
+                    if (method == PaymentMethod.CASH) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Change", color = Color.Black)
+                            Text(
+                                text = if (change != null) "₱${String.format(Locale.getDefault(), "%.2f", change)}" else "---",
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    Button(
-                        onClick = {
-                            val received = cashTendered.toDoubleOrNull() ?: 0.0
-                            if (received >= total) {
-                                onConfirm(received, received - total)
-                            }
-                        },
-                        modifier = Modifier.width(150.dp).height(40.dp).align(Alignment.CenterHorizontally),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF751F),
-                            contentColor = Color.White,
-                            disabledContainerColor = Color(0xFFfca168),
-                        ),
-                        shape = RoundedCornerShape(25.dp),
-                        enabled = change != null
-                    ) {
-                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        Button(
+                            onClick = onDismiss,
+                            modifier = Modifier.width(120.dp).height(40.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
+                            Text("Cancel", color = Color(0xFF555555), fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Button(
+                            onClick = {
+                                if (method == PaymentMethod.CASH) {
+                                    val received = cashTendered.toDoubleOrNull() ?: 0.0
+                                    if (received >= total) {
+                                        onConfirm(received, received - total)
+                                    }
+                                } else {
+                                    onConfirm(total, 0.0)
+                                }
+                            },
+                            modifier = Modifier.width(120.dp).height(40.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFF751F),
+                                contentColor = Color.White,
+                                disabledContainerColor = Color(0xFFfca168),
+                            ),
+                            shape = RoundedCornerShape(25.dp),
+                            enabled = method != PaymentMethod.CASH || change != null
+                        ) {
+                            Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -833,12 +948,12 @@ fun OrderSummarySection(
             Text("Payment Method", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
             Spacer(modifier = Modifier.height(4.dp))
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PaymentMethodCard(
                     label = "Cash",
                     icon = Icons.Default.Payments,
                     isSelected = orderState.paymentMethod == PaymentMethod.CASH,
-                    modifier = Modifier.weight(1f).height(70.dp),
+                    modifier = Modifier.weight(1f).height(65.dp),
                     enabled = hasItems,
                     onClick = { onPaymentMethodSelect(PaymentMethod.CASH) }
                 )
@@ -846,9 +961,17 @@ fun OrderSummarySection(
                     label = "E-Wallet",
                     icon = Icons.Default.AccountBalanceWallet,
                     isSelected = orderState.paymentMethod == PaymentMethod.E_WALLET,
-                    modifier = Modifier.weight(1f).height(70.dp),
+                    modifier = Modifier.weight(1f).height(65.dp),
                     enabled = hasItems,
                     onClick =  { onPaymentMethodSelect(PaymentMethod.E_WALLET) }
+                )
+                PaymentMethodCard(
+                    label = "Pay Later",
+                    icon = Icons.Default.Schedule,
+                    isSelected = orderState.paymentMethod == PaymentMethod.PAY_LATER,
+                    modifier = Modifier.weight(1f).height(65.dp),
+                    enabled = hasItems,
+                    onClick = { onPaymentMethodSelect(PaymentMethod.PAY_LATER) }
                 )
             }
 
@@ -865,7 +988,7 @@ fun OrderSummarySection(
                 shape = RoundedCornerShape(28.dp),
                 enabled = hasItems && orderState.paymentMethod != null
             ) {
-                Text("Proceed to Payment", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color.White)
+                Text("Add Order", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color.White)
             }
         }
     }
@@ -898,7 +1021,6 @@ fun PaymentMethodCard(
 ) {
     Card(
         modifier = modifier
-            .height(80.dp)
             .let { if (enabled) it.clickable { onClick() } else it },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(

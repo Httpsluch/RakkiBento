@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rakkibento.pos.R
@@ -68,7 +67,6 @@ fun DashboardScreen(
                     .fillMaxSize()
                     .background(Color.White)
             ) {
-                // 1. Sidebar - Independent scrolling, hidden on mobile
                 if (!isMobile) {
                     Sidebar(
                         modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
@@ -82,20 +80,17 @@ fun DashboardScreen(
                     )
                 }
 
-                // 2. Main Content
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color(0xFFf3f4f0))
                         .padding(horizontal = if (isMobile) 12.dp else 10.dp, vertical = 10.dp)
                 ) {
-                    // Shared scrollable area for summary, orders, dishes, and date
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                     ) {
-                        // Summary Cards Grid - Responsive
                         SummaryCardsGrid(
                             preparing = preparingCount,
                             completed = completedCount,
@@ -108,7 +103,6 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         if (isCompact) {
-                            // Stacked layout for smaller screens
                             CurrentOrdersSection(
                                 orders = processingOrders,
                                 onOrderClick = { selectedOrder = it },
@@ -126,12 +120,10 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.height(24.dp))
                             DateCard()
                         } else {
-                            // Side-by-side layout for large screens
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(20.dp)
                             ) {
-                                // Middle Section
                                 CurrentOrdersSection(
                                     orders = processingOrders,
                                     onOrderClick = { selectedOrder = it },
@@ -140,7 +132,6 @@ fun DashboardScreen(
                                         .height(420.dp)
                                 )
 
-                                // Right Section
                                 Column(modifier = Modifier.weight(1.1f)) {
                                     PopularDishesSection(
                                         popularDishes = popularDishes,
@@ -163,12 +154,12 @@ fun DashboardScreen(
         OrderDetailsDialog(
             order = selectedOrder!!,
             onDismiss = { selectedOrder = null },
-            onComplete = {
-                viewModel.completeOrder(it)
+            onComplete = { saleId, paymentMethod ->
+                viewModel.completeOrder(saleId, paymentMethod)
                 selectedOrder = null
             },
-            onCancel = {
-                viewModel.cancelOrder(it)
+            onCancel = { saleId, reason, prepared ->
+                viewModel.cancelOrder(saleId, reason, prepared)
                 selectedOrder = null
             }
         )
@@ -267,7 +258,6 @@ fun CurrentOrdersSection(
                     )
                 }
             } else {
-                // Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -275,11 +265,11 @@ fun CurrentOrdersSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f), color = Color.Gray, fontSize = 14.sp)
-                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.2f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Text("Payment", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp)
+                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.5f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Start)
+                    Text("Price", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
                     Text("Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Text("Price", fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.9f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.End)
+                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.End)
                     Spacer(modifier = Modifier.width(24.dp)) 
                 }
                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
@@ -452,9 +442,10 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
     val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
     val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->
         val totalQty = items.sumOf { it.item.quantity }.toInt()
-        "${totalQty}x $name"
+        "${totalQty} $name"
     }
     val dateFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    val isPaid = order.sale.status.lowercase() == "paid"
 
     Row(
         modifier = Modifier
@@ -464,30 +455,24 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "#${order.sale.orderNumber}",
+            text = "#${order.sale.orderNumber.toString().padStart(2, '0')}",
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
             color = Color.Black,
             fontSize = 14.sp,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Start
         )
         Text(
             text = orderSummary,
-            modifier = Modifier.weight(2f),
+            modifier = Modifier.weight(2.5f),
             color = Color.Black,
             fontSize = 14.sp,
             lineHeight = 16.sp,
             textAlign = TextAlign.Start
         )
-
-        val displayPaymentMethod = when (order.sale.paymentMethod.lowercase()) {
-            "e_wallet" -> "E-Wallet"
-            else -> order.sale.paymentMethod.replaceFirstChar { it.uppercase() }
-        }
-
         Text(
-            text = displayPaymentMethod,
-            modifier = Modifier.weight(0.9f),
+            text = "₱${order.sale.totalAmount.toInt()}",
+            modifier = Modifier.weight(1f),
             color = Color.Black,
             textAlign = TextAlign.Center,
             fontSize = 14.sp
@@ -499,15 +484,25 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
             textAlign = TextAlign.Center,
             fontSize = 14.sp
         )
-        Text(
-            text = "₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}",
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.weight(0.9f),
-            color = Color.Black,
-            textAlign = TextAlign.End,
-            fontSize = 14.sp
-        )
-        Spacer(modifier = Modifier.width(4.dp))
+        
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Surface(
+                color = if (isPaid) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.width(70.dp)
+            ) {
+                Text(
+                    text = if (isPaid) "Paid" else "Unpaid",
+                    color = if (isPaid) Color(0xFF4CAF50) else Color(0xFFE53935),
+                    textAlign = TextAlign.Center,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
         Icon(
             Icons.AutoMirrored.Filled.ArrowForwardIos,
             contentDescription = null,

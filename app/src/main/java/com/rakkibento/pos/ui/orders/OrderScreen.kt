@@ -2,28 +2,38 @@ package com.rakkibento.pos.ui.orders
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.rakkibento.pos.R
+import com.rakkibento.pos.ui.add_order.PaymentMethod
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -43,7 +53,6 @@ fun OrderScreen(
     val uiState by viewModel.uiState.collectAsState()
     var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
 
-    // Always reset to "All" status when this screen is opened
     LaunchedEffect(Unit) {
         viewModel.setFilterStatus("All")
     }
@@ -106,7 +115,6 @@ fun OrderScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            // Header Row
                             Surface(
                                 color = Color(0xFFf3f4f0),
                                 shape = RoundedCornerShape(24.dp),
@@ -118,9 +126,14 @@ fun OrderScreen(
                                 ) {
                                     Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Start, color = Color.Black)
                                     Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f), textAlign = TextAlign.Start, color = Color.Black)
-                                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Order Total", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Date & Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.Black)
+                                    
+                                    if (uiState.filterStatus == "canceled") {
+                                        Text("Reason", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black)
+                                    }
+                                    
+                                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Order Total", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Date & Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.8f), textAlign = TextAlign.End, color = Color.Black)
                                 }
                             }
 
@@ -129,14 +142,8 @@ fun OrderScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    val emptyMessage = when (uiState.filterStatus) {
-                                        "preparing" -> "No current preparing orders today"
-                                        "completed" -> "No completed orders today"
-                                        "canceled" -> "No canceled orders today"
-                                        else -> "No current orders today"
-                                    }
                                     Text(
-                                        text = emptyMessage,
+                                        text = "No current orders today",
                                         color = Color.Gray,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Medium
@@ -147,6 +154,7 @@ fun OrderScreen(
                                     items(uiState.orders) { order ->
                                         OrderRow(
                                             order = order,
+                                            filterStatus = uiState.filterStatus,
                                             onClick = { selectedOrder = order }
                                         )
                                         HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
@@ -164,135 +172,260 @@ fun OrderScreen(
         OrderDetailsDialog(
             order = selectedOrder!!,
             onDismiss = { selectedOrder = null },
-            onComplete = {
-                viewModel.completeOrder(it)
+            onComplete = { saleId, method ->
+                viewModel.completeOrder(saleId, method)
                 selectedOrder = null
             },
-            onCancel = {
-                viewModel.cancelOrder(it)
+            onCancel = { saleId, reason, prepared ->
+                viewModel.cancelOrder(saleId, reason, prepared)
                 selectedOrder = null
             }
         )
     }
 }
 
+enum class DialogState { SUMMARY, COMPLETE, CANCEL }
+
 @Composable
 fun OrderDetailsDialog(
     order: OrderDetails,
     onDismiss: () -> Unit,
-    onComplete: (String) -> Unit,
-    onCancel: (String) -> Unit
+    onComplete: (String, String?) -> Unit,
+    onCancel: (String, String, Boolean) -> Unit
 ) {
+    var dialogState by remember { mutableStateOf(DialogState.SUMMARY) }
+
+    when (dialogState) {
+        DialogState.SUMMARY -> {
+            Dialog(onDismissRequest = onDismiss) {
+                Card(
+                    modifier = Modifier.width(450.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Text(
+                            text = "Order #${order.sale.orderNumber} Summary",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
+
+                        Column(modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                            order.items.forEach { itemDetail ->
+                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${itemDetail.item.quantity.toInt()}x ${itemDetail.menuItem?.name ?: "Unknown"}",
+                                            color = Color.Black,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "₱${String.format(Locale.getDefault(), "%.2f", itemDetail.item.subtotal)}",
+                                            color = Color.Black,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    
+                                    // Customizations Indented
+                                    Column(modifier = Modifier.padding(start = 24.dp)) {
+                                        itemDetail.customizations.forEach { cust ->
+                                            val text = when (cust.entity.action) {
+                                                "sauce" -> cust.menuItem?.name ?: cust.entity.description ?: "Unknown Sauce"
+                                                "rice" -> if (cust.entity.description?.contains("Plain", true) == true) null else cust.entity.description
+                                                "extra" -> "${cust.entity.quantity.toInt()} ${cust.entity.description ?: "Extra"}"
+                                                else -> cust.entity.description
+                                            }
+                                            if (text != null) {
+                                                Text(text = text, fontSize = 14.sp, color = Color.DarkGray)
+                                            }
+                                        }
+                                        
+                                        if (!itemDetail.item.notes.isNullOrBlank()) {
+                                            Text(
+                                                text = "Note: ${itemDetail.item.notes}",
+                                                fontSize = 14.sp,
+                                                color = Color(0xFFFF751F),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Total", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
+                            Text("₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
+                        }
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(
+                                onClick = onDismiss,
+                                modifier = Modifier.weight(1f).height(45.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                                shape = RoundedCornerShape(25.dp)
+                            ) {
+                                Text("Back", color = Color(0xFF555555), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                            
+                            if (order.sale.fulfillmentStatus.lowercase() == "processing") {
+                                Button(
+                                    onClick = { dialogState = DialogState.CANCEL },
+                                    modifier = Modifier.weight(1f).height(45.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFE21A22),
+                                        disabledContainerColor = Color(0xFFD9D9D9),
+                                        disabledContentColor = Color(0xFF555555),
+                                    ),
+                                    shape = RoundedCornerShape(25.dp),
+                                    enabled = true // Always shown, but logic handles actual cancellation
+                                ) {
+                                    Text("Cancel", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = {
+                                        if (order.sale.status.lowercase() == "paid") {
+                                            onComplete(order.sale.saleId, null)
+                                        } else {
+                                            dialogState = DialogState.COMPLETE
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).height(45.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7ED957)),
+                                    shape = RoundedCornerShape(25.dp)
+                                ) {
+                                    Text("Complete", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        DialogState.COMPLETE -> {
+            CompleteOrderDialog(
+                total = order.sale.totalAmount,
+                onDismiss = { dialogState = DialogState.SUMMARY },
+                onConfirm = { method -> onComplete(order.sale.saleId, method) }
+            )
+        }
+        DialogState.CANCEL -> {
+            CancelOrderDialog(
+                onDismiss = { dialogState = DialogState.SUMMARY },
+                onConfirm = { reason, prepared -> onCancel(order.sale.saleId, reason, prepared) }
+            )
+        }
+    }
+}
+
+@Composable
+fun CompleteOrderDialog(
+    total: Double,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var selectedMethod by remember { mutableStateOf("Cash") }
+    var methodExpanded by remember { mutableStateOf(false) }
+    var cashTendered by remember { mutableStateOf("") }
+    
+    val change = remember(cashTendered, total) {
+        val tendered = cashTendered.toDoubleOrNull() ?: 0.0
+        if (tendered >= total) tendered - total else null
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth(0.8f)
-                .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.width(400.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Order #${order.sale.orderNumber}",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.Black
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black)
-                    }
-                }
+                Text("Complete Order", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
 
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Items",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    order.items.forEach { itemDetail ->
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            Text(
-                                text = "${itemDetail.item.quantity.toInt()}x ${itemDetail.menuItem?.name ?: "Unknown"}",
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.Black,
-                                fontSize = 16.sp
-                            )
-                            
-                            // Customizations
-                            itemDetail.customizations.forEach { customization ->
-                                val text = when (customization.entity.action) {
-                                    "sauce" -> "  - ${customization.menuItem?.name ?: customization.entity.description ?: "Unknown Sauce"}"
-                                    "rice" -> if (customization.entity.description?.contains("Plain", true) == true) null 
-                                              else "  - ${customization.entity.description}"
-                                    "extra" -> "  - Extra ${customization.entity.description ?: "Item"} (x${customization.entity.quantity.toInt()})"
-                                    "tag" -> "  - [${customization.entity.description?.uppercase()}]"
-                                    "remove" -> "  - No ${customization.ingredient?.name ?: customization.entity.ingredientId}"
-                                    else -> "  - ${customization.entity.description ?: customization.entity.ingredientId}"
-                                }
-                                
-                                if (text != null) {
-                                    Text(
-                                        text = text,
-                                        fontSize = 14.sp,
-                                        color = Color.Gray
-                                    )
-                                }
-                            }
-
-                            // Item Notes
-                            if (!itemDetail.item.notes.isNullOrBlank()) {
-                                Text(
-                                    text = "  Note: ${itemDetail.item.notes}",
-                                    fontSize = 14.sp,
-                                    color = Color(0xFFFF751F),
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (order.sale.fulfillmentStatus.lowercase() == "processing") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Text("Payment Method", fontWeight = FontWeight.Bold, color = Color.Black)
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth().clickable { methodExpanded = true },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                        border = BorderStroke(0.dp, Color.Transparent)
                     ) {
-                        Button(
-                            onClick = { onCancel(order.sale.saleId) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF44336)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("CANCEL ORDER", fontWeight = FontWeight.Bold, color = Color.White)
+                        Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = selectedMethod, color = Color.Black)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
                         }
+                    }
+                    DropdownMenu(expanded = methodExpanded, onDismissRequest = { methodExpanded = false }, modifier = Modifier.background(Color.White)) {
+                        listOf("Cash", "E-Wallet").forEach { method ->
+                            DropdownMenuItem(text = { Text(method, color = Color.Black) }, onClick = { selectedMethod = method; methodExpanded = false })
+                        }
+                    }
+                }
 
-                        Button(
-                            onClick = { onComplete(order.sale.saleId) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("COMPLETE ORDER", fontWeight = FontWeight.Bold, color = Color.White)
+                if (selectedMethod == "Cash") {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("Cash Tendered", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    BasicTextField(
+                        value = cashTendered,
+                        onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) cashTendered = it },
+                        modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
+                        textStyle = TextStyle(fontSize = 16.sp, color = Color.Black),
+                        cursorBrush = SolidColor(Color.Black),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        decorationBox = { innerTextField ->
+                            Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                                if (cashTendered.isEmpty()) Text("0.00", color = Color.Gray)
+                                innerTextField()
+                            }
                         }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Total", color = Color.Black)
+                    Text("₱${String.format(Locale.getDefault(), "%.2f", total)}", fontWeight = FontWeight.Bold, color = Color.Black)
+                }
+                if (selectedMethod == "Cash") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Change", color = Color.Black)
+                        Text(text = if (change != null) "₱${String.format(Locale.getDefault(), "%.2f", change)}" else "---", fontWeight = FontWeight.Bold, color = Color.Black)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(onClick = onDismiss, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)), shape = RoundedCornerShape(25.dp)) {
+                        Text("Cancel", color = Color(0xFF555555), fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = { onConfirm(if (selectedMethod == "Cash") PaymentMethod.CASH.name.lowercase() else PaymentMethod.E_WALLET.name.lowercase()) },
+                        modifier = Modifier.weight(1f).height(45.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFF751F),
+                            disabledContainerColor = Color(0xFFD9D9D9),
+                            disabledContentColor = Color(0xFF555555)
+                        ),
+                        shape = RoundedCornerShape(25.dp),
+                        enabled = selectedMethod != "Cash" || change != null
+                    ) {
+                        Text("Confirm", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -301,43 +434,148 @@ fun OrderDetailsDialog(
 }
 
 @Composable
-fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
-    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-    val isProcessing = order.sale.fulfillmentStatus.lowercase() == "processing"
+fun CancelOrderDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String, Boolean) -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var selectedReason by remember { mutableStateOf("Input Error") }
+    var reasonExpanded by remember { mutableStateOf(false) }
+    var otherReason by remember { mutableStateOf("") }
+    var hasBeenPrepared by remember { mutableStateOf<Boolean?>(null) }
     
-    // logic: Show finishedAt if completed or canceled, otherwise show createdAt
-    val displayTimestamp = if (order.sale.fulfillmentStatus.lowercase() in listOf("completed", "canceled")) {
-        order.sale.finishedAt ?: order.sale.createdAt
-    } else {
-        order.sale.createdAt
-    }
+    val reasons = listOf("Input Error", "Duplicate Order", "Testing/Training", "Changed Mind", "Insufficient Funds", "Wait Time", "Others")
 
-    // Aggregate items by name, combining quantities even if they have different notes/customizations
-    val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.width(400.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text("Cancel Order", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
+
+                Text("Manager PIN Required", fontWeight = FontWeight.Bold, color = Color.Black)
+                Spacer(modifier = Modifier.height(4.dp))
+                BasicTextField(
+                    value = pin,
+                    onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pin = it },
+                    modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
+                    textStyle = TextStyle(fontSize = 16.sp, color = Color.Black),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    decorationBox = { innerTextField ->
+                        Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                            if (pin.isEmpty()) Text("****", color = Color.Gray)
+                            innerTextField()
+                        }
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Reason", fontWeight = FontWeight.Bold, color = Color.Black)
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth().clickable { reasonExpanded = true },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                        border = BorderStroke(0.dp, Color.Transparent)
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = selectedReason, color = Color.Black)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
+                        }
+                    }
+                    DropdownMenu(expanded = reasonExpanded, onDismissRequest = { reasonExpanded = false }, modifier = Modifier.background(Color.White)) {
+                        reasons.forEach { r ->
+                            DropdownMenuItem(text = { Text(r, color = Color.Black) }, onClick = { selectedReason = r; reasonExpanded = false })
+                        }
+                    }
+                }
+
+                if (selectedReason == "Others") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    BasicTextField(
+                        value = otherReason,
+                        onValueChange = { otherReason = it },
+                        modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
+                        textStyle = TextStyle(fontSize = 14.sp, color = Color.Black),
+                        decorationBox = { innerTextField ->
+                            Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                                if (otherReason.isEmpty()) Text("Specify reason...", color = Color.Gray)
+                                innerTextField()
+                            }
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Has order been prepared?", fontWeight = FontWeight.Bold, color = Color.Black)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = hasBeenPrepared == true, onClick = { hasBeenPrepared = true })
+                    Text("Yes", color = Color.Black)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    RadioButton(selected = hasBeenPrepared == false, onClick = { hasBeenPrepared = false })
+                    Text("No", color = Color.Black)
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(onClick = onDismiss, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)), shape = RoundedCornerShape(25.dp)) {
+                        Text("Close", color = Color(0xFF555555), fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            val finalReason = if (selectedReason == "Others") otherReason else selectedReason
+                            onConfirm(finalReason, hasBeenPrepared ?: false)
+                        },
+                        modifier = Modifier.weight(1f).height(45.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFE21A22),
+                            disabledContainerColor = Color(0xFFD9D9D9),
+                            disabledContentColor = Color(0xFF555555)
+                        ),
+                        shape = RoundedCornerShape(25.dp),
+                        enabled = pin == "1234" && hasBeenPrepared != null && (selectedReason != "Others" || otherReason.isNotBlank())
+                    ) {
+                        Text("Cancel", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
+    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
     
+    val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
     val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->
         val totalQty = items.sumOf { it.item.quantity }.toInt()
-        "${totalQty}x $name"
+        "${totalQty} ${name}"
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .let { if (isProcessing) it.clickable { onClick() } else it }
+            .clickable { onClick() }
             .padding(vertical = 16.dp, horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         // Order No.
         Text(
-            text = "#${order.sale.orderNumber}",
+            text = "#${order.sale.orderNumber.toString().padStart(2, '0')}",
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Start,
             fontWeight = FontWeight.Bold,
             color = Color.Black
         )
 
-        // Order Summary (Aggregated by Name)
+        // Order Summary
         Column(modifier = Modifier.weight(2f)) {
             Text(
                 text = orderSummary,
@@ -346,10 +584,21 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
                 style = TextStyle(lineHeight = 18.sp)
             )
         }
+        
+        // Reason (only for canceled)
+        if (filterStatus == "canceled") {
+            Text(
+                text = order.sale.cancelReason ?: "---",
+                modifier = Modifier.weight(1.5f),
+                textAlign = TextAlign.Center,
+                color = Color.Black,
+                fontSize = 14.sp
+            )
+        }
 
-        // Status
+        // Fulfillment Status
         Box(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(if (filterStatus == "canceled") 1.2f else 1.2f),
             contentAlignment = Alignment.Center
         ) {
             val (statusText, statusColor) = when (order.sale.fulfillmentStatus.lowercase()) {
@@ -375,7 +624,7 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
         // Order Total
         Text(
             text = "₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}",
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1.2f),
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
             color = Color.Black
@@ -383,8 +632,8 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
 
         // Date & Time
         Text(
-            text = dateFormat.format(Date(displayTimestamp)),
-            modifier = Modifier.weight(1.5f),
+            text = dateFormat.format(Date(order.sale.createdAt)),
+            modifier = Modifier.weight(1.8f),
             textAlign = TextAlign.End,
             fontSize = 14.sp,
             color = Color.Black

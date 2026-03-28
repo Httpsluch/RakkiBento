@@ -19,6 +19,7 @@ data class SaleEntity(
     @ColumnInfo(name = "service_type") val serviceType: String = "dine_in",
     @ColumnInfo(name = "status") val status: String, 
     @ColumnInfo(name = "fulfillment_status") val fulfillmentStatus: String = "processing",
+    @ColumnInfo(name = "cancel_reason") val cancelReason: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
     @ColumnInfo(name = "user_id") val userId: String,
