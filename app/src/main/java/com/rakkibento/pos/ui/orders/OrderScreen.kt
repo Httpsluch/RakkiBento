@@ -238,12 +238,12 @@ fun OrderDetailsDialog(
                             // Customizations
                             itemDetail.customizations.forEach { customization ->
                                 val text = when (customization.entity.action) {
-                                    "sauce" -> "  - ${customization.menuItem?.name ?: customization.entity.description ?: "Sauce"}"
+                                    "sauce" -> "  - ${customization.menuItem?.name ?: customization.entity.description ?: "Unknown Sauce"}"
                                     "rice" -> if (customization.entity.description?.contains("Plain", true) == true) null 
                                               else "  - ${customization.entity.description}"
                                     "extra" -> "  - Extra ${customization.entity.description ?: "Item"} (x${customization.entity.quantity.toInt()})"
                                     "tag" -> "  - [${customization.entity.description?.uppercase()}]"
-                                    "remove" -> "  - No ${customization.ingredient?.name ?: customization.entity.description ?: customization.entity.ingredientId}"
+                                    "remove" -> "  - No ${customization.ingredient?.name ?: customization.entity.ingredientId}"
                                     else -> "  - ${customization.entity.description ?: customization.entity.ingredientId}"
                                 }
                                 

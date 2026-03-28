@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.rakkibento.pos.R
-import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.SaleEntity
 import com.rakkibento.pos.data.local.entities.StockStatus
@@ -65,7 +64,8 @@ fun AddOrderScreen(
     val menuItems by viewModel.menuItems.collectAsState()
     val orderState by viewModel.orderUiState.collectAsState()
     val sauces by viewModel.sauces.collectAsState()
-    val extraOptions by viewModel.extraMenuItems.collectAsState()
+    val extraMenuItems by viewModel.extraMenuItems.collectAsState()
+    val allIngredientOptions by viewModel.ingredientUiModels.collectAsState()
 
     LaunchedEffect(userId) {
         viewModel.setUserId(userId)
@@ -105,8 +105,15 @@ fun AddOrderScreen(
         CustomizationDialog(
             itemModel = itemToCustomize!!,
             sauceOptions = sauces,
-            extraOptions = extraOptions,
-            onDismiss = { itemToCustomize = null },
+            extraMenuItems = extraMenuItems,
+            allIngredientOptions = allIngredientOptions,
+            onDismiss = { 
+                viewModel.cancelCustomizing()
+                itemToCustomize = null 
+            },
+            onUpdateExtras = { extras ->
+                viewModel.updatePendingExtras(extras)
+            },
             onConfirm = { rice, sauceId, extras, notes ->
                 viewModel.addItem(
                     item = itemToCustomize!!.entity,
@@ -211,6 +218,7 @@ fun AddOrderScreen(
                             isCustomizable = isCustomizable,
                             onCustomize = {
                                 if (isCustomizable) {
+                                    viewModel.startCustomizing(itemModel.entity)
                                     itemToCustomize = itemModel
                                 } else {
                                     viewModel.addItem(itemModel.entity)
@@ -326,9 +334,11 @@ fun DetailRow(label: String, value: String) {
 @Composable
 fun CustomizationDialog(
     itemModel: MenuItemUiModel,
-    sauceOptions: List<MenuItemEntity>,
-    extraOptions: List<MenuItemEntity>,
+    sauceOptions: List<MenuItemUiModel>,
+    extraMenuItems: List<MenuItemUiModel>,
+    allIngredientOptions: List<MenuItemUiModel>,
     onDismiss: () -> Unit,
+    onUpdateExtras: (List<ExtraItem>) -> Unit,
     onConfirm: (RiceOption, String?, List<ExtraItem>, String?) -> Unit
 ) {
     var selectedSauceId by remember { mutableStateOf<String?>(null) }
@@ -343,14 +353,13 @@ fun CustomizationDialog(
 
     var notes by remember { mutableStateOf("") }
 
-    val filteredExtraOptions = remember(extraOptions, itemModel.entity) {
-        val filtered = extraOptions.filter { !it.name.contains("Chowfan", ignoreCase = true) }
-        // Ensure current item is added as an option if not already there
-        if (filtered.none { it.firebaseId == itemModel.entity.firebaseId }) {
-            listOf(itemModel.entity) + filtered
-        } else {
-            filtered
-        }
+    val filteredExtraOptions = remember(extraMenuItems, allIngredientOptions, itemModel.entity, itemModel.ingredients) {
+        val itemIngredientIds = itemModel.ingredients.map { it.firebaseId }.toSet()
+        val relevantIngredients = allIngredientOptions.filter { it.entity.firebaseId in itemIngredientIds }
+
+        (extraMenuItems + relevantIngredients)
+            .filter { it.entity.firebaseId != itemModel.entity.firebaseId }
+            .distinctBy { it.entity.name.lowercase().trim() }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -387,7 +396,7 @@ fun CustomizationDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = sauceOptions.find { it.firebaseId == selectedSauceId }?.name ?: "None",
+                                    text = sauceOptions.find { it.entity.firebaseId == selectedSauceId }?.entity?.name ?: "None",
                                     color = Color.Black,
                                     fontSize = 14.sp
                                 )
@@ -400,8 +409,26 @@ fun CustomizationDialog(
                             modifier = Modifier.background(Color.White)
                         ) {
                             DropdownMenuItem(text = { Text("None", color = Color.Black) }, onClick = { selectedSauceId = null; sauceExpanded = false })
-                            sauceOptions.forEach { sauce ->
-                                DropdownMenuItem(text = { Text(sauce.name, color = Color.Black) }, onClick = { selectedSauceId = sauce.firebaseId; sauceExpanded = false })
+                            sauceOptions.forEach { sauceModel ->
+                                val isOutOfStock = sauceModel.stockStatus == StockStatus.NO_STOCK
+                                DropdownMenuItem(
+                                    text = { 
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(sauceModel.entity.name, color = if (isOutOfStock) Color.Gray else Color.Black)
+                                            if (isOutOfStock) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("(No Stock)", color = Color.Red, fontSize = 12.sp)
+                                            }
+                                        }
+                                    }, 
+                                    onClick = { 
+                                        if (!isOutOfStock) {
+                                            selectedSauceId = sauceModel.entity.firebaseId
+                                            sauceExpanded = false 
+                                        }
+                                    },
+                                    enabled = !isOutOfStock
+                                )
                             }
                         }
                     }
@@ -453,7 +480,10 @@ fun CustomizationDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp), 
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = { selectedExtras.removeAt(index) }, modifier = Modifier.size(24.dp)) {
+                            IconButton(onClick = { 
+                                selectedExtras.removeAt(index)
+                                onUpdateExtras(selectedExtras.toList())
+                            }, modifier = Modifier.size(24.dp)) {
                                 Icon(Icons.Default.Remove, contentDescription = "Remove Extra", tint = Color.Red)
                             }
                             Box(modifier = Modifier.weight(1f)) {
@@ -474,9 +504,17 @@ fun CustomizationDialog(
                             }
                             BasicTextField(
                                 value = if (extra.quantity == 0) "" else extra.quantity.toString(),
-                                onValueChange = { qty -> 
-                                    if (qty.isEmpty() || qty.all { it.isDigit() }) {
-                                        selectedExtras[index] = extra.copy(quantity = qty.toIntOrNull() ?: 0)
+                                onValueChange = { input -> 
+                                    if (input.isEmpty() || input.all { it.isDigit() }) {
+                                        val liveModel = filteredExtraOptions.find { it.entity.firebaseId == extra.menuItemId }
+                                        val available = liveModel?.availableQuantity ?: 0
+                                        
+                                        val rawQty = input.toIntOrNull() ?: 0
+                                        // Fix: Allow current quantity + whatever is left in global remaining stock
+                                        val clampedQty = rawQty.coerceIn(0, extra.quantity + available)
+                                        
+                                        selectedExtras[index] = extra.copy(quantity = clampedQty)
+                                        onUpdateExtras(selectedExtras.toList())
                                     }
                                 },
                                 modifier = Modifier.width(60.dp).height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
@@ -494,28 +532,49 @@ fun CustomizationDialog(
                         onDismissRequest = { extraExpanded = false },
                         modifier = Modifier.background(Color.White)
                     ) {
-                        filteredExtraOptions.forEach { opt ->
+                        filteredExtraOptions.forEach { optModel ->
+                            val isOutOfStock = optModel.stockStatus == StockStatus.NO_STOCK
                             DropdownMenuItem(
-                                text = { Text(opt.name, color = Color.Black) },
-                                onClick = {
-                                    extraToSelectIndex?.let { idx ->
-                                        selectedExtras[idx] = selectedExtras[idx].copy(
-                                            menuItemId = opt.firebaseId,
-                                            menuItemName = opt.name,
-                                            price = opt.price
-                                        )
+                                text = { 
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(optModel.entity.name, color = if (isOutOfStock) Color.Gray else Color.Black)
+                                        if (isOutOfStock) {
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("(No Stock)", color = Color.Red, fontSize = 12.sp)
+                                        }
                                     }
-                                    extraExpanded = false
-                                }
+                                },
+                                onClick = {
+                                    if (!isOutOfStock) {
+                                        extraToSelectIndex?.let { idx ->
+                                            selectedExtras[idx] = selectedExtras[idx].copy(
+                                                menuItemId = optModel.entity.firebaseId,
+                                                menuItemName = optModel.entity.name,
+                                                price = optModel.entity.price,
+                                                quantity = 1.coerceAtMost(optModel.availableQuantity)
+                                            )
+                                        }
+                                        onUpdateExtras(selectedExtras.toList())
+                                        extraExpanded = false
+                                    }
+                                },
+                                enabled = !isOutOfStock
                             )
                         }
                     }
 
                     TextButton(
                         onClick = { 
-                            if (filteredExtraOptions.isNotEmpty()) {
-                                val firstExtra = filteredExtraOptions.first()
-                                selectedExtras.add(ExtraItem(firstExtra.firebaseId, firstExtra.name, 1, firstExtra.price)) 
+                            val firstAvailable = filteredExtraOptions.find { it.stockStatus != StockStatus.NO_STOCK }
+                            if (firstAvailable != null) {
+                                val newExtra = ExtraItem(
+                                    firstAvailable.entity.firebaseId, 
+                                    firstAvailable.entity.name, 
+                                    1.coerceAtMost(firstAvailable.availableQuantity), 
+                                    firstAvailable.entity.price
+                                )
+                                selectedExtras.add(newExtra)
+                                onUpdateExtras(selectedExtras.toList())
                             }
                         },
                         contentPadding = PaddingValues(0.dp)
@@ -703,7 +762,7 @@ fun OrderSummarySection(
     modifier: Modifier,
     orderState: OrderUiState,
     menuItems: List<MenuItemUiModel>,
-    sauces: List<MenuItemEntity>,
+    sauces: List<MenuItemUiModel>,
     total: Double,
     onServiceTypeChange: (ServiceType) -> Unit,
     onPaymentMethodSelect: (PaymentMethod) -> Unit,
@@ -749,7 +808,6 @@ fun OrderSummarySection(
                     SummaryItemRow(
                         qty = orderItem.quantity,
                         name = orderItem.menuItem.name,
-                        price = (orderItem.menuItem.price + orderItem.riceOption.priceAdjustment + orderItem.extras.sumOf { it.price * it.quantity }) * orderItem.quantity,
                         rice = orderItem.riceOption,
                         extras = orderItem.extras,
                         sauceId = orderItem.sauceId,
@@ -757,7 +815,8 @@ fun OrderSummarySection(
                         sauces = sauces,
                         onRemove = { onRemoveItem(orderItem.menuItem, orderItem.sauceId, orderItem.riceOption, orderItem.extras, orderItem.notes) },
                         onAdd = { onAddItem(orderItem.menuItem, orderItem.sauceId, orderItem.riceOption, orderItem.extras, orderItem.notes) },
-                        canAddMore = (itemModel?.availableQuantity ?: 0) > 0
+                        canAddMore = (itemModel?.availableQuantity ?: 0) > 0,
+                        itemUnitPrice = orderItem.menuItem.price
                     )
                 }
             }
@@ -873,25 +932,24 @@ fun PaymentMethodCard(
 fun SummaryItemRow(
     qty: Int, 
     name: String, 
-    price: Double,
     rice: RiceOption,
     extras: List<ExtraItem>,
     sauceId: String?,
     notes: String?,
-    sauces: List<MenuItemEntity>,
+    sauces: List<MenuItemUiModel>,
     onRemove: () -> Unit,
     onAdd: () -> Unit,
-    canAddMore: Boolean = true
+    canAddMore: Boolean = true,
+    itemUnitPrice: Double
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        // Main Item Line
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onRemove, modifier = Modifier.size(20.dp)) {
                     Icon(Icons.Default.Remove, contentDescription = null, tint = Color.Red, modifier = Modifier.size(14.dp))
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("$qty", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.width(4.dp))
+                Text("$qty", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                 IconButton(onClick = onAdd, modifier = Modifier.size(20.dp), enabled = canAddMore) {
                     Icon(
                         Icons.Default.Add, 
@@ -901,26 +959,54 @@ fun SummaryItemRow(
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(name, color = Color.Black, fontSize = 14.sp)
+                Text(name, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
-            Text("₱${String.format(Locale.getDefault(), "%.2f", price)}", color = Color.Black, fontSize = 14.sp)
+            Text("₱${String.format(Locale.getDefault(), "%.2f", itemUnitPrice * qty)}", color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         }
         
-        if (rice != RiceOption.PLAIN_RICE) {
-            Text(text = rice.label, fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 24.dp))
-        }
+        // Indented section for customizations
+        Column(modifier = Modifier.padding(start = 48.dp)) {
+            // Sauce (Indented, no price)
+            sauceId?.let { id ->
+                val sauceName = sauces.find { it.entity.firebaseId == id }?.entity?.name ?: "Unknown Sauce"
+                Text(text = sauceName, fontSize = 14.sp, color = Color.Black)
+            }
 
-        extras.forEach { extra ->
-            Text(text = "+ ${extra.quantity} ${extra.menuItemName}", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 24.dp))
-        }
+            // Extras (Indented, price on right)
+            extras.forEach { extra ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(text = "${extra.quantity} ${extra.menuItemName}", fontSize = 14.sp, color = Color.Black)
+                    Text(text = "₱${String.format(Locale.getDefault(), "%.2f", extra.price * extra.quantity * qty)}", fontSize = 14.sp, color = Color.Black)
+                }
+            }
 
-        sauceId?.let { id ->
-            val sauceName = sauces.find { it.firebaseId == id }?.name ?: "Unknown Sauce"
-            Text(text = sauceName, fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(start = 24.dp))
-        }
-        
-        if (!notes.isNullOrBlank()) {
-            Text(text = "Note: $notes", fontSize = 12.sp, color = Color(0xFFFF751F), fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 24.dp))
+            // Rice (Indented, price on right)
+            if (rice != RiceOption.PLAIN_RICE) {
+                val riceLabel = when(rice) {
+                    RiceOption.CHOWFAN_FRIED_RICE -> "Chowfan Rice"
+                    RiceOption.NO_RICE -> "Ala Carte"
+                    else -> rice.label
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(text = riceLabel, fontSize = 14.sp, color = Color.Black)
+                    val priceStr = if (rice.priceAdjustment < 0) {
+                        "-₱${String.format(Locale.getDefault(), "%.2f", -rice.priceAdjustment * qty)}"
+                    } else {
+                        "₱${String.format(Locale.getDefault(), "%.2f", rice.priceAdjustment * qty)}"
+                    }
+                    Text(text = priceStr, fontSize = 14.sp, color = Color.Black)
+                }
+            }
+            
+            // Note (Indented, orange)
+            if (!notes.isNullOrBlank()) {
+                Text(
+                    text = "Note: $notes", 
+                    fontSize = 14.sp,
+                    color = Color(0xFFFF751F), 
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
     }
 }
