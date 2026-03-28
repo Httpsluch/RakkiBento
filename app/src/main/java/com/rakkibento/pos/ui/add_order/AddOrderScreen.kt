@@ -457,7 +457,7 @@ fun CustomizationDialog(
         val relevantIngredients = allIngredientOptions.filter { it.entity.firebaseId in itemIngredientIds }
 
         (extraMenuItems + relevantIngredients)
-            .filter { it.entity.firebaseId != itemModel.entity.firebaseId && !it.entity.name.lowercase().contains("chowfan") }
+            .filter { it.entity.firebaseId != itemModel.entity.firebaseId && !it.entity.name.lowercase().contains("rice") }
             .distinctBy { it.entity.name.lowercase().trim() }
     }
 
