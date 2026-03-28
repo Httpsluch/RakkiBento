@@ -204,13 +204,12 @@ fun AddOrderScreen(
                             item = itemModel.entity,
                             stockStatus = itemModel.stockStatus,
                             availableQuantity = itemModel.availableQuantity,
-                            quantity = totalQuantity,
                             isCustomizable = isCustomizable,
-                            onAdd = { viewModel.addItem(itemModel.entity) },
-                            onRemove = { viewModel.removeItem(itemModel.entity) },
                             onCustomize = {
                                 if (isCustomizable) {
                                     itemToCustomize = itemModel
+                                } else {
+                                    viewModel.addItem(itemModel.entity, emptyMap(), null, null)
                                 }
                             }
                         )
@@ -666,7 +665,8 @@ fun OrderSummarySection(
                         availableIngredients = itemModel?.ingredients ?: emptyList(),
                         sauces = sauces,
                         onRemove = { onRemoveItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.sauceId, orderItem.notes) },
-                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.sauceId, orderItem.notes) }
+                        onAdd = { onAddItem(orderItem.menuItem, orderItem.excludedIngredients, orderItem.sauceId, orderItem.notes) },
+                        canAddMore = itemModel?.availableQuantity ?: 0 > 0
                     )
                 }
             }
@@ -789,7 +789,8 @@ fun SummaryItemRow(
     availableIngredients: List<IngredientEntity>,
     sauces: List<MenuItemEntity>,
     onRemove: () -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    canAddMore: Boolean = true
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -800,8 +801,13 @@ fun SummaryItemRow(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("$qty", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.width(4.dp))
-                IconButton(onClick = onAdd, modifier = Modifier.size(20.dp)) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(14.dp))
+                IconButton(onClick = onAdd, modifier = Modifier.size(20.dp), enabled = canAddMore) {
+                    Icon(
+                        Icons.Default.Add, 
+                        contentDescription = null, 
+                        tint = if (canAddMore) Color(0xFF4CAF50) else Color.Gray, 
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(name, color = Color.Black, fontSize = 14.sp)
@@ -847,10 +853,7 @@ fun MenuItemCard(
     item: MenuItemEntity,
     stockStatus: StockStatus,
     availableQuantity: Int,
-    quantity: Int,
     isCustomizable: Boolean = true,
-    onAdd: () -> Unit,
-    onRemove: () -> Unit,
     onCustomize: () -> Unit
 ) {
     val isNoStock = stockStatus == StockStatus.NO_STOCK
@@ -858,19 +861,19 @@ fun MenuItemCard(
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (isNoStock) Color(0xFFf1f4f9) else Color.White
+            containerColor = if (!canAdd) Color(0xFFf1f4f9) else Color.White
         ),
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp)
-            .clickable(enabled = !isNoStock && isCustomizable) { onCustomize() }
+            .clickable(enabled = canAdd) { onCustomize() }
     ) {
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(120.dp).background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxWidth().height(180.dp).background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     val imageSource = remember(item.imagePath, item.imageUrl) {
@@ -885,7 +888,7 @@ fun MenuItemCard(
                         placeholder = painterResource(R.drawable.ic_launcher_foreground)
                     )
 
-                    if (isNoStock) {
+                    if (!canAdd) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -894,38 +897,10 @@ fun MenuItemCard(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(text = if (item.name.length > 18) item.name.take(18) + "..." else item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
                     Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .background(
-                                if (isNoStock || quantity == 0) Color(0xFFe26f73) else Color(0xFFE21A22), 
-                                CircleShape
-                            )
-                            .clickable(enabled = !isNoStock && quantity > 0) { onRemove() }, 
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Remove, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                    Text(text = if (quantity > 0) "$quantity ADDED" else "NONE ADDED", fontSize = 10.sp, color = if (quantity > 0) Color.Black else Color.Gray, fontWeight = if (quantity > 0) FontWeight.Bold else FontWeight.Normal)
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .background(
-                                if (isNoStock || !canAdd) Color(0xFF9cd981) else Color(0xFF4CAF50), 
-                                CircleShape
-                            )
-                            .clickable(enabled = canAdd) { onAdd() }, 
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
                 }
             }
 
