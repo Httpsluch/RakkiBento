@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -266,11 +267,6 @@ fun InventoryRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                ingredient.name,
-                color = if (isInactive) Color.Gray else Color.Black,
-                style = if (isInactive) TextStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else TextStyle.Default
-            )
             if (ingredient.isActive == 1 && (isLowStock || isNoStock)) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
@@ -280,6 +276,12 @@ fun InventoryRow(
                     modifier = Modifier.size(16.dp)
                 )
             }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                ingredient.name,
+                color = if (isInactive) Color.Gray else Color.Black,
+                style = if (isInactive) TextStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else TextStyle.Default
+            )
             if (isInactive) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("(Hidden)", color = Color.Gray, fontSize = 12.sp)

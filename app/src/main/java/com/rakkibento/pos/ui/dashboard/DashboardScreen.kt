@@ -438,7 +438,7 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
         val totalQty = items.sumOf { it.item.quantity }.toInt()
         "${totalQty} $name"
     }
-    val dateFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
     val isPaid = order.sale.status.lowercase() == "paid"
 
     Row(

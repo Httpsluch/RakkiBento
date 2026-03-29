@@ -1,25 +1,39 @@
 package com.rakkibento.pos.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.rakkibento.pos.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,6 +41,7 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     userName: String,
     userRole: String,
+    userId: String,
     viewModel: SettingsViewModel,
     onNavigateToSettings: () -> Unit = {},
     onNavigateToMenu: () -> Unit = {},
@@ -37,9 +52,34 @@ fun SettingsScreen(
 ) {
     val lastSyncDate by viewModel.lastSyncDate.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
+    val managerPin by viewModel.managerPin.collectAsState()
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var showPinSetupDialog by remember { mutableStateOf(false) }
+    var showPinConfirmDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    var pendingPin by remember { mutableStateOf("") }
+
+    var adminPasswordError by remember { mutableStateOf<String?>(null) }
+    var pinSetupError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(adminPasswordError) {
+        if (adminPasswordError != null) {
+            delay(5000)
+            adminPasswordError = null
+        }
+    }
+
+    LaunchedEffect(pinSetupError) {
+        if (pinSetupError != null) {
+            delay(5000)
+            pinSetupError = null
+        }
+    }
 
     LaunchedEffect(syncState) {
         if (syncState is SyncState.Error) {
@@ -47,141 +87,570 @@ fun SettingsScreen(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val screenWidth = maxWidth
-        val isCompact = screenWidth < 900.dp
-        val isMobile = screenWidth < 600.dp
+    Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val screenWidth = maxWidth
+            val isCompact = screenWidth < 900.dp
+            val isMobile = screenWidth < 600.dp
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Header(userName = userName)
+            Column(modifier = Modifier.fillMaxSize()) {
+                Header(userName = userName)
 
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-            ) {
-                if (!isMobile) {
-                    Sidebar(
-                        modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
-                        onNavigateToSettings = onNavigateToSettings,
-                        onNavigateToMenu = onNavigateToMenu,
-                        onNavigateToInventory = onNavigateToInventory,
-                        onNavigateToOrders = onNavigateToOrders,
-                        onNavigateToSales = onNavigateToSales,
-                        onNavigateToDashboard = onNavigateToDashboard
-                    )
-                }
-
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFFf3f4f0))
-                        .padding(horizontal = if (isMobile) 16.dp else 24.dp)
+                        .background(Color.White)
                 ) {
-                    Text(
-                        text = "SETTINGS",
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.Black,
-                        modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
-                    )
+                    if (!isMobile) {
+                        Sidebar(
+                            modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
+                            onNavigateToSettings = onNavigateToSettings,
+                            onNavigateToMenu = onNavigateToMenu,
+                            onNavigateToInventory = onNavigateToInventory,
+                            onNavigateToOrders = onNavigateToOrders,
+                            onNavigateToSales = onNavigateToSales,
+                            onNavigateToDashboard = onNavigateToDashboard,
+                            userIsAdmin = userIsAdmin
+                        )
+                    }
 
-                    Card(
-                        modifier = Modifier.fillMaxSize(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFf3f4f0))
+                            .padding(horizontal = if (isMobile) 16.dp else 24.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp)
-                                .verticalScroll(rememberScrollState())
+                        Text(
+                            text = "SETTINGS",
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.Black,
+                            modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
+                        )
+
+                        Card(
+                            modifier = Modifier.fillMaxSize(),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Text(
-                                text = "Cloud Synchronization",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Black
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                text = "Sync your local data with Firebase Firestore to keep multiple devices updated.",
-                                color = Color.Gray
-                            )
-
-                            Spacer(modifier = Modifier.height(24.dp))
-
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
-                                shape = RoundedCornerShape(12.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp)
+                                    .verticalScroll(rememberScrollState())
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            "Manual Sync",
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.Black
-                                        )
-                                        val statusText = when (syncState) {
-                                            is SyncState.Syncing -> "Syncing data..."
-                                            is SyncState.Success -> "Sync complete!"
-                                            is SyncState.NoInternet -> "No internet connection"
-                                            else -> "Last synced: $lastSyncDate"
-                                        }
-                                        val statusColor = when (syncState) {
-                                            is SyncState.Success -> Color(0xFF4CAF50)
-                                            is SyncState.NoInternet -> Color.Red
-                                            else -> Color.Gray
-                                        }
-                                        Text(statusText, fontSize = 12.sp, color = statusColor)
-                                    }
+                                // PIN Section
+                                if(userIsAdmin) {
+                                    Text(
+                                        text = "Security",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Manage your security PIN for sensitive operations like order cancellation.",
+                                        color = Color.Gray
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
 
-                                    Button(
-                                        onClick = { viewModel.syncNow() },
-                                        enabled = syncState !is SyncState.Syncing,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFFFF751F)
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = Color(0xFFF5F5F5)
                                         ),
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        if (syncState is SyncState.Syncing) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(20.dp),
-                                                color = Color.White,
-                                                strokeWidth = 2.dp
-                                            )
-                                        } else {
-                                            Icon(Icons.Default.Sync, contentDescription = null, tint = Color.White)
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Sync Now", color = Color.White)
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "Manager PIN",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black
+                                                )
+                                                Text(
+                                                    if (managerPin == null) "No PIN set up yet." else "A PIN is active for manager functions.",
+                                                    fontSize = 12.sp,
+                                                    color = Color.Gray
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = { 
+                                                    adminPasswordError = null
+                                                    showPasswordDialog = true 
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(
+                                                    if (managerPin == null) "Set up PIN" else "Change PIN",
+                                                    color = Color.White
+                                                )
+                                            }
                                         }
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(32.dp))
+
+                                // Sync Section
+                                Text(
+                                    text = "Cloud Synchronization",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Sync your local data with Firebase Firestore to keep multiple devices updated.",
+                                    color = Color.Gray
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(16.dp)
+                                            .fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "Manual Sync",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black
+                                            )
+                                            val statusText = when (syncState) {
+                                                is SyncState.Syncing -> "Syncing data..."
+                                                is SyncState.Success -> "Sync complete!"
+                                                is SyncState.NoInternet -> "No internet connection"
+                                                else -> "Last synced: $lastSyncDate"
+                                            }
+                                            val statusColor = when (syncState) {
+                                                is SyncState.Success -> Color(0xFF4CAF50)
+                                                is SyncState.NoInternet -> Color.Red
+                                                else -> Color.Gray
+                                            }
+                                            Text(statusText, fontSize = 12.sp, color = statusColor)
+                                        }
+
+                                        Button(
+                                            onClick = { viewModel.syncNow() },
+                                            enabled = syncState !is SyncState.Syncing,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(0xFFFF751F)
+                                            ),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            if (syncState is SyncState.Syncing) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(20.dp),
+                                                    color = Color.White,
+                                                    strokeWidth = 2.dp
+                                                )
+                                            } else {
+                                                Icon(Icons.Default.Sync, contentDescription = null, tint = Color.White)
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Sync Now", color = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(32.dp))
+
+                                Text(
+                                    text = "Account",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Button(
+                                    onClick = { showLogoutDialog = true },
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFE21A22)
+                                    ),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Logout", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                                }
                             }
+                        }
+                    }
+                }
+            }
+        }
 
-                            Spacer(modifier = Modifier.height(32.dp))
+        if (showPasswordDialog) {
+            AdminPasswordDialog(
+                errorMessage = adminPasswordError,
+                onDismiss = { showPasswordDialog = false },
+                onConfirm = { password ->
+                    scope.launch {
+                        val isValid = viewModel.verifyAdminPassword(userId, password)
+                        if (isValid) {
+                            showPasswordDialog = false
+                            pinSetupError = null
+                            showPinSetupDialog = true
+                        } else {
+                            adminPasswordError = "Incorrect password"
+                        }
+                    }
+                }
+            )
+        }
 
-                            Button(
-                                onClick = onLogout,
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFE21A22)
-                                ),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Logout", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+        if (showPinSetupDialog) {
+            PinInputDialog(
+                title = "Enter new Manager PIN",
+                errorMessage = pinSetupError,
+                onDismiss = { showPinSetupDialog = false },
+                onPinComplete = { pin ->
+                    pendingPin = pin
+                    pinSetupError = null
+                    showPinSetupDialog = false
+                    showPinConfirmDialog = true
+                }
+            )
+        }
+
+        if (showPinConfirmDialog) {
+            PinInputDialog(
+                title = "Confirm Manager PIN",
+                errorMessage = pinSetupError,
+                onDismiss = { showPinConfirmDialog = false },
+                onPinComplete = { pin ->
+                    if (pin == pendingPin) {
+                        viewModel.updateManagerPin(pin)
+                        showPinConfirmDialog = false
+                        scope.launch {
+                            snackbarHostState.showSnackbar("PIN updated successfully")
+                        }
+                    } else {
+                        pinSetupError = "PINs do not match. Try again."
+                        showPinConfirmDialog = false
+                        showPinSetupDialog = true
+                    }
+                }
+            )
+        }
+
+        if (showLogoutDialog) {
+            LogoutConfirmationDialog(
+                onDismiss = { showLogoutDialog = false },
+                onConfirm = {
+                    showLogoutDialog = false
+                    onLogout()
+                }
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+        )
+    }
+}
+
+@Composable
+fun LogoutConfirmationDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Logout",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    color = Color.Black
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Are you sure you want to log out?",
+                    fontSize = 18.sp,
+                    textAlign = TextAlign.Center,
+                    color = Color.Black
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                        shape = RoundedCornerShape(25.dp)
+                    ) {
+                        Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                    Button(
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
+                        shape = RoundedCornerShape(25.dp)
+                    ) {
+                        Text("Logout", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AdminPasswordDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+    errorMessage: String? = null
+) {
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Verify Admin Identity",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.Black
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Please enter your admin password to continue.",
+                    color = Color.Gray,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(imageVector = image, contentDescription = null)
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedBorderColor = Color.Black,
+                        unfocusedBorderColor = Color.LightGray,
+                        focusedLabelColor = Color.Black,
+                        unfocusedLabelColor = Color.Gray,
+                        focusedTrailingIconColor = Color.Black,
+                        unfocusedTrailingIconColor = Color.Gray
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = Color.Red,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
+                        textAlign = TextAlign.Start
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD9D9D9),
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = { onConfirm(password) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        enabled = password.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFF751F),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFFEFB899),
+                            disabledContentColor = Color.White,
+                        ),
+                    ) {
+                        Text("Verify")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PinInputDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onPinComplete: (String) -> Unit,
+    errorMessage: String? = null
+) {
+    var pin by remember { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            modifier = Modifier.width(320.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(top = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Gray)
+                    }
+                }
+
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = Color.Black,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                // PIN indicator
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    repeat(4) { index ->
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .background(
+                                    if (index < pin.length) Color.Black else Color.LightGray.copy(alpha = 0.5f),
+                                    CircleShape
+                                )
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.height(40.dp), contentAlignment = Alignment.Center) {
+                    if (errorMessage != null) {
+                        Text(
+                            text = errorMessage,
+                            color = Color.Red,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Numpad with grid lines like ShopeePay
+                val numpad = listOf(
+                    listOf("1", "2", "3"),
+                    listOf("4", "5", "6"),
+                    listOf("7", "8", "9"),
+                    listOf("", "0", "backspace")
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 0.5.dp, color = Color.LightGray.copy(alpha = 0.3f))
+                ) {
+                    numpad.forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(60.dp)
+                        ) {
+                            row.forEach { item ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .border(width = 0.5.dp, color = Color.LightGray.copy(alpha = 0.3f))
+                                        .clickable(enabled = item.isNotBlank()) {
+                                            if (item == "backspace") {
+                                                if (pin.isNotEmpty()) pin = pin.dropLast(1)
+                                            } else {
+                                                if (pin.length < 4) {
+                                                    pin += item
+                                                    if (pin.length == 4) {
+                                                        onPinComplete(pin)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (item == "backspace") {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Backspace,
+                                            contentDescription = "Backspace",
+                                            tint = Color.Black
+                                        )
+                                    } else {
+                                        Text(
+                                            text = item,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            color = Color.Black
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -200,6 +669,7 @@ fun Sidebar(
     onNavigateToOrders: () -> Unit,
     onNavigateToSales: () -> Unit,
     onNavigateToDashboard: () -> Unit,
+    userIsAdmin: Boolean
 ) {
     Column(
         modifier = modifier

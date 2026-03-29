@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 userName = currentUserName,
                                 userRole = userRole,
+                                userId = currentFirebaseUid ?: "",
                                 onNavigateToSettings = {},
                                 onNavigateToDashboard = {showSettings = false},
                                 onNavigateToInventory = {

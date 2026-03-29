@@ -1,4 +1,3 @@
-
 package com.rakkibento.pos.data.local.entities
 
 import androidx.room.ColumnInfo

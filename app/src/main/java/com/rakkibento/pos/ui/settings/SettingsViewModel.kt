@@ -3,7 +3,10 @@ package com.rakkibento.pos.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.SettingDao
+import com.rakkibento.pos.data.local.dao.UserDao
+import com.rakkibento.pos.data.local.entities.SettingEntity
 import com.rakkibento.pos.data.sync.SyncManager
+import com.rakkibento.pos.utils.PasswordHasher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +27,8 @@ sealed class SyncState {
 
 class SettingsViewModel(
     private val syncManager: SyncManager,
-    private val settingDao: SettingDao
+    private val settingDao: SettingDao,
+    private val userDao: UserDao
 ) : ViewModel() {
 
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
@@ -40,22 +44,20 @@ class SettingsViewModel(
             initialValue = "Never"
         )
 
+    val managerPin: StateFlow<String?> = settingDao.observeSetting("manager_pin")
+        .map { it?.value }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
     fun syncNow() {
         viewModelScope.launch {
             _syncState.value = SyncState.Syncing
 
             try {
-                // 1. Perform synchronization
-                val result = syncManager.syncAll()
-                
-                // 2. Update state based on SyncManager's internal status check or result
-                // Note: SyncManager returns Unit but we can check its internal status if needed
-                // or just rely on Exception handling. However, SyncManager handles its own connection check.
-                // Let's modify SyncManager or handle it here if it doesn't throw.
-                
-                // If syncManager didn't throw but didn't finish due to connection, 
-                // we should check a return value or connection here.
-                
+                syncManager.syncAll()
                 _syncState.value = SyncState.Success
             } catch (e: Exception) {
                 if (e.message?.contains("No internet", ignoreCase = true) == true) {
@@ -70,8 +72,27 @@ class SettingsViewModel(
         }
     }
 
+    suspend fun verifyAdminPassword(adminUid: String, password: String): Boolean {
+        val user = userDao.getUserByFirebaseId(adminUid) ?: return false
+        return PasswordHasher.checkPassword(password, user.passwordHash)
+    }
+
+    fun updateManagerPin(pin: String) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            settingDao.saveSetting(
+                SettingEntity(
+                    key = "manager_pin",
+                    value = pin,
+                    lastUpdated = now,
+                    lastSynced = null
+                )
+            )
+        }
+    }
+
     private fun formatTimestamp(timestamp: Long): String {
-        val sdf = SimpleDateFormat("MMM dd, yyyy HH:mm:ss", Locale.getDefault())
+        val sdf = SimpleDateFormat("MMM dd, yyyy h:mm:ss a", Locale.getDefault())
         return sdf.format(Date(timestamp))
     }
 }

@@ -549,7 +549,7 @@ fun CancelOrderDialog(
 
 @Composable
 fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
-    val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("MMM dd, yyyy h:mm a", Locale.getDefault())
     
     val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
     val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->

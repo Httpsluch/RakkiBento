@@ -114,7 +114,7 @@ fun SalesScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color(0xFFf3f4f0))
-                        .padding(horizontal = if (isMobile) 16.dp else 32.dp)
+                        .padding(horizontal = if (isMobile) 16.dp else 24.dp)
                         .padding(top = 16.dp)
                 ) {
                     // Header Row: Title and Buttons
@@ -125,13 +125,14 @@ fun SalesScreen(
                     ) {
                         Text(
                             text = "SALES",
-                            fontSize = 44.sp,
+                            fontSize = 40.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color.Black
+                            color = Color.Black,
+                            modifier = Modifier.padding(bottom = 8.dp)
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
                                 onClick = { },
@@ -174,13 +175,13 @@ fun SalesScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         // Left Column: Summary Cards
                         Column(
-                            modifier = Modifier.width(if (isCompact) 180.dp else 220.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            modifier = Modifier.width(if (isCompact) 180.dp else 250.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
                             val totalSalesSelected = uiState.selectedSummaryType == SalesSummaryType.TOTAL_SALES
                             SummaryCard(
@@ -218,7 +219,7 @@ fun SalesScreen(
 
                         // Right Card: Sales Visualizations
                         Card(
-                            modifier = Modifier.weight(1f).fillMaxHeight().padding(bottom = 24.dp),
+                            modifier = Modifier.fillMaxHeight().padding(bottom = 24.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             shape = RoundedCornerShape(16.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -492,7 +493,7 @@ fun SummaryCard(
         elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 8.dp else 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 20.dp).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(180.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -812,7 +813,7 @@ fun Header(userName: String) {
                 text = "RAKKI BENTO",
                 fontWeight = FontWeight.Black,
                 color = Color(0xFFFF751F),
-                fontSize = 28.sp
+                fontSize = 24.sp
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -820,7 +821,7 @@ fun Header(userName: String) {
                     text = userName,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 20.sp
+                    fontSize = 18.sp
                 )
             }
         }
