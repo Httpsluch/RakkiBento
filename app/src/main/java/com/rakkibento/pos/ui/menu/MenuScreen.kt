@@ -99,8 +99,7 @@ fun MenuScreen(
                         onNavigateToInventory = onNavigateToInventory,
                         onNavigateToOrders = onNavigateToOrders,
                         onNavigateToMenu = onNavigateToMenu,
-                        onNavigateToSales = onNavigateToSales,
-                        userIsAdmin = userIsAdmin
+                        onNavigateToSales = onNavigateToSales
                     )
                 }
 
@@ -556,8 +555,7 @@ fun Sidebar(
     onNavigateToInventory: () -> Unit,
     onNavigateToOrders: () -> Unit,
     onNavigateToMenu: () -> Unit,
-    onNavigateToSales: () -> Unit,
-    userIsAdmin: Boolean
+    onNavigateToSales: () -> Unit
 ) {
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         NavigationItem("Dashboard", R.drawable.dashboard_icon, false, onClick = onNavigateToDashboard)
@@ -566,7 +564,6 @@ fun Sidebar(
         NavigationItem("Inventory", R.drawable.inventory_icon, false, onClick = onNavigateToInventory)
         NavigationItem("Sales", R.drawable.sales_icon, false, onClick = onNavigateToSales)
         NavigationItem("Settings", R.drawable.settings_icon, false, onClick = onNavigateToSettings)
-        if (userIsAdmin) NavigationItem("Admin Panel", R.drawable.ic_launcher_foreground, false)
         Spacer(modifier = Modifier.weight(1f))
     }
 }

@@ -46,7 +46,6 @@ class EditMenuViewModel(
     fun loadMenuItem(firebaseId: String) {
         viewModelScope.launch {
             _menuItem.value = menuItemDao.getMenuItemByFirebaseId(firebaseId)
-            // Fix: Deduplicate recipes by ingredientId to avoid showing duplicates in UI
             val allRecipes = menuRecipeDao.getRecipesForItem(firebaseId)
             _recipes.value = allRecipes.distinctBy { it.ingredientId }
         }
@@ -92,12 +91,9 @@ class EditMenuViewModel(
 
                 menuItemDao.updateMenuItem(updatedItem)
 
-                // Clean up strategy: Delete all existing recipes for this item and re-insert
-                // This ensures any glitched duplicates are removed from the database
                 val existingRecipes = menuRecipeDao.getRecipesForItem(firebaseId)
                 existingRecipes.forEach { menuRecipeDao.deleteRecipe(it) }
 
-                // Insert the new list of unique ingredients
                 ingredients.forEach { (ingId, qty) ->
                     var newRecipeId: String
                     while (true) {
@@ -148,6 +144,8 @@ class EditMenuViewModel(
         viewModelScope.launch {
             _menuItem.value?.let {
                 menuItemDao.archiveMenuItem(it.firebaseId)
+                // Re-fetch to update UI state
+                _menuItem.value = menuItemDao.getMenuItemByFirebaseId(it.firebaseId)
             }
         }
     }
@@ -156,6 +154,8 @@ class EditMenuViewModel(
         viewModelScope.launch {
             _menuItem.value?.let {
                 menuItemDao.activateMenuItem(it.firebaseId)
+                // Re-fetch to update UI state
+                _menuItem.value = menuItemDao.getMenuItemByFirebaseId(it.firebaseId)
             }
         }
     }

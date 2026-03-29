@@ -181,7 +181,6 @@ fun EditMenuScreen(
                         onNavigateToOrders = onNavigateToOrders,
                         onNavigateToMenu = onNavigateToMenu,
                         onNavigateToSales = onNavigateToSales,
-                        userIsAdmin = userIsAdmin
                     )
                 }
 
@@ -480,7 +479,7 @@ fun Sidebar(
     onNavigateToOrders: () -> Unit,
     onNavigateToMenu: () -> Unit,
     onNavigateToSales: () -> Unit,
-    userIsAdmin: Boolean
+
 ) {
     Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         NavigationItem(
@@ -494,7 +493,7 @@ fun Sidebar(
         NavigationItem("Inventory", R.drawable.inventory_icon, false, onClick = onNavigateToInventory)
         NavigationItem("Sales", R.drawable.sales_icon, false, onClick = onNavigateToSales)
         NavigationItem("Settings", R.drawable.settings_icon, false, onClick = onNavigateToSettings)
-        if (userIsAdmin) NavigationItem("Admin Panel", R.drawable.ic_launcher_foreground, false)
+
         Spacer(modifier = Modifier.weight(1f))
     }
 }

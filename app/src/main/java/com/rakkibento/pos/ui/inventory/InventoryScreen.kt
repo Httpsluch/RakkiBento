@@ -71,7 +71,6 @@ fun InventoryScreen(
                         onNavigateToInventory = onNavigateToInventory,
                         onNavigateToOrders = onNavigateToOrders,
                         onNavigateToSales = onNavigateToSales,
-                        userIsAdmin = userIsAdmin
                     )
                 }
 
@@ -659,7 +658,6 @@ fun Sidebar(
     onNavigateToInventory: () -> Unit,
     onNavigateToOrders: () -> Unit,
     onNavigateToSales: () -> Unit,
-    userIsAdmin: Boolean
 ) {
     Column(
         modifier = modifier
@@ -675,10 +673,6 @@ fun Sidebar(
         NavigationItem("Sales", R.drawable.sales_icon, false, onClick = onNavigateToSales)
         NavigationItem("Settings", R.drawable.settings_icon, false, onClick = onNavigateToSettings)
 
-        if (userIsAdmin) {
-            NavigationItem("Admin Panel", R.drawable.ic_launcher_foreground, false)
-        }
-        
         Spacer(modifier = Modifier.weight(1f))
     }
 }

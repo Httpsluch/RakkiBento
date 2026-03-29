@@ -123,7 +123,6 @@ class MainActivity : ComponentActivity() {
                         } else if (showSettings) {
                             SettingsScreen(
                                 viewModel = settingsViewModel,
-                                onBack = { showSettings = false },
                                 onLogout = {
                                     isLoggedIn = false
                                     // End session
@@ -146,6 +145,26 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
+                                },
+                                userName = currentUserName,
+                                userRole = userRole,
+                                onNavigateToSettings = {},
+                                onNavigateToDashboard = {showSettings = false},
+                                onNavigateToInventory = {
+                                    showSettings = false
+                                    showInventory = true
+                                },
+                                onNavigateToOrders = {
+                                    showSettings = false
+                                    showOrders = true
+                                },
+                                onNavigateToSales = {
+                                    showSettings = false
+                                    showSales = true
+                                },
+                                onNavigateToMenu = {
+                                    showSettings = false
+                                    showMenu = true
                                 }
                             )
                         } else if (showAddOrder) {
@@ -162,11 +181,15 @@ class MainActivity : ComponentActivity() {
                                 viewModel = editMenuViewModel,
                                 menuItemId = showEditMenu!!,
                                 onBack = { showEditMenu = null },
-                                onNavigateToSettings = { showSettings = true },
                                 onNavigateToDashboard = {
                                     showMenu = false
                                     showEditMenu = null
                                 },
+                                onNavigateToSettings = {
+                                    showSettings = true
+                                    showMenu = false
+                                    showEditMenu = null
+                               },
                                 onNavigateToInventory = {
                                     showEditMenu = null
                                     showMenu = false
@@ -189,8 +212,11 @@ class MainActivity : ComponentActivity() {
                                 viewModel = menuViewModel,
                                 userName = currentUserName,
                                 userRole = userRole,
-                                onNavigateToSettings = { showSettings = true },
                                 onNavigateToDashboard = { showMenu = false },
+                                onNavigateToSettings = {
+                                    showSettings = true
+                                    showMenu = false
+                                },
                                 onNavigateToInventory = { 
                                     showMenu = false
                                     showInventory = true 
@@ -211,8 +237,11 @@ class MainActivity : ComponentActivity() {
                                 viewModel = inventoryViewModel,
                                 userName = currentUserName,
                                 userRole = userRole,
-                                onNavigateToSettings = { showSettings = true },
                                 onNavigateToDashboard = { showInventory = false },
+                                onNavigateToSettings = {
+                                    showSettings = true
+                                    showInventory = false
+                                },
                                 onNavigateToMenu = {
                                     showInventory = false
                                     showMenu = true
@@ -232,8 +261,11 @@ class MainActivity : ComponentActivity() {
                                 viewModel = orderViewModel,
                                 userName = currentUserName,
                                 userRole = userRole,
-                                onNavigateToSettings = { showSettings = true },
                                 onNavigateToDashboard = { showOrders = false },
+                                onNavigateToSettings = {
+                                    showSettings = true
+                                    showOrders = false
+                                },
                                 onNavigateToMenu = {
                                     showOrders = false
                                     showMenu = true
@@ -253,8 +285,11 @@ class MainActivity : ComponentActivity() {
                                 viewModel = salesViewModel,
                                 userName = currentUserName,
                                 userRole = userRole,
-                                onNavigateToSettings = { showSettings = true },
                                 onNavigateToDashboard = { showSales = false },
+                                onNavigateToSettings = {
+                                    showSettings = true
+                                    showSales = false
+                                },
                                 onNavigateToMenu = {
                                     showSales = false
                                     showMenu = true
