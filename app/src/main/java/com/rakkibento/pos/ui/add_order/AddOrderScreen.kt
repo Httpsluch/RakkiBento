@@ -781,7 +781,8 @@ fun PaymentDialog(
                         text = if (method == PaymentMethod.CASH) "Cash Payment" else "E-Wallet Payment",
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
-                        color = Color.Black
+                        color = Color.Black,
+                        modifier = Modifier.padding(vertical = 12.dp)
                     )
                 }
 
