@@ -413,6 +413,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                     unit = doc.getString("unit") ?: "",
                     stockQty = getDoubleFromDoc(doc, "stock_qty") ?: getDoubleFromDoc(doc, "stockQty") ?: 0.0,
                     reorderLevel = getDoubleFromDoc(doc, "reorder_level") ?: getDoubleFromDoc(doc, "reorderLevel") ?: 0.0,
+                    extraPrice = getDoubleFromDoc(doc, "extra_price") ?: getDoubleFromDoc(doc, "extraPrice") ?: 0.0,
                     isActive = if ((doc.getBoolean("is_active") ?: doc.getBoolean("isActive")) == true) 1 else 0,
                     lastUpdated = remoteLastUpdated,
                     lastSynced = System.currentTimeMillis()
@@ -427,6 +428,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                 "unit" to ing.unit,
                 "stock_qty" to ing.stockQty,
                 "reorder_level" to ing.reorderLevel,
+                "extra_price" to ing.extraPrice,
                 "is_active" to (ing.isActive == 1),
                 "last_updated" to ing.lastUpdated
             )

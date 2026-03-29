@@ -430,6 +430,7 @@ fun DetailRow(label: String, value: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomizationDialog(
     itemModel: MenuItemUiModel,
@@ -482,9 +483,13 @@ fun CustomizationDialog(
                     // Sauce
                     Text("Sauce", fontWeight = FontWeight.Bold, color = Color.Black)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    ExposedDropdownMenuBox(
+                        expanded = sauceExpanded,
+                        onExpandedChange = { sauceExpanded = it },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         OutlinedCard(
-                            modifier = Modifier.fillMaxWidth().clickable { sauceExpanded = true },
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
                             shape = RoundedCornerShape(8.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                             border = BorderStroke(0.dp, Color.Transparent)
@@ -502,10 +507,11 @@ fun CustomizationDialog(
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
                             }
                         }
-                        DropdownMenu(
+                        ExposedDropdownMenu(
                             expanded = sauceExpanded,
                             onDismissRequest = { sauceExpanded = false },
-                            modifier = Modifier.background(Color.White)
+                            modifier = Modifier.background(Color.White),
+                            matchTextFieldWidth = true
                         ) {
                             DropdownMenuItem(text = { Text("None", color = Color.Black) }, onClick = { selectedSauceId = null; sauceExpanded = false })
                             sauceOptions.forEach { sauceModel ->
@@ -537,9 +543,13 @@ fun CustomizationDialog(
                     // Rice
                     Text("Rice", fontWeight = FontWeight.Bold, color = Color.Black)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    ExposedDropdownMenuBox(
+                        expanded = riceExpanded,
+                        onExpandedChange = { riceExpanded = it },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         OutlinedCard(
-                            modifier = Modifier.fillMaxWidth().clickable { riceExpanded = true },
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
                             shape = RoundedCornerShape(8.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                             border = BorderStroke(0.dp, Color.Transparent)
@@ -553,10 +563,11 @@ fun CustomizationDialog(
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
                             }
                         }
-                        DropdownMenu(
+                        ExposedDropdownMenu(
                             expanded = riceExpanded,
                             onDismissRequest = { riceExpanded = false },
-                            modifier = Modifier.background(Color.White)
+                            modifier = Modifier.background(Color.White),
+                            matchTextFieldWidth = true
                         ) {
                             RiceOption.entries.forEach { option ->
                                 DropdownMenuItem(text = { Text(option.label, color = Color.Black) }, onClick = { selectedRice = option; riceExpanded = false })
@@ -585,12 +596,20 @@ fun CustomizationDialog(
                             }, modifier = Modifier.size(24.dp)) {
                                 Icon(Icons.Default.Remove, contentDescription = "Remove Extra", tint = Color.Red)
                             }
-                            Box(modifier = Modifier.weight(1f)) {
-                                OutlinedCard(
-                                    modifier = Modifier.fillMaxWidth().clickable {
+                            ExposedDropdownMenuBox(
+                                expanded = extraExpanded && extraToSelectIndex == index,
+                                onExpandedChange = { 
+                                    if (it) {
                                         extraToSelectIndex = index
                                         extraExpanded = true
-                                    },
+                                    } else {
+                                        extraExpanded = false
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                OutlinedCard(
+                                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
                                     shape = RoundedCornerShape(8.dp),
                                     colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                     border = BorderStroke(0.dp, Color.Transparent)
@@ -598,6 +617,40 @@ fun CustomizationDialog(
                                     Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text(text = extra.menuItemName, color = Color.Black, fontSize = 14.sp)
                                         Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
+                                    }
+                                }
+                                ExposedDropdownMenu(
+                                    expanded = extraExpanded && extraToSelectIndex == index,
+                                    onDismissRequest = { extraExpanded = false },
+                                    modifier = Modifier.background(Color.White),
+                                    matchTextFieldWidth = true
+                                ) {
+                                    filteredExtraOptions.forEach { optModel ->
+                                        val isOutOfStock = optModel.stockStatus == StockStatus.NO_STOCK
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(optModel.entity.name, color = if (isOutOfStock) Color.Gray else Color.Black)
+                                                    if (isOutOfStock) {
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Text("(No Stock)", color = Color.Red, fontSize = 12.sp)
+                                                    }
+                                                }
+                                            },
+                                            onClick = {
+                                                if (!isOutOfStock) {
+                                                    selectedExtras[index] = selectedExtras[index].copy(
+                                                        menuItemId = optModel.entity.firebaseId,
+                                                        menuItemName = optModel.entity.name,
+                                                        price = optModel.entity.price,
+                                                        quantity = 1.coerceAtMost(optModel.availableQuantity)
+                                                    )
+                                                    onUpdateExtras(selectedExtras.toList())
+                                                    extraExpanded = false
+                                                }
+                                            },
+                                            enabled = !isOutOfStock
+                                        )
                                     }
                                 }
                             }
@@ -622,42 +675,6 @@ fun CustomizationDialog(
                                 decorationBox = { innerTextField ->
                                     Box(contentAlignment = Alignment.Center) { innerTextField() }
                                 }
-                            )
-                        }
-                    }
-
-                    DropdownMenu(
-                        expanded = extraExpanded,
-                        onDismissRequest = { extraExpanded = false },
-                        modifier = Modifier.background(Color.White)
-                    ) {
-                        filteredExtraOptions.forEach { optModel ->
-                            val isOutOfStock = optModel.stockStatus == StockStatus.NO_STOCK
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(optModel.entity.name, color = if (isOutOfStock) Color.Gray else Color.Black)
-                                        if (isOutOfStock) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("(No Stock)", color = Color.Red, fontSize = 12.sp)
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    if (!isOutOfStock) {
-                                        extraToSelectIndex?.let { idx ->
-                                            selectedExtras[idx] = selectedExtras[idx].copy(
-                                                menuItemId = optModel.entity.firebaseId,
-                                                menuItemName = optModel.entity.name,
-                                                price = optModel.entity.price,
-                                                quantity = 1.coerceAtMost(optModel.availableQuantity)
-                                            )
-                                        }
-                                        onUpdateExtras(selectedExtras.toList())
-                                        extraExpanded = false
-                                    }
-                                },
-                                enabled = !isOutOfStock
                             )
                         }
                     }

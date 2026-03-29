@@ -204,7 +204,7 @@ fun InventoryScreen(
 
     if (showRestockDialog) {
         RestockDialog(
-            ingredients = ingredients,
+            ingredients = ingredients.filter { it.isActive == 1 },
             onDismiss = { showRestockDialog = false },
             onRestock = { id, qty ->
                 viewModel.restockIngredient(id, qty)
@@ -216,8 +216,8 @@ fun InventoryScreen(
     if (showAddDialog) {
         AddIngredientDialog(
             onDismiss = { showAddDialog = false },
-            onAdd = { name, qty, reorder ->
-                viewModel.addIngredient(name, qty, reorder)
+            onAdd = { name, qty, reorder, extraPrice ->
+                viewModel.addIngredient(name, qty, reorder, extraPrice)
                 showAddDialog = false
             }
         )
@@ -230,8 +230,13 @@ fun InventoryScreen(
                 showUpdateDialog = false
                 selectedIngredientToUpdate = null
             },
-            onUpdate = { id, name, unit, reorder ->
-                viewModel.updateIngredient(id, name, unit, reorder)
+            onUpdate = { id, name, unit, reorder, extraPrice ->
+                viewModel.updateIngredient(id, name, unit, reorder, extraPrice)
+                showUpdateDialog = false
+                selectedIngredientToUpdate = null
+            },
+            onToggleStatus = { id ->
+                viewModel.toggleIngredientStatus(id)
                 showUpdateDialog = false
                 selectedIngredientToUpdate = null
             }
@@ -247,24 +252,44 @@ fun InventoryRow(
     val sdf = SimpleDateFormat("MM/dd/yyyy h:mm a", Locale.getDefault())
     val modifiedDate = sdf.format(Date(ingredient.lastUpdated))
 
+    val isLowStock = ingredient.stockQty <= ingredient.reorderLevel && ingredient.stockQty > 0
+    val isNoStock = ingredient.stockQty <= 0
+    val isInactive = ingredient.isActive == 0
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .background(if (isInactive) Color.LightGray.copy(alpha = 0.1f) else Color.Transparent)
             .padding(vertical = 16.dp, horizontal = 24.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            ingredient.name,
-            modifier = Modifier.weight(1f),
-            color = Color.Black
-        )
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                ingredient.name,
+                color = if (isInactive) Color.Gray else Color.Black,
+                style = if (isInactive) TextStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else TextStyle.Default
+            )
+            if (ingredient.isActive == 1 && (isLowStock || isNoStock)) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    painter = painterResource(id = R.drawable.warning_icon),
+                    contentDescription = null,
+                    tint = if (isNoStock) Color.Red else Color(0xFFffbd59),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            if (isInactive) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("(Hidden)", color = Color.Gray, fontSize = 12.sp)
+            }
+        }
         Text(
             "${ingredient.stockQty.toInt()}", 
             modifier = Modifier.weight(1f), 
             style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-            color = Color.Black
+            color = if (isInactive) Color.Gray else if (isNoStock) Color.Red else if (isLowStock) Color(0xFFffbd59) else Color.Black
         )
         Text(
             modifiedDate, 
@@ -391,11 +416,12 @@ fun RestockDialog(
 @Composable
 fun AddIngredientDialog(
     onDismiss: () -> Unit,
-    onAdd: (String, Double, Double) -> Unit
+    onAdd: (String, Double, Double, Double) -> Unit
 ) {
     var nameText by remember { mutableStateOf("") }
     var quantityText by remember { mutableStateOf("") }
     var reorderText by remember { mutableStateOf("") }
+    var extraPriceText by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf("") }
 
     // Clear error message after 5 seconds
@@ -413,7 +439,7 @@ fun AddIngredientDialog(
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
@@ -442,39 +468,56 @@ fun AddIngredientDialog(
                     )
                 )
 
-                Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black)
-                OutlinedTextField(
-                    value = quantityText,
-                    onValueChange = { if (it.all { char -> char.isDigit() }) quantityText = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
-                    placeholder = { Text("Enter quantity")},
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTrailingIconColor = Color.Black,
-                        unfocusedTrailingIconColor = Color.Black
-                    )
-                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black)
+                        OutlinedTextField(
+                            value = quantityText,
+                            onValueChange = { if (it.all { char -> char.isDigit() }) quantityText = it },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
+                            placeholder = { Text("0")},
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.Black,
+                                unfocusedTextColor = Color.Black,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent
+                            )
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black)
+                        OutlinedTextField(
+                            value = reorderText,
+                            onValueChange = { if (it.all { char -> char.isDigit() }) reorderText = it },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
+                            placeholder = { Text("0")},
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.Black,
+                                unfocusedTextColor = Color.Black,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
 
-                Text("Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("Extra Price", fontWeight = FontWeight.Bold, color = Color.Black)
                 OutlinedTextField(
-                    value = reorderText,
-                    onValueChange = { if (it.all { char -> char.isDigit() }) reorderText = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    value = extraPriceText,
+                    onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) extraPriceText = it },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
-                    placeholder = { Text("Enter reorder level")},
+                    placeholder = { Text("0.00")},
                     shape = RoundedCornerShape(12.dp),
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                    colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black,
                         focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTrailingIconColor = Color.Black,
-                        unfocusedTrailingIconColor = Color.Black
+                        unfocusedBorderColor = Color.Transparent
                     )
                 )
 
@@ -484,14 +527,11 @@ fun AddIngredientDialog(
                     onClick = {
                         val qty = quantityText.toDoubleOrNull() ?: 0.0
                         val reorder = reorderText.toDoubleOrNull() ?: 0.0
-                        if (nameText.isNotBlank() && qty != 0.0) {
-                            onAdd(nameText, qty, reorder)
-                        } else if (nameText.isBlank()) {
-                            errorMsg = "Please fill in the ingredient name."
-                        } else if (qty == 0.0) {
-                            errorMsg = "Please fill in the quantity."
+                        val extraPrice = extraPriceText.toDoubleOrNull() ?: 0.0
+                        if (nameText.isNotBlank()) {
+                            onAdd(nameText, qty, reorder, extraPrice)
                         } else {
-                            errorMsg = "Something went wrong."
+                            errorMsg = "Please fill in the ingredient name."
                         }
                     },
 
@@ -503,8 +543,7 @@ fun AddIngredientDialog(
                 }
 
                 if (errorMsg.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(errorMsg, fontWeight = FontWeight.Bold, color = Color.Red)
+                    Text(errorMsg, fontWeight = FontWeight.Bold, color = Color.Red, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -516,11 +555,13 @@ fun AddIngredientDialog(
 fun UpdateIngredientDialog(
     ingredient: IngredientEntity,
     onDismiss: () -> Unit,
-    onUpdate: (String, String, String, Double) -> Unit
+    onUpdate: (String, String, String, Double, Double) -> Unit,
+    onToggleStatus: (String) -> Unit
 ) {
     var nameText by remember { mutableStateOf(ingredient.name) }
     var selectedUnit by remember { mutableStateOf(ingredient.unit) }
     var reorderText by remember { mutableStateOf(ingredient.reorderLevel.toInt().toString()) }
+    var extraPriceText by remember { mutableStateOf(ingredient.extraPrice.toString()) }
     var expanded by remember { mutableStateOf(false) }
     val units = listOf("pcs", "kg", "liters", "grams", "cup")
     var errorMsg by remember { mutableStateOf("") }
@@ -539,7 +580,7 @@ fun UpdateIngredientDialog(
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
@@ -567,49 +608,69 @@ fun UpdateIngredientDialog(
                     )
                 )
 
-                Text("Unit", fontWeight = FontWeight.Bold, color = Color.Black)
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
-                    modifier = Modifier.background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp))
-                ) {
-                    OutlinedTextField(
-                        value = selectedUnit,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth(),
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                            focusedTextColor = Color.Black,
-                            unfocusedTextColor = Color.Black,
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedTrailingIconColor = Color.Black,
-                            unfocusedTrailingIconColor = Color.Black
-                        )
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
-                        modifier = Modifier.background(Color.White)
-                    ) {
-                        units.forEach { unit ->
-                            DropdownMenuItem(
-                                text = { Text(unit, color = Color.Black) },
-                                onClick = {
-                                    selectedUnit = unit
-                                    expanded = false
-                                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Unit", fontWeight = FontWeight.Bold, color = Color.Black)
+                        ExposedDropdownMenuBox(
+                            expanded = expanded,
+                            onExpandedChange = { expanded = !expanded },
+                            modifier = Modifier.background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp))
+                        ) {
+                            OutlinedTextField(
+                                value = selectedUnit,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                                    focusedTextColor = Color.Black,
+                                    unfocusedTextColor = Color.Black,
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedTrailingIconColor = Color.Black,
+                                    unfocusedTrailingIconColor = Color.Black
+                                )
                             )
+                            ExposedDropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false },
+                                modifier = Modifier.background(Color.White)
+                            ) {
+                                units.forEach { unit ->
+                                    DropdownMenuItem(
+                                        text = { Text(unit, color = Color.Black) },
+                                        onClick = {
+                                            selectedUnit = unit
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                            }
                         }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black)
+                        OutlinedTextField(
+                            value = reorderText,
+                            onValueChange = { if (it.all { char -> char.isDigit() }) reorderText = it },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.Black,
+                                unfocusedTextColor = Color.Black,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent
+                            )
+                        )
                     }
                 }
 
-                Text("Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("Extra Price", fontWeight = FontWeight.Bold, color = Color.Black)
                 OutlinedTextField(
-                    value = reorderText,
-                    onValueChange = { if (it.all { char -> char.isDigit() }) reorderText = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    value = extraPriceText,
+                    onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) extraPriceText = it },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -622,27 +683,35 @@ fun UpdateIngredientDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Button(
-                    onClick = {
-                        val reorder = reorderText.toDoubleOrNull() ?: 0.0
-                        if (nameText.isNotBlank() && reorder != 0.0) {
-                            onUpdate(ingredient.firebaseId, nameText, selectedUnit, reorder)
-                        } else if (nameText.isBlank()) {
-                            errorMsg = "Please fill in the ingredient name."
-                        } else if (reorder == 0.0) {
-                            errorMsg = "Reorder level cannot be zero."
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
-                    shape = RoundedCornerShape(24.dp)
-                ) {
-                    Text("Update", fontWeight = FontWeight.Bold, color = Color.White)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(
+                        onClick = { onToggleStatus(ingredient.firebaseId) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (ingredient.isActive == 1) Color(0xFFE21A22) else Color(0xFF4CAF50)),
+                        shape = RoundedCornerShape(24.dp)
+                    ) {
+                        Text(if (ingredient.isActive == 1) "Hide" else "Show", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    Button(
+                        onClick = {
+                            val reorder = reorderText.toDoubleOrNull() ?: 0.0
+                            val extraPrice = extraPriceText.toDoubleOrNull() ?: 0.0
+                            if (nameText.isNotBlank()) {
+                                onUpdate(ingredient.firebaseId, nameText, selectedUnit, reorder, extraPrice)
+                            } else {
+                                errorMsg = "Please fill in the ingredient name."
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                        shape = RoundedCornerShape(24.dp)
+                    ) {
+                        Text("Update", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
                 }
 
                 if (errorMsg.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(errorMsg, fontWeight = FontWeight.Bold, color = Color.Red)
+                    Text(errorMsg, fontWeight = FontWeight.Bold, color = Color.Red, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }

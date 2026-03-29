@@ -316,13 +316,17 @@ fun AddMenuDialog(
 
                     Text("Category", fontWeight = FontWeight.Bold, color = Color.Black)
                     var catExpanded by remember { mutableStateOf(false) }
-                    Box {
+                    ExposedDropdownMenuBox(
+                        expanded = catExpanded,
+                        onExpandedChange = { catExpanded = !catExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         OutlinedTextField(
                             value = selectedCategory,
                             onValueChange = {},
                             readOnly = true,
-                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.clickable { catExpanded = true }) },
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
@@ -331,9 +335,18 @@ fun AddMenuDialog(
                             ),
                             shape = RoundedCornerShape(12.dp)
                         )
-                        DropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                        ExposedDropdownMenu(
+                            expanded = catExpanded,
+                            onDismissRequest = { catExpanded = false },
+                            modifier = Modifier.background(Color.White),
+                            matchTextFieldWidth = true
+                        ) {
                             categories.forEach { cat ->
-                                DropdownMenuItem(text = { Text(cat) }, onClick = { selectedCategory = cat; catExpanded = false })
+                                DropdownMenuItem(
+                                    text = { Text(cat, color = Color.Black) },
+                                    onClick = { selectedCategory = cat; catExpanded = false },
+                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                                )
                             }
                         }
                     }
@@ -375,7 +388,7 @@ fun AddMenuDialog(
                             val priceVal = price.toDoubleOrNull() ?: 0.0
                             if (name.isBlank()) errorMsg = "Product name should be filled up"
                             else if (priceVal <= 0) errorMsg = "Price should be filled up"
-                            else if (selectedIngredients.isEmpty()) errorMsg = "Add at least one ingredient"
+                            else if (selectedIngredients.isEmpty() && selectedCategory !in listOf("Sauces", "Extra", "Drinks")) errorMsg = "Add at least one ingredient"
                             else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
                             else {
                                 isUploading = true
@@ -410,6 +423,7 @@ fun AddMenuDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IngredientSelectionRow(
     allIngredients: List<IngredientEntity>,
@@ -426,13 +440,17 @@ fun IngredientSelectionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(modifier = Modifier.weight(1f)) {
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded },
+            modifier = Modifier.weight(1f)
+        ) {
             OutlinedTextField(
                 value = currentIng?.name ?: "",
                 onValueChange = {},
                 readOnly = true,
-                modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.clickable { expanded = true }) },
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
@@ -441,9 +459,18 @@ fun IngredientSelectionRow(
                 ),
                 shape = RoundedCornerShape(12.dp)
             )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, Modifier.background(Color.White).height(200.dp)) {
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.background(Color.White).heightIn(max = 200.dp),
+                matchTextFieldWidth = true
+            ) {
                 allIngredients.forEach { ing ->
-                    DropdownMenuItem(text = { Text(ing.name, color = Color.Black) }, onClick = { onUpdate(ing.firebaseId, qty); expanded = false })
+                    DropdownMenuItem(
+                        text = { Text(ing.name, color = Color.Black) },
+                        onClick = { onUpdate(ing.firebaseId, qty); expanded = false },
+                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                    )
                 }
             }
         }

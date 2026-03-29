@@ -225,7 +225,7 @@ fun EditMenuScreen(
                                     val priceVal = price.toDoubleOrNull() ?: 0.0
                                     if (name.isBlank()) errorMsg = "Product name should be filled up"
                                     else if (priceVal <= 0) errorMsg = "Price should be filled up"
-                                    else if (selectedIngredients.isEmpty() && selectedCategory != "Sauces" && selectedCategory != "Extra") errorMsg = "Add at least one ingredient"
+                                    else if (selectedIngredients.isEmpty() && selectedCategory !in listOf("Sauces", "Extra", "Drinks")) errorMsg = "Add at least one ingredient"
                                     else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
                                     else {
                                         isUpdating = true
@@ -352,7 +352,7 @@ fun EditMenuScreen(
                                                 value = selectedCategory,
                                                 onValueChange = {},
                                                 readOnly = true,
-                                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
                                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
                                                 colors = OutlinedTextFieldDefaults.colors(
                                                     unfocusedContainerColor = Color(0xFFf3f4f0),
@@ -367,7 +367,8 @@ fun EditMenuScreen(
                                             ExposedDropdownMenu(
                                                 expanded = catExpanded,
                                                 onDismissRequest = { catExpanded = false },
-                                                modifier = Modifier.background(Color.White)
+                                                modifier = Modifier.background(Color.White),
+                                                matchTextFieldWidth = true
                                             ) {
                                                 categories.forEach { cat ->
                                                     DropdownMenuItem(
@@ -437,12 +438,15 @@ fun EditMenuScreen(
                                 } else {
                                     val isActive = menuItem?.isActive == 1
                                     Button(
-                                        onClick = { showConfirmDialog = true },
+                                        onClick = { 
+                                            if (isActive) viewModel.archiveMenuItem() 
+                                            else viewModel.activateMenuItem()
+                                        },
                                         modifier = Modifier.fillMaxWidth().height(48.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
                                         shape = RoundedCornerShape(20.dp)
                                     ) {
-                                        Text(if (isActive) "HIDE MENU" else "SHOW MENU", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                        Text(if (isActive) "HIDE ITEM" else "SHOW ITEM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                     }
                                 }
 
