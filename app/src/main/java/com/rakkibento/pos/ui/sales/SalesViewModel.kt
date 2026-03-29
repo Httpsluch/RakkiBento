@@ -76,7 +76,9 @@ data class SalesUiState(
     val orderSourceStats: List<OrderSourceStats> = emptyList(),
     val popularItems: List<PopularItem> = emptyList(),
     val popularSauces: List<PopularSauce> = emptyList(),
-    val itemsSoldDetails: List<ItemSoldDetail> = emptyList()
+    val itemsSoldDetails: List<ItemSoldDetail> = emptyList(),
+    val categoryFilter: String? = null,
+    val availableCategories: List<String> = emptyList()
 )
 
 class SalesViewModel(
@@ -93,13 +95,16 @@ class SalesViewModel(
     private val _selectedSummaryType = MutableStateFlow(SalesSummaryType.TOTAL_SALES)
     val selectedSummaryType: StateFlow<SalesSummaryType> = _selectedSummaryType.asStateFlow()
 
+    private val _categoryFilter = MutableStateFlow<String?>(null)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<SalesUiState> = combine(
         _selectedDate,
-        _selectedSummaryType
-    ) { date, summaryType ->
-        date to summaryType
-    }.flatMapLatest { (date, summaryType) ->
+        _selectedSummaryType,
+        _categoryFilter
+    ) { date, summaryType, categoryFilter ->
+        Triple(date, summaryType, categoryFilter)
+    }.flatMapLatest { (date, summaryType, categoryFilter) ->
         val startOfDay = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val endOfDay = date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
 
@@ -178,73 +183,130 @@ class SalesViewModel(
                 OrderSourceStats("Take out", takeOutSales.size, if (takeOutSales.isEmpty()) 0.0 else takeOutSales.averageOf { it.totalAmount })
             )
 
-            // Items Sold specific logic
+            // Popular Items logic
             var popularItems = emptyList<PopularItem>()
             var popularSauces = emptyList<PopularSauce>()
             var itemsSoldDetails = emptyList<ItemSoldDetail>()
+            var availableCategories = emptyList<String>()
 
+            val menuMap = allMenuItems.associateBy { it.firebaseId }
+            val ingredientMap = allIngredients.associateBy { it.firebaseId }
+
+            // Popular Dishes
+            popularItems = allSaleItems
+                .asSequence()
+                .mapNotNull { item ->
+                    val menu = menuMap[item.itemId]
+                    val category = menu?.category?.trim()?.lowercase() ?: ""
+                    if (menu != null && (category.startsWith("bento") || category.startsWith("donburi"))) {
+                        menu.name to item.quantity.toInt()
+                    } else null
+                }
+                .groupBy { it.first }
+                .map { (name, pairs) -> PopularItem(name, pairs.sumOf { it.second }) }
+                .sortedByDescending { it.count }
+                .take(5)
+                .toList()
+
+            // Popular Sauces
+            val saleItemQtyMap = allSaleItems.associate { it.saleItemId to it.quantity.toInt() }
+            popularSauces = allCustomizations
+                .asSequence()
+                .filter { it.action.lowercase() == "sauce" }
+                .mapNotNull { cust ->
+                    val qty = saleItemQtyMap[cust.saleItemId] ?: 0
+                    val sauceName = menuMap[cust.ingredientId]?.name
+                        ?: ingredientMap[cust.ingredientId]?.name
+                        ?: cust.description
+                    if (qty > 0 && sauceName != null) sauceName to qty else null
+                }
+                .groupBy { it.first }
+                .map { (name, pairs) -> PopularSauce(name, pairs.sumOf { it.second }) }
+                .sortedByDescending { it.count }
+                .take(5)
+                .toList()
+
+            // Items Sold Details
             if (summaryType == SalesSummaryType.ITEMS_SOLD) {
-                val menuMap = allMenuItems.associateBy { it.firebaseId }
-                val ingredientMap = allIngredients.associateBy { it.firebaseId }
+                val detailMap = mutableMapOf<Pair<String, String>, Pair<Int, Double>>()
+
+                fun addToDetail(name: String, category: String, qty: Int, revenue: Double) {
+                    val normalizedCategory = when (category.trim().lowercase()) {
+                        "sauce", "sauces" -> "Sauce"
+                        "extra", "extras" -> "Extra"
+                        "drinks", "drink" -> "Drinks"
+                        "bento bowls", "bento bowl" -> "Bento Bowls"
+                        "donburi bowls", "donburi bowl" -> "Donburi Bowls"
+                        "ala carte" -> "Ala Carte"
+                        else -> category.trim()
+                    }
+                    val key = Pair(name, normalizedCategory)
+                    val current = detailMap.getOrDefault(key, Pair(0, 0.0))
+                    detailMap[key] = Pair(current.first + qty, current.second + revenue)
+                }
+
+                allSaleItems.forEach { saleItem ->
+                    val menuItem = menuMap[saleItem.itemId] ?: return@forEach
+                    val itemCustomizations = allCustomizations.filter { it.saleItemId == saleItem.saleItemId }
+                    
+                    val riceCust = itemCustomizations.find { it.action == "rice" }
+                    val isAlaCarte = riceCust?.description?.contains("Ala Carte", ignoreCase = true) == true
+                    
+                    val mainQty = saleItem.quantity.toInt()
+                    
+                    val finalCategory = if (isAlaCarte) "Ala Carte" else (menuItem.category ?: "Unknown")
+                    val mainRevenue = if (isAlaCarte) {
+                        (menuItem.price + (riceCust?.priceChange ?: 0.0)) * mainQty
+                    } else {
+                        menuItem.price * mainQty
+                    }
+                    
+                    addToDetail(menuItem.name, finalCategory, mainQty, mainRevenue)
+
+                    if (riceCust != null && !isAlaCarte && riceCust.priceChange != 0.0) {
+                        addToDetail(riceCust.description ?: "Rice Adjustment", "Extra", mainQty, riceCust.priceChange * mainQty)
+                    }
+
+                    itemCustomizations.forEach { cust ->
+                        when (cust.action.lowercase()) {
+                            "extra" -> {
+                                val extraName = cust.description ?: "Extra"
+                                addToDetail(extraName, "Extra", cust.quantity.toInt() * mainQty, cust.priceChange * cust.quantity * mainQty)
+                            }
+                            "sauce" -> {
+                                val sauceName = cust.description ?: menuMap[cust.ingredientId]?.name ?: "Sauce"
+                                addToDetail(sauceName, "Sauce", mainQty, cust.priceChange * mainQty)
+                            }
+                        }
+                    }
+                }
+
+                val allDetails = detailMap.map { (key, value) ->
+                    ItemSoldDetail(
+                        itemName = key.first,
+                        category = key.second,
+                        quantitySold = value.first,
+                        totalRevenue = value.second
+                    )
+                }
                 
-                // Popular Dishes (Bento Bowl and Donburi Bowl only)
-                popularItems = allSaleItems
-                    .asSequence()
-                    .mapNotNull { item ->
-                        val menu = menuMap[item.itemId]
-                        val category = menu?.category?.trim()?.lowercase() ?: ""
-                        if (menu != null && (category.startsWith("bento") || category.startsWith("donburi"))) {
-                            menu.name to item.quantity.toInt()
-                        } else null
-                    }
-                    .groupBy { it.first }
-                    .map { (name, pairs) -> PopularItem(name, pairs.sumOf { it.second }) }
-                    .sortedByDescending { it.count }
-                    .take(5)
-                    .toList()
+                availableCategories = allDetails.map { it.category }.distinct().sorted()
 
-                // Popular Sauces
-                val saleItemQtyMap = allSaleItems.associate { it.saleItemId to it.quantity.toInt() }
-                popularSauces = allCustomizations
-                    .asSequence()
-                    .filter { it.action.lowercase() == "sauce" }
-                    .mapNotNull { cust ->
-                        val qty = saleItemQtyMap[cust.saleItemId] ?: 0
-                        // Lookup sauce name: check menuMap first (since sauces are menu items), then ingredientMap, then description
-                        val sauceName = menuMap[cust.ingredientId]?.name
-                            ?: ingredientMap[cust.ingredientId]?.name
-                            ?: cust.description
-                        if (qty > 0 && sauceName != null) sauceName to qty else null
-                    }
-                    .groupBy { it.first }
-                    .map { (name, pairs) -> PopularSauce(name, pairs.sumOf { it.second }) }
-                    .sortedByDescending { it.count }
-                    .take(5)
-                    .toList()
-
-                // Items Sold Details
-                itemsSoldDetails = allSaleItems
-                    .mapNotNull { item ->
-                        val menu = menuMap[item.itemId]
-                        if (menu != null) {
-                            ItemSoldDetail(
-                                itemName = menu.name,
-                                category = menu.category ?: "Unknown",
-                                quantitySold = item.quantity.toInt(),
-                                totalRevenue = item.subtotal
-                            )
-                        } else null
-                    }
-                    .groupBy { it.itemName }
-                    .map { (name, details) ->
-                        ItemSoldDetail(
-                            itemName = name,
-                            category = details.first().category,
-                            quantitySold = details.sumOf { it.quantitySold },
-                            totalRevenue = details.sumOf { it.totalRevenue }
-                        )
-                    }
-                    .sortedByDescending { it.quantitySold }
+                itemsSoldDetails = allDetails
+                    .filter { categoryFilter == null || it.category == categoryFilter }
+                    .sortedWith(
+                        compareBy<ItemSoldDetail> { detail ->
+                            when(detail.category) {
+                                "Ala Carte" -> 1
+                                "Bento Bowls" -> 2
+                                "Donburi Bowls" -> 3
+                                "Extra" -> 4
+                                "Drinks" -> 5
+                                "Sauce" -> 6
+                                else -> 7
+                            }
+                        }.thenByDescending { it.quantitySold }
+                    )
             }
 
             SalesUiState(
@@ -260,7 +322,9 @@ class SalesViewModel(
                 orderSourceStats = orderSourceStats,
                 popularItems = popularItems,
                 popularSauces = popularSauces,
-                itemsSoldDetails = itemsSoldDetails
+                itemsSoldDetails = itemsSoldDetails,
+                categoryFilter = categoryFilter,
+                availableCategories = availableCategories
             )
         }
     }.stateIn(
@@ -275,10 +339,16 @@ class SalesViewModel(
 
     fun selectSummaryType(type: SalesSummaryType) {
         _selectedSummaryType.value = type
+        _categoryFilter.value = null // Reset filter when switching tabs
+    }
+
+    fun setCategoryFilter(category: String?) {
+        _categoryFilter.value = category
     }
 
     fun resetSelection() {
         _selectedSummaryType.value = SalesSummaryType.TOTAL_SALES
+        _categoryFilter.value = null
     }
 }
 

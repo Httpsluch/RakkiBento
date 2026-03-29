@@ -2,13 +2,17 @@ package com.rakkibento.pos.ui.sales
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.rakkibento.pos.R
 import java.time.Instant
 import java.time.ZoneId
@@ -245,7 +250,10 @@ fun SalesScreen(
                                     ItemsSoldVisualization(
                                         popularItems = uiState.popularItems,
                                         popularSauces = uiState.popularSauces,
-                                        itemsSoldDetails = uiState.itemsSoldDetails
+                                        itemsSoldDetails = uiState.itemsSoldDetails,
+                                        categoryFilter = uiState.categoryFilter,
+                                        availableCategories = uiState.availableCategories,
+                                        onCategoryFilterChange = viewModel::setCategoryFilter
                                     )
                                 } else {
                                     // Default Visualizations (Sales/Orders)
@@ -330,7 +338,10 @@ fun SalesScreen(
 fun ItemsSoldVisualization(
     popularItems: List<PopularItem>,
     popularSauces: List<PopularSauce>,
-    itemsSoldDetails: List<ItemSoldDetail>
+    itemsSoldDetails: List<ItemSoldDetail>,
+    categoryFilter: String?,
+    availableCategories: List<String>,
+    onCategoryFilterChange: (String?) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -354,7 +365,12 @@ fun ItemsSoldVisualization(
         
         Spacer(modifier = Modifier.height(32.dp))
         
-        ItemsSoldTable(itemsSoldDetails)
+        ItemsSoldTable(
+            details = itemsSoldDetails,
+            categoryFilter = categoryFilter,
+            availableCategories = availableCategories,
+            onCategoryFilterChange = onCategoryFilterChange
+        )
     }
 }
 
@@ -433,15 +449,55 @@ fun HorizontalBarChart(
 }
 
 @Composable
-fun ItemsSoldTable(details: List<ItemSoldDetail>) {
+fun ItemsSoldTable(
+    details: List<ItemSoldDetail>,
+    categoryFilter: String?,
+    availableCategories: List<String>,
+    onCategoryFilterChange: (String?) -> Unit
+) {
+    var showFilterMenu by remember { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFFBD59), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Item Name", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), color = Color.White, fontSize = 16.sp)
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Item Name", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 16.sp)
                 Text("Category", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
                 Text("Quantity Sold", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
-                Text("Total Revenue", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.White, fontSize = 16.sp)
-                Icon(Icons.Default.FilterAlt, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text("Total Revenue", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
+                
+                Box(modifier = Modifier.weight(0.15f)) {
+                    Icon(
+                        imageVector = if (categoryFilter != null) Icons.Default.FilterAlt else Icons.Outlined.FilterAlt,
+                        contentDescription = "Filter",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clickable { showFilterMenu = true }
+                    )
+                    
+                    DropdownMenu(
+                        expanded = showFilterMenu,
+                        onDismissRequest = { showFilterMenu = false },
+                        modifier = Modifier.background(Color.White)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("All Categories", color = Color.Black) },
+                            onClick = {
+                                onCategoryFilterChange(null)
+                                showFilterMenu = false
+                            }
+                        )
+                        availableCategories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category, color = Color.Black) },
+                                onClick = {
+                                    onCategoryFilterChange(category)
+                                    showFilterMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
@@ -451,15 +507,21 @@ fun ItemsSoldTable(details: List<ItemSoldDetail>) {
                 Text("no current item sold", fontSize = 18.sp, fontStyle = FontStyle.Italic, color = Color.Gray)
             }
         } else {
-            details.forEach { detail ->
-                Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(detail.itemName, modifier = Modifier.weight(1.5f), color = Color.Black, fontSize = 16.sp)
-                    Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                    Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                    Text("₱${String.format(Locale.getDefault(), "%,.0f", detail.totalRevenue)}", modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.width(20.dp))
+            // Fixed height for 7 rows (approx 14dp padding * 2 + 24dp text height = 52dp per row)
+            // 52dp * 7 = 364dp
+            Box(modifier = Modifier.fillMaxWidth().height(364.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(details) { detail ->
+                        Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(detail.itemName, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp)
+                            Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                            Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                            Text("₱${String.format(Locale.getDefault(), "%,.0f", detail.totalRevenue)}", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(20.dp))
+                        }
+                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                    }
                 }
-                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
             }
         }
     }
