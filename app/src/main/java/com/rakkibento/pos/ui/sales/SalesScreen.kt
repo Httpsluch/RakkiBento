@@ -30,7 +30,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.work.WorkManager
 import com.rakkibento.pos.R
+import com.rakkibento.pos.utils.SalesPDFExportWorker
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -53,6 +57,7 @@ fun SalesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
+    val context = LocalContext.current
     
     // Automatically reset selection to Total Sales when entering screen
     LaunchedEffect(Unit) {
@@ -140,7 +145,15 @@ fun SalesScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                onClick = { },
+                                onClick = {
+                                    val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
+                                    WorkManager.getInstance(context).enqueue(request)
+                                    Toast.makeText(
+                                        context,
+                                        "Exporting PDF… saved to Documents/SalesReports",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFff751f)),
                                 shape = RoundedCornerShape(20.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
