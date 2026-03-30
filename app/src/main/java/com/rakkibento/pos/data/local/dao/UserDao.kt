@@ -2,6 +2,7 @@ package com.rakkibento.pos.data.local.dao
 
 import androidx.room.*
 import com.rakkibento.pos.data.local.entities.UserEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDao {
@@ -34,4 +35,10 @@ interface UserDao {
     
     @Query("UPDATE users SET last_synced = :timestamp WHERE firebase_uid = :firebaseUid")
     suspend fun updateLastSynced(firebaseUid: String, timestamp: Long)
+
+    @Query("SELECT * FROM users WHERE role IN ('staff', 'manager', 'admin')")
+    fun getAllStaff(): Flow<List<UserEntity>>
+
+    @Query("SELECT COUNT(*) FROM users WHERE username = :username AND firebase_uid != :excludeUid")
+    suspend fun countUsersWithUsername(username: String, excludeUid: String): Int
 }

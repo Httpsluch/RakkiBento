@@ -48,12 +48,13 @@ fun SettingsScreen(
     onNavigateToInventory: () -> Unit = {},
     onNavigateToOrders: () -> Unit = {},
     onNavigateToDashboard: () -> Unit,
-    onNavigateToSales: () -> Unit
+    onNavigateToSales: () -> Unit,
+    onNavigateToManageAccounts: () -> Unit = {}
 ) {
     val lastSyncDate by viewModel.lastSyncDate.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
     val managerPin by viewModel.managerPin.collectAsState()
-    val userIsAdmin = userRole.equals("admin", ignoreCase = true)
+    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -110,7 +111,7 @@ fun SettingsScreen(
                             onNavigateToOrders = onNavigateToOrders,
                             onNavigateToSales = onNavigateToSales,
                             onNavigateToDashboard = onNavigateToDashboard,
-                            userIsAdmin = userIsAdmin
+                            userIsAdmin = userIsAdminOrManager
                         )
                     }
 
@@ -140,69 +141,6 @@ fun SettingsScreen(
                                     .padding(24.dp)
                                     .verticalScroll(rememberScrollState())
                             ) {
-                                // PIN Section
-                                if(userIsAdmin) {
-                                    Text(
-                                        text = "Security",
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "Manage your security PIN for sensitive operations like order cancellation.",
-                                        color = Color.Gray
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = Color(0xFFF5F5F5)
-                                        ),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(16.dp)
-                                                .fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "Manager PIN",
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.Black
-                                                )
-                                                Text(
-                                                    if (managerPin == null) "No PIN set up yet." else "A PIN is active for manager functions.",
-                                                    fontSize = 12.sp,
-                                                    color = Color.Gray
-                                                )
-                                            }
-
-                                            Button(
-                                                onClick = { 
-                                                    adminPasswordError = null
-                                                    showPasswordDialog = true 
-                                                },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFFFF751F)
-                                                ),
-                                                shape = RoundedCornerShape(8.dp)
-                                            ) {
-                                                Text(
-                                                    if (managerPin == null) "Set up PIN" else "Change PIN",
-                                                    color = Color.White
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(32.dp))
-
                                 // Sync Section
                                 Text(
                                     text = "Cloud Synchronization",
@@ -272,15 +210,127 @@ fun SettingsScreen(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(32.dp))
+                                if(userIsAdminOrManager) {
+                                    Spacer(modifier = Modifier.height(32.dp))
 
-                                Text(
-                                    text = "Account",
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
+                                    // PIN Section
+                                    Text(
+                                        text = "Security",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Manage your security PIN for sensitive operations like order cancellation.",
+                                        color = Color.Gray
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = Color(0xFFF5F5F5)
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "Manager PIN",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black
+                                                )
+                                                Text(
+                                                    if (managerPin == null) "No PIN set up yet." else "A PIN is active for manager functions.",
+                                                    fontSize = 12.sp,
+                                                    color = Color.Gray
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = { 
+                                                    adminPasswordError = null
+                                                    showPasswordDialog = true 
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(
+                                                    if (managerPin == null) "Set up PIN" else "Change PIN",
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(32.dp))
+
+                                    Text(
+                                        text = "Account Management",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Create and manage employee accounts, roles, and access permissions.",
+                                        color = Color.Gray
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = Color(0xFFF5F5F5)
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "Manage Accounts",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black
+                                                )
+                                                Text(
+                                                    "View and edit staff information.",
+                                                    fontSize = 12.sp,
+                                                    color = Color.Gray
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = onNavigateToManageAccounts,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(
+                                                    "Manage Accounts",
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(32.dp))
 
                                 Button(
                                     onClick = { showLogoutDialog = true },
@@ -292,7 +342,7 @@ fun SettingsScreen(
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = Color.White)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Logout", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                                    Text("Log out", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
                                 }
                             }
                         }
@@ -419,7 +469,7 @@ fun LogoutConfirmationDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Logout", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Log out", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
             }
@@ -447,14 +497,14 @@ fun AdminPasswordDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Verify Admin Identity",
+                    text = "Verify Identity",
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                     color = Color.Black
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Please enter your admin password to continue.",
+                    text = "Please enter your password to continue.",
                     color = Color.Gray,
                     textAlign = TextAlign.Center
                 )

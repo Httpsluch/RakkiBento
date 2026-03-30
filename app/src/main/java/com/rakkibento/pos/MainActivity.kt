@@ -37,6 +37,8 @@ import com.rakkibento.pos.ui.orders.OrderScreen
 import com.rakkibento.pos.ui.orders.OrderViewModel
 import com.rakkibento.pos.ui.sales.SalesScreen
 import com.rakkibento.pos.ui.sales.SalesViewModel
+import com.rakkibento.pos.ui.manage_accounts.ManageAccountScreen
+import com.rakkibento.pos.ui.manage_accounts.ManageAccountViewModel
 import com.rakkibento.pos.ui.theme.RakkiBentoTheme
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.launch
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 var showInventory by remember { mutableStateOf(false) }
                 var showOrders by remember { mutableStateOf(false) }
                 var showSales by remember { mutableStateOf(false) }
+                var showManageAccounts by remember { mutableStateOf(false) }
                 var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
                 var currentUserName by remember { mutableStateOf("") }
                 var userRole by remember { mutableStateOf("") }
@@ -81,6 +84,7 @@ class MainActivity : ComponentActivity() {
                 val inventoryViewModel: InventoryViewModel = viewModel(factory = viewModelFactory)
                 val orderViewModel: OrderViewModel = viewModel(factory = viewModelFactory)
                 val salesViewModel: SalesViewModel = viewModel(factory = viewModelFactory)
+                val manageAccountViewModel: ManageAccountViewModel = viewModel(factory = viewModelFactory)
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
@@ -166,6 +170,43 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToMenu = {
                                     showSettings = false
                                     showMenu = true
+                                },
+                                onNavigateToManageAccounts = {
+                                    showSettings = false
+                                    showManageAccounts = true
+                                }
+                            )
+                        } else if (showManageAccounts){
+                            ManageAccountScreen(
+                                userName = currentUserName,
+                                userRole = userRole,
+                                userId = currentFirebaseUid ?: "",
+                                viewModel = manageAccountViewModel,
+                                onBack = { showManageAccounts = false; showSettings = true },
+                                onNavigateToSettings = { showManageAccounts = false; showSettings = true },
+                                onNavigateToMenu = {
+                                    showManageAccounts = false
+                                    showSettings = false
+                                    showMenu = true
+                                },
+                                onNavigateToInventory = {
+                                    showManageAccounts = false
+                                    showSettings = false
+                                    showInventory = true
+                                },
+                                onNavigateToOrders = {
+                                    showManageAccounts = false
+                                    showSettings = false
+                                    showOrders = true
+                                },
+                                onNavigateToDashboard = {
+                                    showManageAccounts = false
+                                    showSettings = false
+                                },
+                                onNavigateToSales = {
+                                    showManageAccounts = false
+                                    showSettings = false
+                                    showSales = true
                                 }
                             )
                         } else if (showAddOrder) {

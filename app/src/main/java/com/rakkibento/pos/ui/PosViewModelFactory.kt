@@ -14,6 +14,7 @@ import com.rakkibento.pos.ui.menu.MenuViewModel
 import com.rakkibento.pos.ui.orders.OrderViewModel
 import com.rakkibento.pos.ui.settings.SettingsViewModel
 import com.rakkibento.pos.ui.sales.SalesViewModel
+import com.rakkibento.pos.ui.manage_accounts.ManageAccountViewModel
 
 
 class PosViewModelFactory(private val appDatabase: AppDatabase, private val context: Context) : ViewModelProvider.Factory {
@@ -90,6 +91,12 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.saleItemCustomizationDao(),
                     appDatabase.menuItemDao(),
                     appDatabase.ingredientDao()
+                ) as T
+            }
+            modelClass.isAssignableFrom(ManageAccountViewModel::class.java) -> {
+                ManageAccountViewModel(
+                    appDatabase.userDao(),
+                    appDatabase.settingDao()
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
