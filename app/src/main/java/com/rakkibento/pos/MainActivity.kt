@@ -174,7 +174,8 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToManageAccounts = {
                                     showSettings = false
                                     showManageAccounts = true
-                                }
+                                },
+                                onNavigateToAuditLog = {}
                             )
                         } else if (showManageAccounts){
                             ManageAccountScreen(

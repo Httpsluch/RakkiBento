@@ -49,12 +49,14 @@ fun SettingsScreen(
     onNavigateToOrders: () -> Unit = {},
     onNavigateToDashboard: () -> Unit,
     onNavigateToSales: () -> Unit,
-    onNavigateToManageAccounts: () -> Unit = {}
+    onNavigateToManageAccounts: () -> Unit = {},
+    onNavigateToAuditLog: () -> Unit = {}
 ) {
     val lastSyncDate by viewModel.lastSyncDate.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
     val managerPin by viewModel.managerPin.collectAsState()
     val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
+    val userIsAdmin = userRole.equals("admin", ignoreCase = true)
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -325,6 +327,119 @@ fun SettingsScreen(
                                                     "Manage Accounts",
                                                     color = Color.White
                                                 )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (userIsAdmin) {
+                                    Spacer(modifier = Modifier.height(32.dp))
+
+                                    Text(
+                                        text = "Audit Logs",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Track all system activities, changes, and user actions for security auditing.",
+                                        color = Color.Gray
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = Color(0xFFF5F5F5)
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "System Activity",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black
+                                                )
+                                                Text(
+                                                    "Review detailed logs of all operations.",
+                                                    fontSize = 12.sp,
+                                                    color = Color.Gray
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = onNavigateToAuditLog,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(
+                                                    "View Log",
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(32.dp))
+
+                                    Text(
+                                        text = "Database Management",
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Perform database operations like exporting data local storage.",
+                                        color = Color.Gray
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = Color(0xFFF5F5F5)
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "Maintenance",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black
+                                                )
+                                                Text(
+                                                    "Export local database.",
+                                                    fontSize = 12.sp,
+                                                    color = Color.Gray
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = { viewModel.exportDatabase() },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text("Export", color = Color.White)
                                             }
                                         }
                                     }

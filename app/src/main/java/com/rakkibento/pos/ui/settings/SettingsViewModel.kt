@@ -91,6 +91,10 @@ class SettingsViewModel(
         }
     }
 
+    fun exportDatabase() {
+        // TODO: Implement database export
+    }
+
     private fun formatTimestamp(timestamp: Long): String {
         val sdf = SimpleDateFormat("MMM dd, yyyy h:mm:ss a", Locale.getDefault())
         return sdf.format(Date(timestamp))
