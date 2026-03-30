@@ -138,12 +138,14 @@ fun MenuScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(if (isMobile) 2 else if (isCompact) 3 else 4),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .background(Color.White, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                            .padding(16.dp)
+                            .padding(vertical = 0.dp, horizontal = 16.dp)
                     ) {
+
+
                         if (userIsAdmin) {
                             item(key = "add_menu_card") { 
                                 AddMenuItemCard(onClick = { showAddMenuDialog = true }) 
@@ -501,7 +503,8 @@ fun AddMenuItemCard(onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(215.dp)
+            .height(245.dp)
+            .padding(vertical = 12.dp)
             .clickable { onClick() }
     ) {
         Column(
@@ -526,7 +529,7 @@ fun MenuGridItem(
     Card(
         colors = CardDefaults.cardColors(containerColor = if (item.isActive == 1) Color.White else Color(0xFFF5F5F5)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).border(1.dp, Color.LightGray, shape = RoundedCornerShape(12.dp)).clickable { onClick() }
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp, top = 12.dp).border(1.dp, Color.LightGray, shape = RoundedCornerShape(12.dp)).clickable { onClick() }
     ) {
         Box {
             Column(modifier = Modifier.padding(12.dp)) {

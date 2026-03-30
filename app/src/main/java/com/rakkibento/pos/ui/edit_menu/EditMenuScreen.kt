@@ -200,8 +200,8 @@ fun EditMenuScreen(
                     ) {
                         Text(
                             text = "EDIT MENU",
-                            fontSize = 42.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Black,
                             color = Color.Black
                         )
 
@@ -256,141 +256,102 @@ fun EditMenuScreen(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xFFf3f4f0))
-                            .verticalScroll(rememberScrollState())
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Card(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().background(Color.White, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
-                        ) {
-                            Column(modifier = Modifier.padding(32.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    // Left side: Image selection
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                        Column(modifier = Modifier.padding(32.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                // Left side: Image selection
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(220.dp)
+                                            .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
+                                            .clickable { launcher.launch("image/*") },
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(220.dp)
-                                                .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
-                                                .clickable { launcher.launch("image/*") },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (imageUri != null) {
-                                                AsyncImage(
-                                                    model = imageUri,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                                    contentScale = ContentScale.Crop
-                                                )
-                                            } else if (!menuItem?.imagePath.isNullOrEmpty()) {
-                                                AsyncImage(
-                                                    model = File(menuItem!!.imagePath!!),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                                    contentScale = ContentScale.Crop
-                                                )
-                                            } else if (!menuItem?.imageUrl.isNullOrEmpty()) {
-                                                AsyncImage(
-                                                    model = menuItem!!.imageUrl,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                                    contentScale = ContentScale.Crop
-                                                )
-                                            } else {
-                                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(100.dp), tint = Color.Gray.copy(alpha = 0.5f))
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Button(
-                                            onClick = { launcher.launch("image/*") },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
-                                            shape = RoundedCornerShape(24.dp),
-                                            modifier = Modifier.width(220.dp).height(48.dp)
-                                        ) {
-                                            Text("Add Image", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(48.dp))
-
-                                    // Right side: Name, Category, Price
-                                    Column(modifier = Modifier.weight(1.5f)) {
-                                        Text("Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        OutlinedTextField(
-                                            value = name,
-                                            onValueChange = { name = it },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                unfocusedContainerColor = Color(0xFFf3f4f0),
-                                                focusedContainerColor = Color(0xFFf3f4f0),
-                                                focusedBorderColor = Color.Transparent,
-                                                unfocusedBorderColor = Color.Transparent,
-                                                focusedTextColor = Color.Black,
-                                                unfocusedTextColor = Color.Black
-                                            ),
-                                            shape = RoundedCornerShape(12.dp)
-                                        )
-
-                                        Spacer(modifier = Modifier.height(12.dp))
-
-                                        Text("Category", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        var catExpanded by remember { mutableStateOf(false) }
-                                        
-                                        ExposedDropdownMenuBox(
-                                            expanded = catExpanded,
-                                            onExpandedChange = { catExpanded = !catExpanded },
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            OutlinedTextField(
-                                                value = selectedCategory,
-                                                onValueChange = {},
-                                                readOnly = true,
-                                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
-                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                                                colors = OutlinedTextFieldDefaults.colors(
-                                                    unfocusedContainerColor = Color(0xFFf3f4f0),
-                                                    focusedContainerColor = Color(0xFFf3f4f0),
-                                                    focusedBorderColor = Color.Transparent,
-                                                    unfocusedBorderColor = Color.Transparent,
-                                                    focusedTextColor = Color.Black,
-                                                    unfocusedTextColor = Color.Black
-                                                ),
-                                                shape = RoundedCornerShape(12.dp)
+                                        if (imageUri != null) {
+                                            AsyncImage(
+                                                model = imageUri,
+                                                contentDescription = null,
+                                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                                contentScale = ContentScale.Crop
                                             )
-                                            ExposedDropdownMenu(
-                                                expanded = catExpanded,
-                                                onDismissRequest = { catExpanded = false },
-                                                modifier = Modifier.background(Color.White),
-                                                matchTextFieldWidth = true
-                                            ) {
-                                                categories.forEach { cat ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(cat, color = Color.Black) },
-                                                        onClick = {
-                                                            selectedCategory = cat
-                                                            catExpanded = false
-                                                        }
-                                                    )
-                                                }
-                                            }
+                                        } else if (!menuItem?.imagePath.isNullOrEmpty()) {
+                                            AsyncImage(
+                                                model = File(menuItem!!.imagePath!!),
+                                                contentDescription = null,
+                                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else if (!menuItem?.imageUrl.isNullOrEmpty()) {
+                                            AsyncImage(
+                                                model = menuItem!!.imageUrl,
+                                                contentDescription = null,
+                                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else {
+                                            Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(100.dp), tint = Color.Gray.copy(alpha = 0.5f))
                                         }
+                                    }
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Button(
+                                        onClick = { launcher.launch("image/*") },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                        shape = RoundedCornerShape(24.dp),
+                                        modifier = Modifier.width(220.dp).height(48.dp)
+                                    ) {
+                                        Text("Add Image", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                    }
+                                }
 
-                                        Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.width(48.dp))
 
-                                        Text("Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                // Right side: Name, Category, Price
+                                Column(modifier = Modifier.weight(1.5f)) {
+                                    Text("Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    OutlinedTextField(
+                                        value = name,
+                                        onValueChange = { name = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            unfocusedContainerColor = Color(0xFFf3f4f0),
+                                            focusedContainerColor = Color(0xFFf3f4f0),
+                                            focusedBorderColor = Color.Transparent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            focusedTextColor = Color.Black,
+                                            unfocusedTextColor = Color.Black
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    Text("Category", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    var catExpanded by remember { mutableStateOf(false) }
+
+                                    ExposedDropdownMenuBox(
+                                        expanded = catExpanded,
+                                        onExpandedChange = { catExpanded = !catExpanded },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
                                         OutlinedTextField(
-                                            value = price,
-                                            onValueChange = { price = it },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            value = selectedCategory,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
                                             colors = OutlinedTextFieldDefaults.colors(
                                                 unfocusedContainerColor = Color(0xFFf3f4f0),
                                                 focusedContainerColor = Color(0xFFf3f4f0),
@@ -401,59 +362,95 @@ fun EditMenuScreen(
                                             ),
                                             shape = RoundedCornerShape(12.dp)
                                         )
+                                        ExposedDropdownMenu(
+                                            expanded = catExpanded,
+                                            onDismissRequest = { catExpanded = false },
+                                            modifier = Modifier.background(Color.White),
+                                            matchTextFieldWidth = true
+                                        ) {
+                                            categories.forEach { cat ->
+                                                DropdownMenuItem(
+                                                    text = { Text(cat, color = Color.Black) },
+                                                    onClick = {
+                                                        selectedCategory = cat
+                                                        catExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
                                     }
-                                }
 
-                                Spacer(modifier = Modifier.height(32.dp))
+                                    Spacer(modifier = Modifier.height(12.dp))
 
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f), fontSize = 20.sp)
-                                    Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(0.15f), fontSize = 20.sp)
-                                    Spacer(modifier = Modifier.width(48.dp)) // Aligns with delete icon
-                                }
-
-                                selectedIngredients.forEachIndexed { index, pair ->
-                                    IngredientSelectionRow(
-                                        allIngredients = allIngredients,
-                                        selectedIngId = pair.first,
-                                        qty = pair.second,
-                                        onRemove = { selectedIngredients.removeAt(index) },
-                                        onUpdate = { id, q -> selectedIngredients[index] = id to q }
+                                    Text("Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    OutlinedTextField(
+                                        value = price,
+                                        onValueChange = { price = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            unfocusedContainerColor = Color(0xFFf3f4f0),
+                                            focusedContainerColor = Color(0xFFf3f4f0),
+                                            focusedBorderColor = Color.Transparent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            focusedTextColor = Color.Black,
+                                            unfocusedTextColor = Color.Black
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
                                     )
                                 }
+                            }
 
-                                Row(
-                                    modifier = Modifier.padding(vertical = 12.dp).clickable { selectedIngredients.add("" to "") },
-                                    verticalAlignment = Alignment.CenterVertically
+                            Spacer(modifier = Modifier.height(32.dp))
+
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f), fontSize = 20.sp)
+                                Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(0.15f), fontSize = 20.sp)
+                                Spacer(modifier = Modifier.width(48.dp)) // Aligns with delete icon
+                            }
+
+                            selectedIngredients.forEachIndexed { index, pair ->
+                                IngredientSelectionRow(
+                                    allIngredients = allIngredients,
+                                    selectedIngId = pair.first,
+                                    qty = pair.second,
+                                    onRemove = { selectedIngredients.removeAt(index) },
+                                    onUpdate = { id, q -> selectedIngredients[index] = id to q }
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.padding(vertical = 12.dp).clickable { selectedIngredients.add("" to "") },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(24.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Add ingredients", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            }
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            if (isUpdating) {
+                                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                            } else {
+                                val isActive = menuItem?.isActive == 1
+                                Button(
+                                    onClick = {
+                                        if (isActive) viewModel.archiveMenuItem()
+                                        else viewModel.activateMenuItem()
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
+                                    shape = RoundedCornerShape(20.dp)
                                 ) {
-                                    Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(24.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Add ingredients", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    Text(if (isActive) "HIDE ITEM" else "SHOW ITEM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 }
+                            }
 
-                                Spacer(modifier = Modifier.height(24.dp))
-
-                                if (isUpdating) {
-                                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-                                } else {
-                                    val isActive = menuItem?.isActive == 1
-                                    Button(
-                                        onClick = { 
-                                            if (isActive) viewModel.archiveMenuItem() 
-                                            else viewModel.activateMenuItem()
-                                        },
-                                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
-                                        shape = RoundedCornerShape(20.dp)
-                                    ) {
-                                        Text(if (isActive) "HIDE ITEM" else "SHOW ITEM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                    }
-                                }
-
-                                if (errorMsg.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                                }
+                            if (errorMsg.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -467,8 +464,8 @@ fun EditMenuScreen(
 fun Header(userName: String) {
     Surface(modifier = Modifier.fillMaxWidth(), color = Color.White) {
         Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "RAKKI BENTO", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF751F), fontSize = 32.sp)
-            Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 22.sp)
+            Text(text = "RAKKI BENTO", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF751F), fontSize = 24.sp)
+            Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 18.sp)
         }
     }
     HorizontalDivider(thickness = 2.dp, color = Color.LightGray)
