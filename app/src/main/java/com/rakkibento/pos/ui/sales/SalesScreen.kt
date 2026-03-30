@@ -460,7 +460,7 @@ fun ItemsSoldTable(
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFFBD59), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Item Name", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 16.sp)
+                Text("Item Name", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
                 Text("Category", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
                 Text("Quantity Sold", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
                 Text("Total Revenue", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
@@ -513,7 +513,7 @@ fun ItemsSoldTable(
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(details) { detail ->
                         Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(detail.itemName, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp)
+                            Text(detail.itemName, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
                             Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
                             Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
                             Text("₱${String.format(Locale.getDefault(), "%,.0f", detail.totalRevenue)}", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
