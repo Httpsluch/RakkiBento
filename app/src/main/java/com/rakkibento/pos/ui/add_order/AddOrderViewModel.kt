@@ -293,7 +293,8 @@ class AddOrderViewModel(
         if (additionalRequired.isEmpty()) return true
 
         return additionalRequired.all { (ingredientId, required) ->
-            val available = (ingredients[ingredientId]?.stockQty ?: 0.0) - (usedStock[ingredientId] ?: 0.0)
+            val ingredient = ingredients[ingredientId] ?: return@all true // If not an ingredient, assume infinite stock
+            val available = ingredient.stockQty - (usedStock[ingredientId] ?: 0.0)
             available >= required
         }
     }
@@ -311,7 +312,8 @@ class AddOrderViewModel(
             val additionalRequired = computeAdditionalRequiredPerUnit(orderItem, allRecipes)
 
             val canAdd = additionalRequired.isEmpty() || additionalRequired.all { (ingredientId, required) ->
-                val available = (ingredients[ingredientId]?.stockQty ?: 0.0) - (usedStock[ingredientId] ?: 0.0)
+                val ingredient = ingredients[ingredientId] ?: return@all true // If not an ingredient, assume infinite stock
+                val available = ingredient.stockQty - (usedStock[ingredientId] ?: 0.0)
                 available >= required
             }
 
@@ -472,6 +474,7 @@ class AddOrderViewModel(
                     savedSale = sale
 
                     val allRecipes = allRecipesFlow.value
+                    val ingredients = allIngredientsFlow.value
 
                     state.items.forEach { orderItem ->
                         val itemUnitPrice = orderItem.menuItem.price + orderItem.riceOption.priceAdjustment
@@ -575,9 +578,9 @@ class AddOrderViewModel(
                                     )
                                     inventoryMovementDao.insertOrUpdate(movement)
                                 }
-                            } else {
+                            } else if (ingredients.any { it.firebaseId == extra.menuItemId }) {
                                 // Direct ingredient extra deduction (e.g. +1 pc Shanghai)
-                                // We deduct exactly what the user selected as quantity
+                                // Only deduct if it exists in the ingredients table to satisfy FK constraints
                                 val totalDeduct = extra.quantity.toDouble() * orderItem.quantity
                                 ingredientDao.updateStock(extra.menuItemId, -totalDeduct, now)
 

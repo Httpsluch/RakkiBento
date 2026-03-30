@@ -1108,7 +1108,7 @@ fun SummaryItemRow(
         }
 
         // Indented section for customizations
-        Column(modifier = Modifier.padding(start = 48.dp)) {
+        Column(modifier = Modifier.padding(start = 70.dp)) {
             // Sauce (Indented, no price)
             sauceId?.let { id ->
                 val sauceName = sauces.find { it.entity.firebaseId == id }?.entity?.name ?: "Unknown Sauce"
