@@ -135,43 +135,26 @@ fun MenuScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (isMobile) 2 else if (isCompact) 3 else 4),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.White, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                            .padding(vertical = 0.dp, horizontal = 16.dp)
+                    Card(
+                        modifier = Modifier.fillMaxSize(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(if (isMobile) 2 else if (isCompact) 3 else 4),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        ) {
 
-
-                        if (userIsAdmin) {
-                            item(key = "add_menu_card") { 
-                                AddMenuItemCard(onClick = { showAddMenuDialog = true }) 
-                            }
-                        }
-                        
-                        items(filteredActiveItems, key = { it.firebaseId }) { item ->
-                            MenuGridItem(
-                                item = item,
-                                onClick = {
-                                    if (userIsAdmin) {
-                                        onNavigateToEditMenu(item.firebaseId)
-                                    }
-                                }
-                            )
-                        }
-
-                        if (filteredInactiveItems.isNotEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "inactive_header") {
-                                Column {
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 2.dp, color = Color.LightGray)
-                                    Text("INACTIVE ITEMS", fontWeight = FontWeight.Bold, color = Color.Gray, fontSize = 14.sp)
-                                    Spacer(modifier = Modifier.height(16.dp))
+                            if (userIsAdmin) {
+                                item(key = "add_menu_card") {
+                                    AddMenuItemCard(onClick = { showAddMenuDialog = true })
                                 }
                             }
-                            items(filteredInactiveItems, key = { it.firebaseId }) { item ->
+
+                            items(filteredActiveItems, key = { it.firebaseId }) { item ->
                                 MenuGridItem(
                                     item = item,
                                     onClick = {
@@ -180,6 +163,38 @@ fun MenuScreen(
                                         }
                                     }
                                 )
+                            }
+
+                            if (filteredInactiveItems.isNotEmpty()) {
+                                item(
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    key = "inactive_header"
+                                ) {
+                                    Column {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(vertical = 16.dp),
+                                            thickness = 2.dp,
+                                            color = Color.LightGray
+                                        )
+                                        Text(
+                                            "INACTIVE ITEMS",
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Gray,
+                                            fontSize = 14.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                    }
+                                }
+                                items(filteredInactiveItems, key = { it.firebaseId }) { item ->
+                                    MenuGridItem(
+                                        item = item,
+                                        onClick = {
+                                            if (userIsAdmin) {
+                                                onNavigateToEditMenu(item.firebaseId)
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

@@ -236,7 +236,8 @@ fun CurrentOrdersSection(
     Card(
         modifier = modifier.padding(start = 12.dp, end = 0.dp),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp)) {
             Text("Current Orders", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -288,6 +289,7 @@ fun PopularDishesSection(
         modifier = modifier.fillMaxHeight(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier
             .fillMaxHeight()
@@ -529,7 +531,8 @@ fun DateCard() {
     Card(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE21A22))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE21A22)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
