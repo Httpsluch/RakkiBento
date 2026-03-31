@@ -44,7 +44,7 @@ fun DashboardScreen(
     onNavigateToDashboard: () -> Unit,
     onNavigateToSales: () -> Unit
 ) {
-    val userIsAdmin = userRole == "admin"
+    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val preparingCount by viewModel.preparingCount.collectAsState()
     val completedCount by viewModel.completedCount.collectAsState()
     val totalOrdersCount by viewModel.totalOrdersCount.collectAsState()

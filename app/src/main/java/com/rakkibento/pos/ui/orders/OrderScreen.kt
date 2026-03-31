@@ -49,7 +49,7 @@ fun OrderScreen(
     onNavigateToOrders: () -> Unit = {},
     onNavigateToSales: () -> Unit = {}
 ) {
-    val userIsAdmin = userRole.equals("admin", ignoreCase = true)
+    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val uiState by viewModel.uiState.collectAsState()
     var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
 

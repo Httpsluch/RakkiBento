@@ -42,7 +42,7 @@ fun InventoryScreen(
     onNavigateToOrders: () -> Unit = {},
     onNavigateToSales: () -> Unit = {}
 ) {
-    val userIsAdmin = userRole.equals("admin", ignoreCase = true)
+    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val ingredients by viewModel.ingredients.collectAsState()
     var showRestockDialog by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -95,7 +95,7 @@ fun InventoryScreen(
                         )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (userIsAdmin) {
+                            if (userIsAdminOrManager) {
                                 Button(
                                     onClick = { showAddDialog = true },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
@@ -186,7 +186,7 @@ fun InventoryScreen(
                                 items(ingredients) { ingredient ->
                                     InventoryRow(
                                         ingredient = ingredient,
-                                        onClick = if (userIsAdmin) {
+                                        onClick = if (userIsAdminOrManager) {
                                             {
                                                 selectedIngredientToUpdate = ingredient
                                                 showUpdateDialog = true

@@ -49,7 +49,7 @@ fun EditMenuScreen(
     onNavigateToMenu: () -> Unit = {},
     onNavigateToSales: () -> Unit = {},
 ) {
-    val userIsAdmin = remember(userRole) { userRole.equals("admin", ignoreCase = true) }
+    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
 
     val menuItem by viewModel.menuItem.collectAsState()
     val recipes by viewModel.recipes.collectAsState()

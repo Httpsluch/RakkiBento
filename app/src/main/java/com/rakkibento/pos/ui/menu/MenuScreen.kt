@@ -55,7 +55,7 @@ fun MenuScreen(
     onNavigateToSales: () -> Unit = {},
     onNavigateToEditMenu: (String) -> Unit = {}
 ) {
-    val userIsAdmin = remember(userRole) { userRole.equals("admin", ignoreCase = true) }
+    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
 
     var selectedCategory by remember { mutableStateOf("Bento Bowls") }
     val categories = remember { listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks") }
@@ -148,7 +148,7 @@ fun MenuScreen(
                             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                         ) {
 
-                            if (userIsAdmin) {
+                            if (userIsAdminOrManager) {
                                 item(key = "add_menu_card") {
                                     AddMenuItemCard(onClick = { showAddMenuDialog = true })
                                 }
@@ -158,7 +158,7 @@ fun MenuScreen(
                                 MenuGridItem(
                                     item = item,
                                     onClick = {
-                                        if (userIsAdmin) {
+                                        if (userIsAdminOrManager) {
                                             onNavigateToEditMenu(item.firebaseId)
                                         }
                                     }
@@ -189,7 +189,7 @@ fun MenuScreen(
                                     MenuGridItem(
                                         item = item,
                                         onClick = {
-                                            if (userIsAdmin) {
+                                            if (userIsAdminOrManager) {
                                                 onNavigateToEditMenu(item.firebaseId)
                                             }
                                         }
