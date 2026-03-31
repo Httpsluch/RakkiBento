@@ -27,8 +27,7 @@ class LoginViewModel(private val userDao: UserDao) : ViewModel() {
             try {
                 val user = userDao.getUserByUsername(username)
                 if (user != null && user.isActive == 1) {
-                    //remove password 123 later.
-                    if ( password == "123" || PasswordHasher.checkPassword(password, user.passwordHash)) {
+                    if (PasswordHasher.checkPassword(password, user.passwordHash)) {
                         userDao.updateLastLogin(user.firebaseUid, System.currentTimeMillis())
                         _loginState.value = LoginState.Success(user.firebaseUid)
                     } else {

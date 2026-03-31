@@ -10,8 +10,13 @@ import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.work.*
+import androidx.work.CoroutineWorker
+import androidx.work.OneTimeWorkRequest
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.entities.DailyReportEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -22,12 +27,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * CoroutineWorker that generates a daily sales report PDF and saves it to the
  * public Documents/SalesReports folder.
  *
- * Uses the same "Items Sold" aggregation logic as SalesViewModel.
+ * Supports multipage generation if content exceeds one page.
  */
 class SalesPDFExportWorker(
     ctx: Context,
@@ -47,7 +53,6 @@ class SalesPDFExportWorker(
 
     private data class ItemRow(
         val name:    String,
-        val category: String,
         val qtySold: Int,
         val total:   Double
     )
@@ -79,16 +84,15 @@ class SalesPDFExportWorker(
             val menuMap        = menuItems.associateBy { it.firebaseId }
             val ingredientMap  = ingredients.associateBy { it.firebaseId }
 
-            // ── Items Sold Aggregation (Same as SalesViewModel) ──────────────
+            // ── Items Sold Aggregation ───────────────────────────────────────
             val detailMap = mutableMapOf<Pair<String, String>, Pair<Int, Double>>()
 
             fun addToDetail(name: String, category: String, qty: Int, revenue: Double) {
                 var displayName = name
                 val unitPrice = if (qty > 0) revenue / qty else 0.0
-                
-                // If chowfan == 20 then name it "Up Chowfan"
-                if (displayName.contains("chowfan", ignoreCase = true) && Math.abs(unitPrice - 20.0) < 0.01) {
-                    displayName = "Up Chowfan"
+
+                if (displayName.contains("chowfan", ignoreCase = true) && abs(unitPrice - 20.0) < 0.01) {
+                    displayName = "Up $displayName"
                 }
 
                 val normalizedCategory = when (category.trim().lowercase()) {
@@ -142,24 +146,18 @@ class SalesPDFExportWorker(
             }
 
             // ── Building Groups ──────────────────────────────────────────────
-            // Filter out items with 0 revenue (price is 0)
-            val allRows = detailMap.mapNotNull { (key, value) ->
+            val allRowsRaw = detailMap.mapNotNull { (key, value) ->
                 if (value.second <= 0.0) null
-                else ItemRow(
-                    name = key.first,
-                    category = key.second,
-                    qtySold = value.first,
-                    total = value.second
-                )
+                else Triple(key.first, key.second, ItemRow(key.first, value.first, value.second))
             }
 
             val categoryPriority = listOf("Ala Carte", "Bento Bowls", "Donburi Bowls", "Extra", "Drinks", "Sauce")
             val groups = categoryPriority.mapNotNull { cat ->
-                val items = allRows.filter { it.category == cat }.sortedByDescending { it.qtySold }
+                val items = allRowsRaw.filter { it.second == cat }.map { it.third }.sortedByDescending { it.qtySold }
                 if (items.isNotEmpty()) CategoryGroup(cat, items) else null
-            } + allRows.filter { it.category !in categoryPriority }
-                .groupBy { it.category }
-                .map { (cat, items) -> CategoryGroup(cat, items.sortedByDescending { it.qtySold }) }
+            } + allRowsRaw.filter { it.second !in categoryPriority }
+                .groupBy { it.second }
+                .map { (cat, triples) -> CategoryGroup(cat, triples.map { it.third }.sortedByDescending { it.qtySold }) }
 
             // ── Totals ───────────────────────────────────────────────────────
             val cashTotal = completedSales
@@ -168,6 +166,7 @@ class SalesPDFExportWorker(
             val eWalletTotal = completedSales
                 .filter { it.paymentMethod.lowercase() in listOf("e_wallet", "e-wallet", "ewallet") }
                 .sumOf { it.totalAmount }
+            val grandTotal = cashTotal + eWalletTotal
 
             val path = buildPdf(
                 context      = applicationContext,
@@ -176,6 +175,22 @@ class SalesPDFExportWorker(
                 cashTotal    = cashTotal,
                 eWalletTotal = eWalletTotal
             )
+
+            // ── Save to Daily Reports Table ──────────────────────────────────
+            val existingReport = db.dailyReportDao().getReportByDate(dateStr)
+            val reportId = existingReport?.reportId ?: FirebaseUUIDGenerator.generateFirestoreId()
+            val now = System.currentTimeMillis()
+            
+            val dailyReport = DailyReportEntity(
+                reportId = reportId,
+                reportDate = dateStr,
+                filePath = path,
+                totalSales = grandTotal,
+                generatedAt = existingReport?.generatedAt ?: now,
+                lastUpdated = now,
+                lastSynced = null
+            )
+            db.dailyReportDao().insertOrUpdate(dailyReport)
 
             Result.success(workDataOf(KEY_OUTPUT_PATH to path))
 
@@ -197,14 +212,17 @@ class SalesPDFExportWorker(
         val pageH   = 842
         val mL      = 40f
         val mT      = 50f
-        val rowH    = 26f
+        val mB      = 50f // Bottom margin
+        val rowH    = 23f
 
-        val xA  = mL;            val wA = 200f
-        val xB  = xA + wA;       val wB = 75f
-        val xC  = xB + wB;       val wC = 90f
-        val xD  = xC + wC;       val wD = 75f
-        val xE  = xD + wD;       val wE = 75f
-        val xEnd = xE + wE
+        val xA  = mL;            val wA = 220f
+        val xB  = xA + wA;       val wB = 85f
+        val xC  = xB + wB;       val wC = 110f
+        val xD  = xC + wC;       val wD = 100f
+        val xEnd = xD + wD
+
+        val arialNormal = Typeface.create("arial", Typeface.NORMAL)
+        val arialBold = Typeface.create("arial", Typeface.BOLD)
 
         val linePaint = Paint().apply {
             color       = Color.BLACK
@@ -213,21 +231,24 @@ class SalesPDFExportWorker(
         }
         val bold = Paint().apply {
             color       = Color.BLACK
-            textSize    = 10f
-            typeface    = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize    = 12f
+            typeface    = arialBold
             isAntiAlias = true
+            letterSpacing = 0.05f
         }
         val normal = Paint().apply {
             color       = Color.BLACK
-            textSize    = 10f
-            typeface    = Typeface.DEFAULT
+            textSize    = 12f
+            typeface    = arialNormal
             isAntiAlias = true
+            letterSpacing = 0.05f
         }
         val title = Paint().apply {
             color       = Color.BLACK
-            textSize    = 13f
-            typeface    = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize    = 14f
+            typeface    = arialBold
             isAntiAlias = true
+            letterSpacing = 0.05f
         }
 
         fun fmt(v: Double) = String.format(Locale.getDefault(), "%.2f", v)
@@ -265,57 +286,95 @@ class SalesPDFExportWorker(
             b:          String = "",
             c:          String = "",
             d:          String = "",
-            e:          String = "",
-            paints:     List<Paint>   = List(5) { normal },
-            rightAlign: List<Boolean> = listOf(false, true, true, false, true)
+            paints:     List<Paint>   = List(4) { normal },
+            rightAlign: List<Boolean> = listOf(false, true, true, true)
         ) = gridRow(
             y          = y,
-            colXs      = listOf(xA, xB, xC, xD, xE),
-            colWs      = listOf(wA, wB, wC, wD, wE),
-            texts      = listOf(a, b, c, d, e),
+            colXs      = listOf(xA, xB, xC, xD),
+            colWs      = listOf(wA, wB, wC, wD),
+            texts      = listOf(a, b, c, d),
             paints     = paints,
             rightAlign = rightAlign
         )
 
         val pdfDoc   = PdfDocument()
-        val pageInfo = PdfDocument.PageInfo.Builder(pageW, pageH, 1).create()
-        val page     = pdfDoc.startPage(pageInfo)
-        val cv       = page.canvas
+        var pageNum  = 1
+        var pageInfo = PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create()
+        var page     = pdfDoc.startPage(pageInfo)
+        var cv       = page.canvas
+        var currentY = mT
 
-        var y = mT
-        cv.drawText("DAILY SALES REPORT", xA, y, title)
-        y += rowH + 6f
+        fun startNewPage(drawTableHeader: Boolean = true) {
+            pdfDoc.finishPage(page)
+            pageNum++
+            pageInfo = PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create()
+            page = pdfDoc.startPage(pageInfo)
+            cv = page.canvas
+            currentY = mT
 
-        fun Canvas.infoRow(label: String, value: String = "") {
-            val lw = 150f
-            gridRow(y = y, colXs = listOf(xA, xA + lw), colWs = listOf(lw, xEnd - xA - lw), texts = listOf(label, value), paints = listOf(bold, normal))
-        }
-
-        cv.infoRow("Date:", date.format(dateFmt));                y += rowH
-        cv.infoRow("Cash on Hand:");                              y += rowH
-        cv.infoRow("Total Cash Remitted:");                       y += rowH
-        y += rowH
-
-        cv.tableRow(y = y, a = "Items:", b = "Price", c = "Items Sold:", d = "Category", e = "Total:", paints = List(5) { bold }, rightAlign = List(5) { false })
-        y += rowH
-
-        groups.forEach { group ->
-            group.items.forEach { item ->
-                cv.tableRow(y = y, a = item.name, b = fmt(item.total / item.qtySold), c = item.qtySold.toString(), d = item.category, e = fmt(item.total))
-                y += rowH
+            if (drawTableHeader) {
+                cv.tableRow(y = currentY, a = "Items:", b = "Price:", c = "Items Sold:", d = "Total:", paints = List(4) { bold }, rightAlign = List(4) { false })
+                currentY += rowH
             }
-            y += rowH
         }
 
-        // Summary footer
-        cv.tableRow(y = y, a = "", b = "", c = "", d = "Cash:",    e = fmt(cashTotal),    paints = listOf(normal, normal, normal, bold, normal))
-        y += rowH
-        cv.tableRow(y = y, a = "", b = "", c = "", d = "E-Wallet:", e = fmt(eWalletTotal), paints = listOf(normal, normal, normal, bold, normal))
-        y += rowH
-        y += rowH
+        fun ensureSpace(height: Float, isBody: Boolean = true) {
+            if (currentY + height > pageH - mB) {
+                startNewPage(drawTableHeader = isBody)
+            }
+        }
 
-        cv.tableRow(y = y, a = "", b = "", c = "", d = "GRAND TOTAL:", e = fmt(cashTotal + eWalletTotal), paints = listOf(normal, normal, normal, bold, bold))
-        y += rowH
+        // ── Header (Only on Page 1) ───────────────────────────────────────────
+        ensureSpace(rowH + 10f, isBody = false)
+        cv.drawText("DAILY SALES REPORT", xA, currentY, title)
+        currentY += rowH
+
+        ensureSpace(rowH * 3 + 10f, isBody = false)
+        fun Canvas.infoRow(label: String, value: String = "") {
+            gridRow(y = currentY, colXs = listOf(xA, xA + 150f), colWs = listOf(150f, xEnd - xA - 150f), texts = listOf(label, value), paints = listOf(bold, normal))
+            currentY += rowH
+        }
+        cv.infoRow("Date:", date.format(dateFmt))
+        cv.infoRow("Cash on Hand:")
+        cv.infoRow("Total Cash Remitted:")
+        currentY += rowH
+
+        // ── Table Header ──────────────────────────────────────────────────────
+        ensureSpace(rowH)
+        cv.tableRow(y = currentY, a = "Items:", b = "Price", c = "Items Sold:", d = "Total:", paints = List(4) { bold }, rightAlign = List(4) { false })
+        currentY += rowH
+
+        // ── Body ──────────────────────────────────────────────────────────────
+        groups.forEach { group ->
+            ensureSpace(rowH)
+            cv.tableRow(y = currentY, a = group.label, paints = listOf(bold, normal, normal, normal))
+            currentY += rowH
+
+            group.items.forEach { item ->
+                ensureSpace(rowH)
+                cv.tableRow(
+                    y = currentY, 
+                    a = item.name, 
+                    b = fmt(item.total / item.qtySold), 
+                    c = item.qtySold.toString(), 
+                    d = fmt(item.total)
+                )
+                currentY += rowH
+            }
+            // Add a small spacer after category group
+            ensureSpace(rowH / 2)
+            currentY += rowH / 2
+        }
+
+        // ── Summary Footer ────────────────────────────────────────────────────
+        ensureSpace(rowH)
+        currentY += rowH // padding
+        cv.tableRow(y = currentY, a = "", b = "", c = "Cash:",    d = fmt(cashTotal),    paints = listOf(normal, normal, bold, normal))
+        currentY += rowH
+        cv.tableRow(y = currentY, a = "", b = "", c = "E-Wallet:", d = fmt(eWalletTotal), paints = listOf(normal, normal, bold, normal))
+        currentY += rowH
+        cv.tableRow(y = currentY, a = "", b = "", c = "GRAND TOTAL:", d = fmt(cashTotal + eWalletTotal), paints = listOf(normal, normal, bold, bold))
+        currentY += rowH
 
         pdfDoc.finishPage(page)
 
