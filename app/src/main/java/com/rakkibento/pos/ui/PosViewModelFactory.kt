@@ -15,6 +15,7 @@ import com.rakkibento.pos.ui.orders.OrderViewModel
 import com.rakkibento.pos.ui.settings.SettingsViewModel
 import com.rakkibento.pos.ui.sales.SalesViewModel
 import com.rakkibento.pos.ui.manage_accounts.ManageAccountViewModel
+import com.rakkibento.pos.ui.audit_log.AuditLogViewModel
 
 
 class PosViewModelFactory(private val appDatabase: AppDatabase, private val context: Context) : ViewModelProvider.Factory {
@@ -100,6 +101,12 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                 ManageAccountViewModel(
                     appDatabase.userDao(),
                     appDatabase.settingDao()
+                ) as T
+            }
+            modelClass.isAssignableFrom(AuditLogViewModel::class.java) -> {
+                AuditLogViewModel(
+                    appDatabase.auditLogDao(),
+                    appDatabase.userDao()
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

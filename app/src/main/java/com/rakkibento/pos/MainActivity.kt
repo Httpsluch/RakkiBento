@@ -39,6 +39,8 @@ import com.rakkibento.pos.ui.sales.SalesScreen
 import com.rakkibento.pos.ui.sales.SalesViewModel
 import com.rakkibento.pos.ui.manage_accounts.ManageAccountScreen
 import com.rakkibento.pos.ui.manage_accounts.ManageAccountViewModel
+import com.rakkibento.pos.ui.audit_log.AuditLogScreen
+import com.rakkibento.pos.ui.audit_log.AuditLogViewModel
 import com.rakkibento.pos.ui.theme.RakkiBentoTheme
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.launch
@@ -71,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 var showOrders by remember { mutableStateOf(false) }
                 var showSales by remember { mutableStateOf(false) }
                 var showManageAccounts by remember { mutableStateOf(false) }
+                var showAuditLog by remember { mutableStateOf(false) }
                 var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
                 var currentUserName by remember { mutableStateOf("") }
                 var userRole by remember { mutableStateOf("") }
@@ -85,6 +88,7 @@ class MainActivity : ComponentActivity() {
                 val orderViewModel: OrderViewModel = viewModel(factory = viewModelFactory)
                 val salesViewModel: SalesViewModel = viewModel(factory = viewModelFactory)
                 val manageAccountViewModel: ManageAccountViewModel = viewModel(factory = viewModelFactory)
+                val auditLogViewModel: AuditLogViewModel = viewModel(factory = viewModelFactory)
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
@@ -175,7 +179,10 @@ class MainActivity : ComponentActivity() {
                                     showSettings = false
                                     showManageAccounts = true
                                 },
-                                onNavigateToAuditLog = {}
+                                onNavigateToAuditLog = {
+                                    showSettings = false
+                                    showAuditLog = true
+                                }
                             )
                         } else if (showManageAccounts){
                             ManageAccountScreen(
@@ -210,7 +217,38 @@ class MainActivity : ComponentActivity() {
                                     showSales = true
                                 }
                             )
-                        } else if (showAddOrder) {
+                        } else if (showAuditLog){
+                            AuditLogScreen(
+                                userName = currentUserName,
+                                viewModel = auditLogViewModel,
+                                onBack = { showAuditLog = false; showSettings = true },
+                                onNavigateToSettings = { showAuditLog = false; showSettings = true },
+                                onNavigateToMenu = {
+                                    showAuditLog = false
+                                    showSettings = false
+                                    showMenu = true
+                                },
+                                onNavigateToInventory = {
+                                    showAuditLog = false
+                                    showSettings = false
+                                    showInventory = true
+                                },
+                                onNavigateToOrders = {
+                                    showAuditLog = false
+                                    showSettings = false
+                                    showOrders = true
+                                },
+                                onNavigateToDashboard = {
+                                    showAuditLog = false
+                                    showSettings = false
+                                },
+                                onNavigateToSales = {
+                                    showAuditLog = false
+                                    showSettings = false
+                                    showSales = true
+                                }
+                            )
+                        }else if (showAddOrder) {
                             AddOrderScreen(
                                 userName = currentUserName,
                                 userId = currentFirebaseUid ?: "",

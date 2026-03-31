@@ -112,8 +112,7 @@ fun SettingsScreen(
                             onNavigateToInventory = onNavigateToInventory,
                             onNavigateToOrders = onNavigateToOrders,
                             onNavigateToSales = onNavigateToSales,
-                            onNavigateToDashboard = onNavigateToDashboard,
-                            userIsAdmin = userIsAdminOrManager
+                            onNavigateToDashboard = onNavigateToDashboard
                         )
                     }
 
@@ -834,7 +833,6 @@ fun Sidebar(
     onNavigateToOrders: () -> Unit,
     onNavigateToSales: () -> Unit,
     onNavigateToDashboard: () -> Unit,
-    userIsAdmin: Boolean
 ) {
     Column(
         modifier = modifier
