@@ -64,7 +64,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
             ::syncSettings to "Settings",
             ::syncSales to "Sales",
             ::syncInventoryMovements to "Inventory Movements",
-            ::syncActivityLogs to "Activity Logs",
+            ::syncAuditLogs to "Audit Logs",
             ::syncDailyReports to "Daily Reports"
         )
 
@@ -252,21 +252,22 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         }
     }
 
-    private suspend fun syncActivityLogs() {
-        val activityLogDao = database.activityLogDao()
-        val logsCollection = firestore.collection("activity_logs")
+    private suspend fun syncAuditLogs() {
+        val auditLogDao = database.auditLogDao()
+        val logsCollection = firestore.collection("audit_logs")
 
         // 1. Remote to Local
         val snapshot = logsCollection.get().await()
         for (doc in snapshot.documents) {
             val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: getLongFromDoc(doc, "lastUpdated") ?: 0L
-            val local = activityLogDao.getLogById(doc.id)
+            val local = auditLogDao.getLogById(doc.id)
 
             if (local == null || remoteLastUpdated > local.lastUpdated) {
-                activityLogDao.insertOrUpdate(ActivityLogEntity(
+                auditLogDao.insertOrUpdate(AuditLogEntity(
                     logId = doc.id,
                     userId = (doc.getString("user_id") ?: doc.getString("userId")) ?: "",
                     action = doc.getString("action") ?: "",
+                    description = doc.getString("description"),
                     relatedTable = (doc.getString("related_table") ?: doc.getString("relatedTable")),
                     relatedId = (doc.getString("related_id") ?: doc.getString("relatedId")),
                     createdAt = getLongFromDoc(doc, "created_at") ?: getLongFromDoc(doc, "createdAt") ?: System.currentTimeMillis(),
@@ -277,18 +278,19 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         }
 
         // 2. Local to Remote
-        val unsyncedLogs = activityLogDao.getUnsyncedLogs() 
+        val unsyncedLogs = auditLogDao.getUnsyncedLogs() 
         for (log in unsyncedLogs) {
             val map = hashMapOf(
                 "user_id" to log.userId,
                 "action" to log.action,
+                "description" to log.description,
                 "related_table" to log.relatedTable,
                 "related_id" to log.relatedId,
                 "created_at" to log.createdAt,
                 "last_updated" to log.lastUpdated
             )
             logsCollection.document(log.logId).set(map, SetOptions.merge()).await()
-            activityLogDao.markAsSynced(log.logId, System.currentTimeMillis()) 
+            auditLogDao.markAsSynced(log.logId, System.currentTimeMillis())
         }
     }
 

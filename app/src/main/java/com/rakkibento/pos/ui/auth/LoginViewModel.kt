@@ -1,16 +1,20 @@
 package com.rakkibento.pos.ui.auth
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rakkibento.pos.data.local.dao.AuditLogDao
 import com.rakkibento.pos.data.local.dao.UserDao
+import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.utils.PasswordHasher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.mindrot.jbcrypt.BCrypt
+import  com.rakkibento.pos.utils.FirebaseUUIDGenerator
 
-class LoginViewModel(private val userDao: UserDao) : ViewModel() {
+class LoginViewModel(
+    private val userDao: UserDao,
+    private val auditLogDao: AuditLogDao
+) : ViewModel() {
 
     private val _loginState = MutableStateFlow<LoginState>(LoginState.Idle)
     val loginState = _loginState.asStateFlow()
@@ -26,17 +30,63 @@ class LoginViewModel(private val userDao: UserDao) : ViewModel() {
         viewModelScope.launch {
             try {
                 val user = userDao.getUserByUsername(username)
-                if (user != null && user.isActive == 1) {
-                    if (PasswordHasher.checkPassword(password, user.passwordHash)) {
-                        userDao.updateLastLogin(user.firebaseUid, System.currentTimeMillis())
-                        _loginState.value = LoginState.Success(user.firebaseUid)
-                    } else {
+
+                when {
+                    user == null -> {
+                        auditLogDao.insertOrUpdate(
+                            AuditLogEntity(
+                                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                userId = "unknown",
+                                action = "LOGIN_FAILED",
+                                description = "Login attempt with unknown username: \"$username\".",
+                            )
+                        )
                         _loginState.value = LoginState.Error("Invalid username or password")
                     }
-                } else if (user != null && user.isActive == 0) {
-                    _loginState.value = LoginState.Error("Account is inactive")
-                } else {
-                    _loginState.value = LoginState.Error("Invalid username or password")
+
+                    user.isActive == 0 -> {
+                        auditLogDao.insertOrUpdate(
+                            AuditLogEntity(
+                                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                userId = user.firebaseUid,
+                                action = "LOGIN_FAILED",
+                                description = "Login attempt blocked — account is inactive. Username: \"${user.username}\".",
+                                relatedTable = "users",
+                                relatedId = user.firebaseUid
+                            )
+                        )
+                        _loginState.value = LoginState.Error("Account is inactive")
+                    }
+
+                    !PasswordHasher.checkPassword(password, user.passwordHash) -> {
+                        auditLogDao.insertOrUpdate(
+                            AuditLogEntity(
+                                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                userId = user.firebaseUid,
+                                action = "LOGIN_FAILED",
+                                description = "Failed login attempt — incorrect password. Username: \"${user.username}\".",
+                                relatedTable = "users",
+                                relatedId = user.firebaseUid
+                            )
+                        )
+                        _loginState.value = LoginState.Error("Invalid username or password")
+                    }
+
+                    else -> {
+                        val now = System.currentTimeMillis()
+                        userDao.updateLastLogin(user.firebaseUid, now)
+                        auditLogDao.insertOrUpdate(
+                            AuditLogEntity(
+                                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                userId = user.firebaseUid,
+                                action = "LOGIN_SUCCESS",
+                                description = "User \"${user.username}\" logged in successfully.",
+                                relatedTable = "users",
+                                relatedId = user.firebaseUid
+                            )
+                        )
+                        _loginState.value = LoginState.Success(user.firebaseUid)
+                    }
                 }
             } catch (e: Exception) {
                 _loginState.value = LoginState.Error("An error occurred: ${e.message}")

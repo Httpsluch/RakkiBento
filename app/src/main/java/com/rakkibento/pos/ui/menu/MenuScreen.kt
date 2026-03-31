@@ -518,7 +518,7 @@ fun AddMenuItemCard(onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(245.dp)
+            .height(296.dp)
             .padding(vertical = 12.dp)
             .clickable { onClick() }
     ) {
@@ -549,7 +549,7 @@ fun MenuGridItem(
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(150.dp).background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxWidth().height(200.dp).background(Color.White, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     val imageSource = remember(item.imagePath, item.imageUrl) {
@@ -559,14 +559,14 @@ fun MenuGridItem(
                         model = imageSource,
                         contentDescription = item.name,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         error = painterResource(R.drawable.ic_launcher_foreground),
                         placeholder = painterResource(R.drawable.ic_launcher_foreground),
                         alpha = if (item.isActive == 1) 1f else 0.5f
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     val displayName = remember(item.name) {
                         val words = item.name.trim().split("\\s+".toRegex())
                         if (words.size > 1) {
@@ -578,12 +578,13 @@ fun MenuGridItem(
                         }
                     }
                     Text(
-                        text = displayName.uppercase(), 
+                        text = displayName.uppercase(),
                         fontWeight = FontWeight.Bold, 
                         fontSize = 14.sp, 
                         color = if (item.isActive == 1) Color.Black else Color.Gray, 
                         modifier = Modifier.weight(1f),
-                        lineHeight = 16.sp
+                        lineHeight = 16.sp,
+                        maxLines = 2
                     )
                     Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }

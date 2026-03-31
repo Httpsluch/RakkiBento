@@ -23,7 +23,10 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {
             modelClass.isAssignableFrom(LoginViewModel::class.java) -> {
-                LoginViewModel(appDatabase.userDao()) as T
+                LoginViewModel(
+                    appDatabase.userDao(),
+                    appDatabase.auditLogDao()
+                ) as T
             }
             modelClass.isAssignableFrom(DashboardViewModel::class.java) -> {
                 DashboardViewModel(

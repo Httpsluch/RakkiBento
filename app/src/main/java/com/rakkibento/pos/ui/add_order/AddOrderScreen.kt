@@ -1179,7 +1179,7 @@ fun MenuItemCard(
         Box {
             Column(modifier = Modifier.padding(12.dp)) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(180.dp).background(Color(0xFFF0F0F0), RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxWidth().height(200.dp).background(Color.White, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     val imageSource = remember(item.imagePath, item.imageUrl) {
@@ -1189,7 +1189,7 @@ fun MenuItemCard(
                         model = imageSource,
                         contentDescription = item.name,
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         error = painterResource(R.drawable.ic_launcher_foreground),
                         placeholder = painterResource(R.drawable.ic_launcher_foreground)
                     )
@@ -1222,7 +1222,7 @@ fun MenuItemCard(
                     shape = CircleShape,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(26.dp)
+                        .size(28.dp)
                         .padding(top = 4.dp, end = 4.dp)
                 ) {
                     Icon(

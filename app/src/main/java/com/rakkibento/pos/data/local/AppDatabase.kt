@@ -11,7 +11,7 @@ import com.rakkibento.pos.data.local.entities.*
     entities = [
         UserEntity::class, 
         UserSessionEntity::class, 
-        ActivityLogEntity::class,
+        AuditLogEntity::class,
         MenuItemEntity::class, 
         IngredientEntity::class, 
         MenuRecipeEntity::class,
@@ -29,7 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun menuItemDao(): MenuItemDao
     abstract fun userSessionDao(): UserSessionDao
-    abstract fun activityLogDao(): ActivityLogDao
+    abstract fun auditLogDao(): AuditLogDao
     abstract fun ingredientDao(): IngredientDao
     abstract fun menuRecipeDao(): MenuRecipeDao
     abstract fun saleDao(): SaleDao
