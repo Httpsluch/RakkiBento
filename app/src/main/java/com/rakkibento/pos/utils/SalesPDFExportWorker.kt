@@ -16,6 +16,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.data.local.entities.DailyReportEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -191,6 +192,20 @@ class SalesPDFExportWorker(
                 lastSynced = null
             )
             db.dailyReportDao().insertOrUpdate(dailyReport)
+
+            // ── Audit Log ────────────────────────────────────────────────────
+            val userId = db.userSessionDao().getActiveSessions().firstOrNull()?.firebaseUid ?: ""
+            val dateLabel = date.format(DateTimeFormatter.ofPattern("MMMM dd, yyyy"))
+            
+            db.auditLogDao().insertOrUpdate(AuditLogEntity(
+                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                userId = userId,
+                action = "EXPORT_SALES_PDF",
+                description = "Exported Sales Report for $dateLabel",
+                relatedTable = "sales",
+                relatedId = dateStr,
+                lastUpdated = now
+            ))
 
             Result.success(workDataOf(KEY_OUTPUT_PATH to path))
 
