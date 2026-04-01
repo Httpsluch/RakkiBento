@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +62,7 @@ fun SettingsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var showPasswordDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
@@ -69,6 +72,19 @@ fun SettingsScreen(
 
     var adminPasswordError by remember { mutableStateOf<String?>(null) }
     var pinSetupError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.exportResult.collect { result ->
+            when (result) {
+                is ExportResult.Success -> {
+                    Toast.makeText(context, "Database exported successfully to Documents/RakkiBento_Backups", Toast.LENGTH_LONG).show()
+                }
+                is ExportResult.Error -> {
+                    Toast.makeText(context, "Export failed: ${result.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     LaunchedEffect(adminPasswordError) {
         if (adminPasswordError != null) {
@@ -189,7 +205,7 @@ fun SettingsScreen(
                                         }
 
                                         Button(
-                                            onClick = { viewModel.syncNow() },
+                                            onClick = { viewModel.syncNow(userId) },
                                             enabled = syncState !is SyncState.Syncing,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color(0xFFFF751F)
@@ -432,7 +448,7 @@ fun SettingsScreen(
                                             }
 
                                             Button(
-                                                onClick = { viewModel.exportDatabase() },
+                                                onClick = { viewModel.exportDatabase(userId) },
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = Color(0xFFFF751F)
                                                 ),
@@ -505,7 +521,7 @@ fun SettingsScreen(
                 onDismiss = { showPinConfirmDialog = false },
                 onPinComplete = { pin ->
                     if (pin == pendingPin) {
-                        viewModel.updateManagerPin(pin)
+                        viewModel.updateManagerPin(userId, pin)
                         showPinConfirmDialog = false
                         scope.launch {
                             snackbarHostState.showSnackbar("PIN updated successfully")

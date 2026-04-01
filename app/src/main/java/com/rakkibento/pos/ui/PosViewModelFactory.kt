@@ -41,7 +41,13 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                 ) as T
             }
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> {
-                SettingsViewModel(SyncManager(appDatabase, context), appDatabase.settingDao(), appDatabase.userDao()) as T
+                SettingsViewModel(
+                    syncManager = SyncManager(appDatabase, context),
+                    settingDao = appDatabase.settingDao(),
+                    userDao = appDatabase.userDao(),
+                    auditLogDao = appDatabase.auditLogDao(),
+                    application = context.applicationContext as android.app.Application
+                ) as T
             }
             modelClass.isAssignableFrom(AddOrderViewModel::class.java) -> {
                 AddOrderViewModel(

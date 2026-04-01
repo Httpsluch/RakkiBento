@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.data.local.entities.UserSessionEntity
 import com.rakkibento.pos.data.sync.SyncManager
 import com.rakkibento.pos.data.sync.SyncAutoRunner
@@ -53,8 +54,9 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getDatabase(this)
         val userDao = database.userDao()
         val sessionDao = database.userSessionDao()
-        val syncManager = SyncManager(database, this)
-        val viewModelFactory = PosViewModelFactory(database, this)
+        val auditLogDao = database.auditLogDao()
+        val syncManager = SyncManager(database, applicationContext)
+        val viewModelFactory = PosViewModelFactory(database, applicationContext)
 
         // Start automatic sync on startup
         SyncAutoRunner.startAutoSync(this)
@@ -119,6 +121,20 @@ class MainActivity : ComponentActivity() {
                                                 lastUpdated = System.currentTimeMillis()
                                             )
                                         )
+
+                                        // Audit Log for Login Success
+                                        auditLogDao.insertOrUpdate(
+                                            AuditLogEntity(
+                                                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                                userId = firebaseUid,
+                                                action = "LOGIN_SUCCESS",
+                                                description = "User \"$currentUserName\" logged in successfully.",
+                                                relatedTable = "user_sessions",
+                                                relatedId = newId,
+                                                lastUpdated = System.currentTimeMillis()
+                                            )
+                                        )
+
                                         // Trigger sync after login to get latest data for the user
                                         try {
                                             syncManager.syncAll()
@@ -132,24 +148,30 @@ class MainActivity : ComponentActivity() {
                             SettingsScreen(
                                 viewModel = settingsViewModel,
                                 onLogout = {
-                                    isLoggedIn = false
-                                    // End session
+                                    // Logout with audit logging
                                     lifecycleScope.launch {
                                         currentFirebaseUid?.let { uid ->
-                                            sessionDao.getLastSessionForUser(uid)?.let { session ->
-                                                sessionDao.endSession(session.sessionId, System.currentTimeMillis())
-                                                // Sync after logout to push session data
-                                                try {
-                                                    syncManager.syncAll()
-                                                } catch (e: Exception) {
-                                                    // Ignore sync errors during offline logout
+                                            val lastSession = sessionDao.getLastSessionForUser(uid)
+                                            settingsViewModel.logout(uid, lastSession?.sessionId) {
+                                                isLoggedIn = false
+                                                // End session
+                                                lifecycleScope.launch {
+                                                    lastSession?.let { session ->
+                                                        sessionDao.endSession(session.sessionId, System.currentTimeMillis())
+                                                        // Sync after logout to push session data
+                                                        try {
+                                                            syncManager.syncAll()
+                                                        } catch (e: Exception) {
+                                                            // Ignore sync errors during offline logout
+                                                        }
+                                                        showSettings = false
+                                                        showMenu = false
+                                                        showInventory = false
+                                                        showOrders = false
+                                                        showSales = false
+                                                        showAddOrder = false
+                                                    }
                                                 }
-                                                showSettings = false
-                                                showMenu = false
-                                                showInventory = false
-                                                showOrders = false
-                                                showSales = false
-                                                showAddOrder = false
                                             }
                                         }
                                     }
