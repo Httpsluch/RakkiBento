@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui
 
+import android.app.Application
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -10,6 +11,7 @@ import com.rakkibento.pos.ui.auth.LoginViewModel
 import com.rakkibento.pos.ui.dashboard.DashboardViewModel
 import com.rakkibento.pos.ui.edit_menu.EditMenuViewModel
 import com.rakkibento.pos.ui.inventory.InventoryViewModel
+import com.rakkibento.pos.ui.inventory_log.InventoryHistoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
 import com.rakkibento.pos.ui.orders.OrderViewModel
 import com.rakkibento.pos.ui.settings.SettingsViewModel
@@ -42,11 +44,11 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
             }
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> {
                 SettingsViewModel(
+                    application = context.applicationContext as Application,
                     syncManager = SyncManager(appDatabase, context),
                     settingDao = appDatabase.settingDao(),
                     userDao = appDatabase.userDao(),
-                    auditLogDao = appDatabase.auditLogDao(),
-                    application = context.applicationContext as android.app.Application
+                    auditLogDao = appDatabase.auditLogDao()
                 ) as T
             }
             modelClass.isAssignableFrom(AddOrderViewModel::class.java) -> {
@@ -80,6 +82,12 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                 InventoryViewModel(
                     appDatabase.ingredientDao(),
                     appDatabase.inventoryMovementDao()
+                ) as T
+            }
+            modelClass.isAssignableFrom(InventoryHistoryViewModel::class.java) -> {
+                InventoryHistoryViewModel(
+                    appDatabase.inventoryMovementDao(),
+                    appDatabase.ingredientDao()
                 ) as T
             }
             modelClass.isAssignableFrom(OrderViewModel::class.java) -> {

@@ -33,6 +33,8 @@ import com.rakkibento.pos.ui.edit_menu.EditMenuScreen
 import com.rakkibento.pos.ui.edit_menu.EditMenuViewModel
 import com.rakkibento.pos.ui.inventory.InventoryScreen
 import com.rakkibento.pos.ui.inventory.InventoryViewModel
+import com.rakkibento.pos.ui.inventory_log.InventoryHistoryScreen
+import com.rakkibento.pos.ui.inventory_log.InventoryHistoryViewModel
 import com.rakkibento.pos.ui.menu.MenuViewModel
 import com.rakkibento.pos.ui.orders.OrderScreen
 import com.rakkibento.pos.ui.orders.OrderViewModel
@@ -76,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 var showSales by remember { mutableStateOf(false) }
                 var showManageAccounts by remember { mutableStateOf(false) }
                 var showAuditLog by remember { mutableStateOf(false) }
+                var showInventoryHistory by remember { mutableStateOf(false) }
                 var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
                 var currentUserName by remember { mutableStateOf("") }
                 var userRole by remember { mutableStateOf("") }
@@ -87,6 +90,7 @@ class MainActivity : ComponentActivity() {
                 val menuViewModel: MenuViewModel = viewModel(factory = viewModelFactory)
                 val editMenuViewModel: EditMenuViewModel = viewModel(factory = viewModelFactory)
                 val inventoryViewModel: InventoryViewModel = viewModel(factory = viewModelFactory)
+                val inventoryHistoryViewModel: InventoryHistoryViewModel = viewModel(factory = viewModelFactory)
                 val orderViewModel: OrderViewModel = viewModel(factory = viewModelFactory)
                 val salesViewModel: SalesViewModel = viewModel(factory = viewModelFactory)
                 val manageAccountViewModel: ManageAccountViewModel = viewModel(factory = viewModelFactory)
@@ -170,6 +174,7 @@ class MainActivity : ComponentActivity() {
                                                         showOrders = false
                                                         showSales = false
                                                         showAddOrder = false
+                                                        showInventoryHistory = false
                                                     }
                                                 }
                                             }
@@ -204,6 +209,10 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToAuditLog = {
                                     showSettings = false
                                     showAuditLog = true
+                                },
+                                onNavigateToInventoryHistory = {
+                                    showSettings = false
+                                    showInventoryHistory = true
                                 }
                             )
                         } else if (showManageAccounts){
@@ -270,7 +279,38 @@ class MainActivity : ComponentActivity() {
                                     showSales = true
                                 }
                             )
-                        }else if (showAddOrder) {
+                        } else if (showInventoryHistory){
+                            InventoryHistoryScreen(
+                                userName = currentUserName,
+                                viewModel = inventoryHistoryViewModel,
+                                onBack = { showInventoryHistory = false; showSettings = true },
+                                onNavigateToSettings = { showInventoryHistory = false; showSettings = true },
+                                onNavigateToMenu = {
+                                    showInventoryHistory = false
+                                    showSettings = false
+                                    showMenu = true
+                                },
+                                onNavigateToInventory = {
+                                    showInventoryHistory = false
+                                    showSettings = false
+                                    showInventory = true
+                                },
+                                onNavigateToOrders = {
+                                    showInventoryHistory = false
+                                    showSettings = false
+                                    showOrders = true
+                                },
+                                onNavigateToDashboard = {
+                                    showInventoryHistory = false
+                                    showSettings = false
+                                },
+                                onNavigateToSales = {
+                                    showInventoryHistory = false
+                                    showSettings = false
+                                    showSales = true
+                                }
+                            )
+                        } else if (showAddOrder) {
                             AddOrderScreen(
                                 userName = currentUserName,
                                 userId = currentFirebaseUid ?: "",

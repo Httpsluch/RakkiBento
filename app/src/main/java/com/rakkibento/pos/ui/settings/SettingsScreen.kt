@@ -52,7 +52,8 @@ fun SettingsScreen(
     onNavigateToDashboard: () -> Unit,
     onNavigateToSales: () -> Unit,
     onNavigateToManageAccounts: () -> Unit = {},
-    onNavigateToAuditLog: () -> Unit = {}
+    onNavigateToAuditLog: () -> Unit = {},
+    onNavigateToInventoryHistory: () -> Unit = {}
 ) {
     val lastSyncDate by viewModel.lastSyncDate.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
@@ -399,6 +400,50 @@ fun SettingsScreen(
                                             ) {
                                                 Text(
                                                     "View Log",
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = Color(0xFFF5F5F5)
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    "Inventory History",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black
+                                                )
+                                                Text(
+                                                    "Track stock changes and movement.",
+                                                    fontSize = 12.sp,
+                                                    color = Color.Gray
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = onNavigateToInventoryHistory,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(
+                                                    "View History",
                                                     color = Color.White
                                                 )
                                             }
