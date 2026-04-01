@@ -17,10 +17,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -30,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.menu.IngredientSelectionRow
+import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -462,8 +465,29 @@ fun EditMenuScreen(
 fun Header(userName: String) {
     Surface(modifier = Modifier.fillMaxWidth(), color = Color.White) {
         Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "RAKKI BENTO", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF751F), fontSize = 24.sp)
-            Text(text = userName, fontWeight = FontWeight.Bold, color = Color(0xFFFF751F), fontSize = 18.sp)
+            Text(
+                text = "RAKKI BENTO",
+                fontFamily = FredokaBold,
+                fontWeight = FontWeight.Black,
+                fontSize = 36.sp,
+                style = TextStyle(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFFD6709),
+                            Color(0xFFFF751F),
+                            Color(0xFFFFBD59)
+                        )
+                    )
+                )
+            )
+
+            Text(
+                text = userName,
+                fontFamily = DMSansBold,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFF751F),
+                fontSize = 24.sp
+            )
         }
     }
     HorizontalDivider(thickness = 2.dp, color = Color.LightGray)

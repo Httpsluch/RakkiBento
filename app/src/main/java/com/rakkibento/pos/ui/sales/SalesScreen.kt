@@ -19,21 +19,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkManager
 import com.rakkibento.pos.R
+import com.rakkibento.pos.ui.theme.*
 import com.rakkibento.pos.utils.SalesPDFExportWorker
 import java.time.Instant
 import java.time.ZoneId
@@ -870,7 +872,6 @@ fun NavigationItem(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Header(userName: String) {
     Surface(
@@ -886,19 +887,27 @@ fun Header(userName: String) {
         ) {
             Text(
                 text = "RAKKI BENTO",
+                fontFamily = FredokaBold,
                 fontWeight = FontWeight.Black,
+                fontSize = 36.sp,
+                style = TextStyle(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFFD6709),
+                            Color(0xFFFF751F),
+                            Color(0xFFFFBD59)
+                        )
+                    )
+                )
+            )
+
+            Text(
+                text = userName,
+                fontFamily = DMSansBold,
+                fontWeight = FontWeight.Bold,
                 color = Color(0xFFFF751F),
                 fontSize = 24.sp
             )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = userName,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF751F),
-                    fontSize = 18.sp
-                )
-            }
         }
     }
     HorizontalDivider(

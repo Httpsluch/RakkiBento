@@ -13,8 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -25,6 +27,7 @@ import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.UserEntity
 import com.rakkibento.pos.ui.settings.AdminPasswordDialog
 import com.rakkibento.pos.ui.settings.PinInputDialog
+import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -827,6 +830,7 @@ fun Sidebar(
     onNavigateToSales: () -> Unit,
     onNavigateToDashboard: () -> Unit,
 ) {
+    val brandOrange = Color(0xFFFF751F)
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -894,16 +898,26 @@ fun Header(userName: String) {
         ) {
             Text(
                 text = "RAKKI BENTO",
+                fontFamily = FredokaBold,
                 fontWeight = FontWeight.Black,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
+                fontSize = 36.sp,
+                style = TextStyle(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFFD6709),
+                            Color(0xFFFF751F),
+                            Color(0xFFFFBD59)
+                        )
+                    )
+                )
             )
 
             Text(
                 text = userName,
+                fontFamily = DMSansBold,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFFF751F),
-                fontSize = 18.sp
+                fontSize = 24.sp
             )
         }
     }

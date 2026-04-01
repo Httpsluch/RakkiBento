@@ -1,4 +1,3 @@
-
 package com.rakkibento.pos.ui.auth
 
 import androidx.compose.foundation.background
@@ -10,13 +9,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rakkibento.pos.ui.theme.*
 
 @Composable 
 fun LoginScreen(
@@ -58,6 +60,7 @@ fun LoginContent(
     val brandOrange = Color(0xFFFF751F)
     val brandRed = Color(0xFFE21A22)
     val textFieldBackground = Color(0xFFE9ECEF)
+    val shadowColor = Color(0xFFFFBD59).copy(alpha = 0.6f)
 
     Box(
         modifier = Modifier
@@ -92,14 +95,24 @@ fun LoginContent(
                     Text(
                         text = "Welcome!",
                         color = brandOrange,
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontSize = 46.sp,
+                        fontFamily = InterBold,
+                        fontWeight = FontWeight.Black,
+                        style = TextStyle(
+                            shadow = Shadow(
+                                color = shadowColor,
+                                offset = Offset(4f, 2f),
+                                blurRadius = 0f
+                            )
+                        )
                     )
 
                     Text(
                         text = "Log in to begin today's sales.",
                         color = Color.Black,
-                        fontSize = 14.sp,
+                        fontSize = 18.sp,
+                        fontFamily = DMSansRegular,
+                        fontWeight = FontWeight.Normal
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -108,7 +121,8 @@ fun LoginContent(
                         value = username,
                         onValueChange = { username = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Username") },
+                        placeholder = { Text("Username", fontFamily = DMSansRegular) },
+                        textStyle = LocalTextStyle.current.copy(fontFamily = DMSansRegular),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = textFieldBackground,
                             unfocusedContainerColor = textFieldBackground,
@@ -128,7 +142,8 @@ fun LoginContent(
                         value = password,
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Password") },
+                        placeholder = { Text("Password", fontFamily = DMSansRegular) },
+                        textStyle = LocalTextStyle.current.copy(fontFamily = DMSansRegular),
                         visualTransformation = PasswordVisualTransformation(),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = textFieldBackground,
@@ -164,7 +179,8 @@ fun LoginContent(
                             Text(
                                 text = "LOG IN",
                                 color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = InterBold,
+                                fontWeight = FontWeight.Black,
                                 fontSize = 16.sp
                             )
                         }
@@ -182,22 +198,4 @@ fun LoginContent(
             }
         }
     }
-}
-
-@Preview(showBackground = true, device = "spec:width=1280dp,height=800dp,orientation=landscape")
-@Composable
-fun LoginPreview() {
-    LoginContent(
-        loginState = LoginState.Idle,
-        onLoginClick = { _, _ -> }
-    )
-}
-
-@Preview(showBackground = true, device = "spec:width=1280dp,height=800dp,orientation=landscape")
-@Composable
-fun LoginLoadingPreview() {
-    LoginContent(
-        loginState = LoginState.Loading,
-        onLoginClick = { _, _ -> }
-    )
 }
