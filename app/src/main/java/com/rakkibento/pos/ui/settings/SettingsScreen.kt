@@ -21,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -346,9 +345,7 @@ fun SettingsScreen(
                                             }
                                         }
                                     }
-                                }
 
-                                if (userIsAdmin) {
                                     Spacer(modifier = Modifier.height(32.dp))
 
                                     Text(
@@ -362,46 +359,49 @@ fun SettingsScreen(
                                         text = "Track all system activities, changes, and user actions for security auditing.",
                                         color = Color.Gray
                                     )
-                                    Spacer(modifier = Modifier.height(16.dp))
 
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = Color(0xFFF5F5F5)
-                                        ),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(16.dp)
-                                                .fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                    if (userIsAdmin) {
+                                        Spacer(modifier = Modifier.height(16.dp))
+
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = Color(0xFFF5F5F5)
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "System Activity",
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.Black
-                                                )
-                                                Text(
-                                                    "Review detailed logs of all operations.",
-                                                    fontSize = 12.sp,
-                                                    color = Color.Gray
-                                                )
-                                            }
-
-                                            Button(
-                                                onClick = onNavigateToAuditLog,
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFFFF751F)
-                                                ),
-                                                shape = RoundedCornerShape(8.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .padding(16.dp)
+                                                    .fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text(
-                                                    "View Log",
-                                                    color = Color.White
-                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        "System Activity",
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.Black
+                                                    )
+                                                    Text(
+                                                        "Review detailed logs of all operations.",
+                                                        fontSize = 12.sp,
+                                                        color = Color.Gray
+                                                    )
+                                                }
+
+                                                Button(
+                                                    onClick = onNavigateToAuditLog,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = Color(0xFFFF751F)
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Text(
+                                                        "View Log",
+                                                        color = Color.White
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -449,7 +449,9 @@ fun SettingsScreen(
                                             }
                                         }
                                     }
+                                }
 
+                                if (userIsAdmin) {
                                     Spacer(modifier = Modifier.height(32.dp))
 
                                     Text(
