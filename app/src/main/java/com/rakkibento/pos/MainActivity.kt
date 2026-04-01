@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
                                         currentUserName = user?.username ?: "Unknown"
                                         userRole = user?.role ?: "Unknown"
                                         isLoggedIn = true
+                                        showSettings = false
 
                                         var newId: String
                                         do {

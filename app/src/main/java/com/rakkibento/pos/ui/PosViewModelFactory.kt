@@ -39,16 +39,17 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.menuItemDao(),
                     appDatabase.ingredientDao(),
                     appDatabase.menuRecipeDao(),
-                    appDatabase.inventoryMovementDao()
+                    appDatabase.inventoryMovementDao(),
+                    appDatabase.auditLogDao()
                 ) as T
             }
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> {
                 SettingsViewModel(
-                    application = context.applicationContext as Application,
-                    syncManager = SyncManager(appDatabase, context),
-                    settingDao = appDatabase.settingDao(),
-                    userDao = appDatabase.userDao(),
-                    auditLogDao = appDatabase.auditLogDao()
+                    context.applicationContext as Application,
+                    SyncManager(appDatabase, context),
+                    appDatabase.settingDao(),
+                    appDatabase.userDao(),
+                    appDatabase.auditLogDao()
                 ) as T
             }
             modelClass.isAssignableFrom(AddOrderViewModel::class.java) -> {
@@ -61,27 +62,34 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.saleItemDao(),
                     appDatabase.saleItemCustomizationDao(),
                     appDatabase.inventoryMovementDao(),
-                    appDatabase.userSessionDao()
+                    appDatabase.userSessionDao(),
+                    appDatabase.auditLogDao()
                 ) as T
             }
             modelClass.isAssignableFrom(MenuViewModel::class.java) -> {
                 MenuViewModel(
                     appDatabase.menuItemDao(),
                     appDatabase.menuRecipeDao(),
-                    appDatabase.ingredientDao()
+                    appDatabase.ingredientDao(),
+                    appDatabase.auditLogDao(),
+                    appDatabase.userSessionDao()
                 ) as T
             }
             modelClass.isAssignableFrom(EditMenuViewModel::class.java) -> {
                 EditMenuViewModel(
                     appDatabase.menuItemDao(),
                     appDatabase.menuRecipeDao(),
-                    appDatabase.ingredientDao()
+                    appDatabase.ingredientDao(),
+                    appDatabase.auditLogDao(),
+                    appDatabase.userSessionDao()
                 ) as T
             }
             modelClass.isAssignableFrom(InventoryViewModel::class.java) -> {
                 InventoryViewModel(
                     appDatabase.ingredientDao(),
-                    appDatabase.inventoryMovementDao()
+                    appDatabase.inventoryMovementDao(),
+                    appDatabase.auditLogDao(),
+                    appDatabase.userSessionDao()
                 ) as T
             }
             modelClass.isAssignableFrom(InventoryHistoryViewModel::class.java) -> {
@@ -99,7 +107,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.menuItemDao(),
                     appDatabase.ingredientDao(),
                     appDatabase.menuRecipeDao(),
-                    appDatabase.inventoryMovementDao()
+                    appDatabase.inventoryMovementDao(),
+                    appDatabase.auditLogDao()
                 ) as T
             }
             modelClass.isAssignableFrom(SalesViewModel::class.java) -> {
@@ -114,7 +123,9 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
             modelClass.isAssignableFrom(ManageAccountViewModel::class.java) -> {
                 ManageAccountViewModel(
                     appDatabase.userDao(),
-                    appDatabase.settingDao()
+                    appDatabase.settingDao(),
+                    appDatabase.auditLogDao(),
+                    appDatabase.userSessionDao()
                 ) as T
             }
             modelClass.isAssignableFrom(AuditLogViewModel::class.java) -> {

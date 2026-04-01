@@ -2,8 +2,11 @@ package com.rakkibento.pos.ui.inventory
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rakkibento.pos.data.local.dao.AuditLogDao
 import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.dao.InventoryMovementDao
+import com.rakkibento.pos.data.local.dao.UserSessionDao
+import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator.generateFirestoreId
@@ -16,7 +19,9 @@ import kotlinx.coroutines.launch
 
 class InventoryViewModel(
     private val ingredientDao: IngredientDao,
-    private val inventoryMovementDao: InventoryMovementDao
+    private val inventoryMovementDao: InventoryMovementDao,
+    private val auditLogDao: AuditLogDao,
+    private val userSessionDao: UserSessionDao
 ) : ViewModel() {
 
     val ingredients: StateFlow<List<IngredientEntity>> =
@@ -35,6 +40,7 @@ class InventoryViewModel(
         
         viewModelScope.launch {
             val now = System.currentTimeMillis()
+            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
             ingredientDao.updateStock(firebaseId, quantity, now)
             val ingredient = ingredientDao.getIngredientByFirebaseId(firebaseId)
             ingredient?.let {
@@ -51,6 +57,17 @@ class InventoryViewModel(
                     lastUpdated = now
                 )
                 inventoryMovementDao.insertOrUpdate(movement)
+
+                // Audit Log
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = generateFirestoreId(),
+                    userId = userId,
+                    action = "RESTOCK_INGREDIENT",
+                    description = "Restocked ${it.name}: +$quantity ${it.unit}",
+                    relatedTable = "ingredients",
+                    relatedId = firebaseId,
+                    lastUpdated = now
+                ))
             }
         }
     }
@@ -63,6 +80,7 @@ class InventoryViewModel(
 
         viewModelScope.launch {
             val now = System.currentTimeMillis()
+            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
             val existingIngredient = ingredients.value.find { it.name.equals(trimmedName, ignoreCase = true) }
             if (existingIngredient != null) return@launch
 
@@ -99,12 +117,24 @@ class InventoryViewModel(
                 )
                 inventoryMovementDao.insertOrUpdate(movement)
             }
+
+            // Audit Log
+            auditLogDao.insertOrUpdate(AuditLogEntity(
+                logId = generateFirestoreId(),
+                userId = userId,
+                action = "ADD_INGREDIENT",
+                description = "Added new ingredient: $trimmedName with initial stock $quantity",
+                relatedTable = "ingredients",
+                relatedId = newId,
+                lastUpdated = now
+            ))
         }
     }
 
     fun updateIngredient(firebaseId: String, name: String, unit: String, reorder: Double, extraPrice: Double) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
+            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
             val existing = ingredientDao.getIngredientByFirebaseId(firebaseId) ?: return@launch
             val updated = existing.copy(
                 name = name,
@@ -114,6 +144,17 @@ class InventoryViewModel(
                 lastUpdated = now
             )
             ingredientDao.updateIngredient(updated)
+
+            // Audit Log
+            auditLogDao.insertOrUpdate(AuditLogEntity(
+                logId = generateFirestoreId(),
+                userId = userId,
+                action = "UPDATE_INGREDIENT",
+                description = "Updated ingredient details for $name",
+                relatedTable = "ingredients",
+                relatedId = firebaseId,
+                lastUpdated = now
+            ))
         }
     }
 
@@ -121,11 +162,28 @@ class InventoryViewModel(
         viewModelScope.launch {
             val existing = ingredientDao.getIngredientByFirebaseId(firebaseId) ?: return@launch
             val now = System.currentTimeMillis()
+            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
+            
+            val newIsActive = if (existing.isActive == 1) 0 else 1
+            val action = if (newIsActive == 1) "ACTIVATE_INGREDIENT" else "ARCHIVE_INGREDIENT"
+            val desc = if (newIsActive == 1) "Activated ingredient: ${existing.name}" else "Archived ingredient: ${existing.name}"
+
             if (existing.isActive == 1) {
                 ingredientDao.archiveIngredient(firebaseId, now)
             } else {
                 ingredientDao.updateIngredient(existing.copy(isActive = 1, lastUpdated = now))
             }
+
+            // Audit Log
+            auditLogDao.insertOrUpdate(AuditLogEntity(
+                logId = generateFirestoreId(),
+                userId = userId,
+                action = action,
+                description = desc,
+                relatedTable = "ingredients",
+                relatedId = firebaseId,
+                lastUpdated = now
+            ))
         }
     }
 }

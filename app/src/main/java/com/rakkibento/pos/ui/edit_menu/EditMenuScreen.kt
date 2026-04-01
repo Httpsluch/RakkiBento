@@ -54,6 +54,7 @@ fun EditMenuScreen(
     val menuItem by viewModel.menuItem.collectAsState()
     val recipes by viewModel.recipes.collectAsState()
     val allIngredients by viewModel.allActiveIngredients.collectAsState()
+    val pendingIsActive by viewModel.pendingIsActive.collectAsState()
 
     var name by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
@@ -99,7 +100,7 @@ fun EditMenuScreen(
     }
 
     if (showConfirmDialog) {
-        val isActive = menuItem?.isActive == 1
+        val isActive = pendingIsActive == 1
         Dialog(onDismissRequest = { showConfirmDialog = false }) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -144,7 +145,7 @@ fun EditMenuScreen(
                         }
                         Button(
                             onClick = {
-                                if (isActive) viewModel.archiveMenuItem() else viewModel.activateMenuItem()
+                                viewModel.togglePendingActive()
                                 showConfirmDialog = false
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
@@ -434,12 +435,9 @@ fun EditMenuScreen(
                             if (isUpdating) {
                                 CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                             } else {
-                                val isActive = menuItem?.isActive == 1
+                                val isActive = pendingIsActive == 1
                                 Button(
-                                    onClick = {
-                                        if (isActive) viewModel.archiveMenuItem()
-                                        else viewModel.activateMenuItem()
-                                    },
+                                    onClick = { showConfirmDialog = true },
                                     modifier = Modifier.fillMaxWidth().height(48.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
                                     shape = RoundedCornerShape(20.dp)

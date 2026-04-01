@@ -52,13 +52,25 @@ fun ManageAccountScreen(
     var showUserDialog by remember { mutableStateOf(false) }
     var showAddAccountDialog by remember { mutableStateOf(false) }
 
-    // Filter staff list if current user is manager
+    // Filter staff list:
+    // 1. Managers cannot see Admins.
+    // 2. Only Admins can see Inactive accounts.
+    // 3. Inactive accounts are sorted to the bottom.
     val displayedStaff = remember(staffList, userRole) {
-        if (userRole.equals("manager", ignoreCase = true)) {
-            staffList.filter { !it.role.equals("admin", ignoreCase = true) }
-        } else {
-            staffList
-        }
+        staffList.filter { staff ->
+            val roleOk = if (userRole.equals("manager", ignoreCase = true)) {
+                !staff.role.equals("admin", ignoreCase = true)
+            } else true
+            
+            val statusOk = if (!userRole.equals("admin", ignoreCase = true)) {
+                staff.isActive == 1
+            } else true
+            
+            roleOk && statusOk
+        }.sortedWith(
+            compareByDescending<UserEntity> { it.isActive }
+                .thenBy { it.username.lowercase() }
+        )
     }
 
     LaunchedEffect(updateStatus) {
@@ -181,12 +193,33 @@ fun ManageAccountScreen(
                                         .fillMaxWidth()
                                         .verticalScroll(rememberScrollState())
                                 ) {
-                                    displayedStaff.forEach { staff ->
+                                    val activeStaff = displayedStaff.filter { it.isActive == 1 }
+                                    val inactiveStaff = displayedStaff.filter { it.isActive == 0 }
+
+                                    activeStaff.forEach { staff ->
                                         StaffRow(staff) {
                                             selectedUser = staff
                                             showUserDialog = true
                                         }
                                         HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                    }
+
+                                    if (inactiveStaff.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Text(
+                                            "Inactive Accounts",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 18.sp,
+                                            color = Color.Gray,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                        )
+                                        inactiveStaff.forEach { staff ->
+                                            StaffRow(staff) {
+                                                selectedUser = staff
+                                                showUserDialog = true
+                                            }
+                                            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                        }
                                     }
                                 }
                             }
@@ -242,7 +275,7 @@ fun AddAccountDialog(
 
     LaunchedEffect(updateStatus) {
         if (updateStatus?.contains("success", ignoreCase = true) == true) {
-            delay(3000)
+            delay(2000)
             onDismiss()
         }
     }
@@ -445,8 +478,15 @@ fun UserInformationDialog(
 
     LaunchedEffect(updateStatus) {
         if (updateStatus?.contains("success", ignoreCase = true) == true) {
-            delay(3000)
+            delay(2000)
             onDismiss()
+        }
+    }
+
+    LaunchedEffect(pinError) {
+        if (pinError != null) {
+            delay(5000)
+            pinError = null
         }
     }
 
@@ -591,7 +631,7 @@ fun UserInformationDialog(
                     }
                     Button(
                         onClick = {
-                            viewModel.updateUser(user, username, role, if(password.isEmpty()) null else password, if(isActive) 1 else 0)
+                            viewModel.updateUser(user, username, role, password.ifEmpty { null }, if(isActive) 1 else 0)
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
@@ -787,7 +827,6 @@ fun Sidebar(
     onNavigateToSales: () -> Unit,
     onNavigateToDashboard: () -> Unit,
 ) {
-    val brandOrange = Color(0xFFFF751F)
     Column(
         modifier = modifier
             .fillMaxHeight()

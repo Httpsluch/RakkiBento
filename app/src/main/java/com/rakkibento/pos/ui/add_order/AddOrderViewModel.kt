@@ -75,7 +75,8 @@ class AddOrderViewModel(
     private val saleItemDao: SaleItemDao,
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
     private val inventoryMovementDao: InventoryMovementDao,
-    private val userSessionDao: UserSessionDao
+    private val userSessionDao: UserSessionDao,
+    private val auditLogDao: AuditLogDao
 ) : ViewModel() {
 
     private val _orderUiState = MutableStateFlow(OrderUiState())
@@ -599,6 +600,17 @@ class AddOrderViewModel(
                             }
                         }
                     }
+
+                    // Audit Log for the transaction
+                    auditLogDao.insertOrUpdate(AuditLogEntity(
+                        logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                        userId = userId,
+                        action = "CREATE_ORDER",
+                        description = "Created order #${state.nextOrderNumber} with total PHP ${String.format("%.2f", total)}",
+                        relatedTable = "sales",
+                        relatedId = saleId,
+                        lastUpdated = now
+                    ))
                 }
 
                 _orderUiState.update { it.copy(

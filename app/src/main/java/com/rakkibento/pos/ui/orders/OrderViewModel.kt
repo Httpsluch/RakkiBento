@@ -48,7 +48,8 @@ class OrderViewModel(
     private val menuItemDao: MenuItemDao,
     private val ingredientDao: IngredientDao,
     private val menuRecipeDao: MenuRecipeDao,
-    private val inventoryMovementDao: InventoryMovementDao
+    private val inventoryMovementDao: InventoryMovementDao,
+    private val auditLogDao: AuditLogDao
 ) : ViewModel() {
 
     val statuses = listOf("All", "preparing", "completed", "canceled")
@@ -110,14 +111,29 @@ class OrderViewModel(
     fun completeOrder(saleId: String, paymentMethod: String? = null) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
-            saleDao.updateSale(sale.copy(
+            val now = System.currentTimeMillis()
+            val updatedSale = sale.copy(
                 fulfillmentStatus = "completed",
                 status = "paid",
                 paymentMethod = paymentMethod ?: sale.paymentMethod,
-                finishedAt = System.currentTimeMillis(),
-                lastUpdated = System.currentTimeMillis(),
+                finishedAt = now,
+                lastUpdated = now,
                 lastSynced = null
-            ))
+            )
+            
+            appDatabase.withTransaction {
+                saleDao.updateSale(updatedSale)
+                
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = sale.userId,
+                    action = "COMPLETE_ORDER",
+                    description = "Completed order #${sale.orderNumber}",
+                    relatedTable = "sales",
+                    relatedId = saleId,
+                    lastUpdated = now
+                ))
+            }
         }
     }
 
@@ -201,6 +217,16 @@ class OrderViewModel(
                         }
                     }
                 }
+                
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = sale.userId,
+                    action = "CANCEL_ORDER",
+                    description = "Cancelled order #${sale.orderNumber}. Reason: $reason",
+                    relatedTable = "sales",
+                    relatedId = saleId,
+                    lastUpdated = now
+                ))
             }
         }
     }

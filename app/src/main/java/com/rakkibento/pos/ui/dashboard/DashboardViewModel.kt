@@ -4,13 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.rakkibento.pos.data.local.AppDatabase
-import com.rakkibento.pos.data.local.dao.SaleDao
-import com.rakkibento.pos.data.local.dao.SaleItemDao
-import com.rakkibento.pos.data.local.dao.MenuItemDao
-import com.rakkibento.pos.data.local.dao.IngredientDao
-import com.rakkibento.pos.data.local.dao.MenuRecipeDao
-import com.rakkibento.pos.data.local.dao.InventoryMovementDao
+import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
+import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.ui.orders.OrderDetails
 import com.rakkibento.pos.ui.orders.OrderItemDetails
 import com.rakkibento.pos.ui.orders.CustomizationDetails
@@ -35,7 +31,8 @@ class DashboardViewModel(
     private val menuItemDao: MenuItemDao,
     private val ingredientDao: IngredientDao,
     private val menuRecipeDao: MenuRecipeDao,
-    private val inventoryMovementDao: InventoryMovementDao
+    private val inventoryMovementDao: InventoryMovementDao,
+    private val auditLogDao: AuditLogDao
 ) : ViewModel() {
     private val allSales = saleDao.getAllSales()
 
@@ -122,15 +119,29 @@ class DashboardViewModel(
     fun completeOrder(saleId: String, paymentMethod: String? = null) {
         viewModelScope.launch {
             val sale = saleDao.getSaleById(saleId) ?: return@launch
+            val now = System.currentTimeMillis()
             val updatedSale = sale.copy(
                 fulfillmentStatus = "completed",
                 status = "paid",
                 paymentMethod = paymentMethod ?: sale.paymentMethod,
-                finishedAt = System.currentTimeMillis(),
-                lastUpdated = System.currentTimeMillis(),
+                finishedAt = now,
+                lastUpdated = now,
                 lastSynced = null
             )
-            saleDao.updateSale(updatedSale)
+            
+            appDatabase.withTransaction {
+                saleDao.updateSale(updatedSale)
+                
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = sale.userId, // Assuming the original user who created the order or current user
+                    action = "COMPLETE_ORDER",
+                    description = "Completed order #${sale.orderNumber}",
+                    relatedTable = "sales",
+                    relatedId = saleId,
+                    lastUpdated = now
+                ))
+            }
         }
     }
 
@@ -217,11 +228,17 @@ class DashboardViewModel(
                             }
                         }
                     }
-                } else {
-                    // If prepared, we can log it as waste movement if needed, 
-                    // but the stock was already deducted during confirmOrder.
-                    // Just log the reason for cancellation.
                 }
+                
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = sale.userId,
+                    action = "CANCEL_ORDER",
+                    description = "Cancelled order #${sale.orderNumber}. Reason: $reason",
+                    relatedTable = "sales",
+                    relatedId = saleId,
+                    lastUpdated = now
+                ))
             }
         }
     }

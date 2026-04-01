@@ -5,17 +5,14 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.rakkibento.pos.data.local.dao.IngredientDao
-import com.rakkibento.pos.data.local.dao.MenuItemDao
-import com.rakkibento.pos.data.local.dao.MenuRecipeDao
-import com.rakkibento.pos.data.local.entities.IngredientEntity
-import com.rakkibento.pos.data.local.entities.MenuItemEntity
-import com.rakkibento.pos.data.local.entities.MenuRecipeEntity
+import com.rakkibento.pos.data.local.dao.*
+import com.rakkibento.pos.data.local.entities.*
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -27,7 +24,9 @@ import com.cloudinary.android.callback.UploadCallback
 class EditMenuViewModel(
     private val menuItemDao: MenuItemDao,
     private val menuRecipeDao: MenuRecipeDao,
-    private val ingredientDao: IngredientDao
+    private val ingredientDao: IngredientDao,
+    private val auditLogDao: AuditLogDao,
+    private val userSessionDao: UserSessionDao
 ) : ViewModel() {
 
     private val _menuItem = MutableStateFlow<MenuItemEntity?>(null)
@@ -35,6 +34,9 @@ class EditMenuViewModel(
 
     private val _recipes = MutableStateFlow<List<MenuRecipeEntity>>(emptyList())
     val recipes: StateFlow<List<MenuRecipeEntity>> = _recipes.asStateFlow()
+
+    private val _pendingIsActive = MutableStateFlow<Int?>(null)
+    val pendingIsActive: StateFlow<Int?> = _pendingIsActive.asStateFlow()
 
     val allActiveIngredients: StateFlow<List<IngredientEntity>> = ingredientDao.getAllActiveIngredients()
         .stateIn(
@@ -45,10 +47,16 @@ class EditMenuViewModel(
 
     fun loadMenuItem(firebaseId: String) {
         viewModelScope.launch {
-            _menuItem.value = menuItemDao.getMenuItemByFirebaseId(firebaseId)
+            val item = menuItemDao.getMenuItemByFirebaseId(firebaseId)
+            _menuItem.value = item
+            _pendingIsActive.value = item?.isActive
             val allRecipes = menuRecipeDao.getRecipesForItem(firebaseId)
             _recipes.value = allRecipes.distinctBy { it.ingredientId }
         }
+    }
+
+    fun togglePendingActive() {
+        _pendingIsActive.value = if (_pendingIsActive.value == 1) 0 else 1
     }
 
     fun updateMenuWithImage(
@@ -65,6 +73,7 @@ class EditMenuViewModel(
         viewModelScope.launch {
             try {
                 val currentItem = _menuItem.value ?: return@launch
+                val newIsActive = _pendingIsActive.value ?: currentItem.isActive
                 
                 var localPath = currentItem.imagePath
 
@@ -81,12 +90,14 @@ class EditMenuViewModel(
                     localPath = file.absolutePath
                 }
 
+                val now = System.currentTimeMillis()
                 val updatedItem = currentItem.copy(
                     name = name,
                     price = price,
                     category = category,
                     imagePath = localPath,
-                    lastUpdated = System.currentTimeMillis()
+                    isActive = newIsActive,
+                    lastUpdated = now
                 )
 
                 menuItemDao.updateMenuItem(updatedItem)
@@ -108,6 +119,34 @@ class EditMenuViewModel(
                         quantityRequired = qty
                     ))
                 }
+
+                // Audit Log
+                val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
+                
+                // If status changed, log the status update too
+                if (currentItem.isActive != newIsActive) {
+                    val statusAction = if (newIsActive == 1) "ACTIVATE_MENU_ITEM" else "ARCHIVE_MENU_ITEM"
+                    val statusDesc = if (newIsActive == 1) "Activated menu item: $name" else "Archived menu item: $name"
+                    auditLogDao.insertOrUpdate(AuditLogEntity(
+                        logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                        userId = userId,
+                        action = statusAction,
+                        description = statusDesc,
+                        relatedTable = "menu_items",
+                        relatedId = firebaseId,
+                        lastUpdated = now
+                    ))
+                }
+
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = userId,
+                    action = "UPDATE_MENU_ITEM",
+                    description = "Updated menu item: $name (Price: PHP $price, Category: $category)",
+                    relatedTable = "menu_items",
+                    relatedId = firebaseId,
+                    lastUpdated = now
+                ))
 
                 if (imageUri != null && localPath != null) {
                     MediaManager.get().upload(localPath)
@@ -136,26 +175,6 @@ class EditMenuViewModel(
                 onSuccess()
             } catch (e: Exception) {
                 onError(e.message ?: "Failed to update menu item")
-            }
-        }
-    }
-
-    fun archiveMenuItem() {
-        viewModelScope.launch {
-            _menuItem.value?.let {
-                menuItemDao.archiveMenuItem(it.firebaseId)
-                // Re-fetch to update UI state
-                _menuItem.value = menuItemDao.getMenuItemByFirebaseId(it.firebaseId)
-            }
-        }
-    }
-
-    fun activateMenuItem() {
-        viewModelScope.launch {
-            _menuItem.value?.let {
-                menuItemDao.activateMenuItem(it.firebaseId)
-                // Re-fetch to update UI state
-                _menuItem.value = menuItemDao.getMenuItemByFirebaseId(it.firebaseId)
             }
         }
     }

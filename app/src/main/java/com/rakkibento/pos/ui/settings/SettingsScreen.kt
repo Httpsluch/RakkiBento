@@ -765,6 +765,13 @@ fun PinInputDialog(
 ) {
     var pin by remember { mutableStateOf("") }
 
+    LaunchedEffect(errorMessage) {
+        if (errorMessage != null) {
+            delay(2000)
+            pin = ""
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -824,7 +831,6 @@ fun PinInputDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Numpad with grid lines like ShopeePay
                 val numpad = listOf(
                     listOf("1", "2", "3"),
                     listOf("4", "5", "6"),

@@ -8,13 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.cloudinary.android.MediaManager
 import com.cloudinary.android.callback.ErrorInfo
 import com.cloudinary.android.callback.UploadCallback
-import com.rakkibento.pos.data.local.dao.IngredientDao
-import com.rakkibento.pos.data.local.dao.MenuItemDao
-import com.rakkibento.pos.data.local.dao.MenuRecipeDao
-import com.rakkibento.pos.data.local.entities.IngredientEntity
-import com.rakkibento.pos.data.local.entities.MenuItemEntity
-import com.rakkibento.pos.data.local.entities.MenuRecipeEntity
-import com.rakkibento.pos.data.local.entities.StockStatus
+import com.rakkibento.pos.data.local.dao.*
+import com.rakkibento.pos.data.local.entities.*
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,7 +26,9 @@ import java.util.UUID
 class MenuViewModel(
     private val menuItemDao: MenuItemDao,
     private val menuRecipeDao: MenuRecipeDao,
-    private val ingredientDao: IngredientDao
+    private val ingredientDao: IngredientDao,
+    private val auditLogDao: AuditLogDao,
+    private val userSessionDao: UserSessionDao
 ) : ViewModel() {
 
     val menuItems: StateFlow<List<MenuItemEntity>> = combine(
@@ -59,16 +56,42 @@ class MenuViewModel(
 
     fun deleteMenuItems(ids: List<String>) {
         viewModelScope.launch {
+            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
+            val now = System.currentTimeMillis()
             ids.forEach { id ->
+                val item = menuItemDao.getMenuItemByFirebaseId(id)
                 menuItemDao.archiveMenuItem(id)
+                
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = userId,
+                    action = "ARCHIVE_MENU_ITEM",
+                    description = "Archived menu item: ${item?.name ?: id}",
+                    relatedTable = "menu_items",
+                    relatedId = id,
+                    lastUpdated = now
+                ))
             }
         }
     }
 
     fun activateMenuItems(ids: List<String>) {
         viewModelScope.launch {
+            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
+            val now = System.currentTimeMillis()
             ids.forEach { id ->
+                val item = menuItemDao.getMenuItemByFirebaseId(id)
                 menuItemDao.activateMenuItem(id)
+                
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = userId,
+                    action = "ACTIVATE_MENU_ITEM",
+                    description = "Activated menu item: ${item?.name ?: id}",
+                    relatedTable = "menu_items",
+                    relatedId = id,
+                    lastUpdated = now
+                ))
             }
         }
     }
@@ -115,6 +138,7 @@ class MenuViewModel(
                     localPath = file.absolutePath
                 }
 
+                val now = System.currentTimeMillis()
                 val newItem = MenuItemEntity(
                     firebaseId = firebaseId,
                     name = name,
@@ -123,7 +147,7 @@ class MenuViewModel(
                     imageUrl = null, 
                     imagePath = localPath,
                     isActive = 1,
-                    lastUpdated = System.currentTimeMillis()
+                    lastUpdated = now
                 )
 
                 menuItemDao.insertOrUpdate(newItem)
@@ -143,6 +167,18 @@ class MenuViewModel(
                         quantityRequired = qty
                     ))
                 }
+
+                // Audit Log
+                val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = userId,
+                    action = "ADD_MENU_ITEM",
+                    description = "Added new menu item: $name (PHP $price)",
+                    relatedTable = "menu_items",
+                    relatedId = firebaseId,
+                    lastUpdated = now
+                ))
 
                 // 4. Upload to Cloudinary if image exists
                 if (localPath != null) {
