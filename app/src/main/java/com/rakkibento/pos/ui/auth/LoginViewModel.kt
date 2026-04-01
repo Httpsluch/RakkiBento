@@ -39,6 +39,8 @@ class LoginViewModel(
                                 userId = "unknown",
                                 action = "LOGIN_FAILED",
                                 description = "Login attempt with unknown username: \"$username\".",
+                                relatedTable = "users",
+                                relatedId = "unknown"
                             )
                         )
                         _loginState.value = LoginState.Error("Invalid username or password")
@@ -75,16 +77,7 @@ class LoginViewModel(
                     else -> {
                         val now = System.currentTimeMillis()
                         userDao.updateLastLogin(user.firebaseUid, now)
-                        auditLogDao.insertOrUpdate(
-                            AuditLogEntity(
-                                logId = FirebaseUUIDGenerator.generateFirestoreId(),
-                                userId = user.firebaseUid,
-                                action = "LOGIN_SUCCESS",
-                                description = "User \"${user.username}\" logged in successfully.",
-                                relatedTable = "users",
-                                relatedId = user.firebaseUid
-                            )
-                        )
+                        // Success logging moved to MainActivity to include sessionId
                         _loginState.value = LoginState.Success(user.firebaseUid)
                     }
                 }
