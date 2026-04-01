@@ -139,8 +139,12 @@ class OrderViewModel(
                 if (!hasBeenPrepared) {
                     val saleItems = saleDao.getSaleItemsForSale(saleId)
                     val allRecipes = menuRecipeDao.getAllRecipes().first()
+                        .distinctBy { "${it.itemId}_${it.ingredientId}" }
 
                     saleItems.forEach { item ->
+                        val menuItem = menuItemDao.getMenuItemByFirebaseId(item.itemId)
+                        val itemName = menuItem?.name ?: item.itemId
+
                         val itemRecipes = allRecipes.filter { it.itemId == item.itemId }
                         itemRecipes.forEach { recipe ->
                             val totalRestore = recipe.quantityRequired * item.quantity
@@ -152,7 +156,7 @@ class OrderViewModel(
                                 movementType = "restock",
                                 quantity = totalRestore,
                                 referenceId = saleId,
-                                reason = "Order Cancelled (Not Prepared): ${item.itemId}",
+                                reason = "Order Cancelled (Not Prepared): $itemName",
                                 createdAt = now,
                                 lastUpdated = now
                             ))

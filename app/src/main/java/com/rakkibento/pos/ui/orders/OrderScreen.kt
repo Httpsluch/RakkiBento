@@ -419,7 +419,8 @@ fun CompleteOrderDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFFF751F),
                             disabledContainerColor = Color(0xFFD9D9D9),
-                            disabledContentColor = Color(0xFF555555)
+                            disabledContentColor = Color(0xFF555555),
+                            contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(25.dp),
                         enabled = selectedMethod != "Cash" || change != null
@@ -534,7 +535,8 @@ fun CancelOrderDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFE21A22),
                             disabledContainerColor = Color(0xFFD9D9D9),
-                            disabledContentColor = Color(0xFF555555)
+                            disabledContentColor = Color(0xFF555555),
+                            contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(25.dp),
                         enabled = pin == "1234" && hasBeenPrepared != null && (selectedReason != "Others" || otherReason.isNotBlank())
