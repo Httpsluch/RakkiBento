@@ -71,7 +71,7 @@ fun DashboardScreen(
             ) {
                 if (!isMobile) {
                     Sidebar(
-                        modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
+                        modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
                         onNavigateToSettings = onNavigateToSettings,
                         onNavigateToMenu = onNavigateToMenu,
                         onNavigateToInventory = onNavigateToInventory,
@@ -216,7 +216,7 @@ fun Sidebar(
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         NavigationItem("Dashboard", R.drawable.dashboard_icon, true, onClick = onNavigateToDashboard)
         NavigationItem("Menu", R.drawable.menu_icon, false, onClick = onNavigateToMenu)
@@ -352,10 +352,10 @@ fun NavigationItem(
                 painter = painterResource(id = icon), 
                 contentDescription = null, 
                 tint = contentColor, 
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(30.dp)
             )
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Spacer(modifier = Modifier.width(20.dp))
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
         }
     }
 }

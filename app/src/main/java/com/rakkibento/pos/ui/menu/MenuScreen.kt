@@ -93,7 +93,7 @@ fun MenuScreen(
             ) {
                 if (!isMobile) {
                     Sidebar(
-                        modifier = Modifier.width(if (isCompact) 200.dp else 240.dp),
+                        modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
                         onNavigateToSettings = onNavigateToSettings,
                         onNavigateToDashboard = onNavigateToDashboard,
                         onNavigateToInventory = onNavigateToInventory,
@@ -603,7 +603,7 @@ fun Sidebar(
     onNavigateToMenu: () -> Unit,
     onNavigateToSales: () -> Unit
 ) {
-    Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NavigationItem("Dashboard", R.drawable.dashboard_icon, false, onClick = onNavigateToDashboard)
         NavigationItem("Menu", R.drawable.menu_icon, true, onClick = onNavigateToMenu)
         NavigationItem("Orders", R.drawable.order_icon, false, onClick = onNavigateToOrders)
@@ -621,9 +621,9 @@ fun NavigationItem(label: String, icon: Int, isActive: Boolean, onClick: () -> U
     val bgColor = if (isActive) Color(0xFFFFE5B4).copy(alpha = 0.5f) else Color.Transparent
     Surface(modifier = Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(12.dp), color = bgColor) {
         Row(modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painter = painterResource(id = icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Icon(painter = painterResource(id = icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(30.dp))
+            Spacer(modifier = Modifier.width(20.dp))
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
         }
     }
 }
