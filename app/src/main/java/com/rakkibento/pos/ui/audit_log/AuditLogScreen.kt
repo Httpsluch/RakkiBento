@@ -305,7 +305,7 @@ fun AuditLogScreen(
                                         currentSort = sortColumn,
                                         sortOrder = sortOrder,
                                         onSortChange = viewModel::onSortChange,
-                                        modifier = Modifier.weight(1.5f)
+                                        modifier = Modifier.weight(1f)
                                     )
                                     SortableHeader(
                                         label = "PERSON",
@@ -337,9 +337,8 @@ fun AuditLogScreen(
                                         currentSort = sortColumn,
                                         sortOrder = sortOrder,
                                         onSortChange = viewModel::onSortChange,
-                                        modifier = Modifier.weight(1.5f)
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    Spacer(modifier = Modifier.weight(0.15f))
                                 }
 
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -392,14 +391,15 @@ fun SortableHeader(
             label,
             fontWeight = FontWeight.Bold,
             color = Color.Black,
-            fontSize = 14.sp
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.width(4.dp))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
             Icon(
                 Icons.Default.ArrowDropUp,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(16.dp).offset(y = (-4).dp),
                 tint = if (currentSort == column && sortOrder == AuditLogViewModel.SortOrder.ASC)
                     Color(0xFFFF751F)
                 else
@@ -408,7 +408,7 @@ fun SortableHeader(
             Icon(
                 Icons.Default.ArrowDropDown,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp).offset(y = (-8).dp),
+                modifier = Modifier.size(16.dp).offset(y= 2.dp),
                 tint = if (currentSort == column && sortOrder == AuditLogViewModel.SortOrder.DESC)
                     Color(0xFFFF751F)
                 else
@@ -432,7 +432,7 @@ fun AuditLogItem(log: AuditLogWithUsername) {
     ) {
         Text(
             text = auditLog.relatedTable ?: "-",
-            modifier = Modifier.weight(1.5f),
+            modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
             fontSize = 14.sp
@@ -464,12 +464,11 @@ fun AuditLogItem(log: AuditLogWithUsername) {
         )
         Text(
             text = formattedDate,
-            modifier = Modifier.weight(1.5f),
+            modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
             fontSize = 14.sp
         )
-        Spacer(modifier = Modifier.weight(0.15f))
     }
 }
 
