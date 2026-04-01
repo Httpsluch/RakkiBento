@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Payments
@@ -83,9 +82,6 @@ fun AddOrderScreen(
 
     if (showPaymentDialog && orderState.paymentMethod != null) {
         if (orderState.paymentMethod == PaymentMethod.PAY_LATER) {
-             // For pay later, we confirm directly or we can show a prompt. 
-             // Based on user request, click "Add Order" shows Image 1.
-             // Confirming here to trigger the success/pending dialog logic.
             LaunchedEffect(Unit) {
                 viewModel.confirmOrder()
                 showPaymentDialog = false

@@ -129,22 +129,22 @@ class AddOrderViewModel(
             }
 
             val initialAvailable = calculateInitialAvailable(itemRecipes, ingredients)
-            
-            // Implementation of reorder levels for MenuItem stock status
-            val stockStatus = if (initialAvailable <= 0) {
-                StockStatus.NO_STOCK
-            } else {
-                // If any ingredient in the recipe is at/below its reorder level, consider it LOW_STOCK
-                val isLowStock = itemRecipes.any { recipe ->
-                    val ingredient = ingredients.find { it.firebaseId == recipe.ingredientId }
-                    ingredient != null && ingredient.stockQty <= ingredient.reorderLevel
-                }
-                if (isLowStock) StockStatus.LOW_STOCK else StockStatus.IN_STOCK
-            }
 
             val remainingAvailable = calculateRemainingAvailable(
                 itemRecipes, recipes, ingredients, allCurrentItems, item.firebaseId
             )
+
+            // Implementation of reorder levels for MenuItem stock status.
+            // Use remainingAvailable (not initialAvailable) so that stock reserved by
+            // current/pending order items is reflected in the status shown in dropdowns.
+            val stockStatus = when {
+                initialAvailable <= 0 || remainingAvailable <= 0 -> StockStatus.NO_STOCK
+                itemRecipes.any { recipe ->
+                    val ingredient = ingredients.find { it.firebaseId == recipe.ingredientId }
+                    ingredient != null && ingredient.stockQty <= ingredient.reorderLevel
+                } -> StockStatus.LOW_STOCK
+                else -> StockStatus.IN_STOCK
+            }
 
             MenuItemUiModel(
                 entity = item,
