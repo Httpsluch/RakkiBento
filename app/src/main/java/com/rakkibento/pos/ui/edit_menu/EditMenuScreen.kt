@@ -84,7 +84,7 @@ fun EditMenuScreen(
             
             selectedIngredients.clear()
             recipes.forEach { recipe ->
-                selectedIngredients.add(recipe.ingredientId to recipe.quantityRequired.toString())
+                selectedIngredients.add(recipe.ingredientId to recipe.quantityRequired.toInt().toString())
             }
         }
     }
@@ -327,7 +327,7 @@ fun EditMenuScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     OutlinedTextField(
                                         value = name,
-                                        onValueChange = { name = it },
+                                        onValueChange = { if (it.length <= 30) name = it },
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = OutlinedTextFieldDefaults.colors(
                                             unfocusedContainerColor = Color(0xFFf3f4f0),
@@ -338,6 +338,7 @@ fun EditMenuScreen(
                                             unfocusedTextColor = Color.Black
                                         ),
                                         shape = RoundedCornerShape(12.dp),
+                                        singleLine = true,
                                         textStyle = TextStyle(fontSize = 20.sp, fontFamily = DMSansRegular)
                                     )
 
@@ -367,6 +368,7 @@ fun EditMenuScreen(
                                                 unfocusedTextColor = Color.Black
                                             ),
                                             shape = RoundedCornerShape(12.dp),
+                                            singleLine = true,
                                             textStyle = TextStyle(fontSize = 20.sp, fontFamily = DMSansRegular)
                                         )
                                         ExposedDropdownMenu(
@@ -393,7 +395,12 @@ fun EditMenuScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     OutlinedTextField(
                                         value = price,
-                                        onValueChange = { price = it },
+                                        onValueChange = { 
+                                            if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                                                val value = it.toDoubleOrNull() ?: 0.0
+                                                if (value <= 999) price = it
+                                            }
+                                        },
                                         modifier = Modifier.fillMaxWidth(),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         colors = OutlinedTextFieldDefaults.colors(
@@ -405,6 +412,7 @@ fun EditMenuScreen(
                                             unfocusedTextColor = Color.Black
                                         ),
                                         shape = RoundedCornerShape(12.dp),
+                                        singleLine = true,
                                         textStyle = TextStyle(fontSize = 20.sp, fontFamily = DMSansRegular)
                                     )
                                 }

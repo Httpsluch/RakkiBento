@@ -735,7 +735,7 @@ fun AdminPasswordDialog(
 
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = { if (it.length <= 30) password = it },
                     label = { Text("Password", fontSize = 18.sp, fontFamily = DMSansRegular) },
                     singleLine = true,
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),

@@ -351,7 +351,7 @@ fun AddAccountDialog(
                 Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = username,
-                    onValueChange = { username = it },
+                    onValueChange = { if (it.length <= 30) username = it },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -373,7 +373,7 @@ fun AddAccountDialog(
                 Text("Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold ,fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = { if (it.length <= 30) password = it },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     placeholder = { Text("*******") },
@@ -397,7 +397,7 @@ fun AddAccountDialog(
                 Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
+                    onValueChange = { if (it.length <= 30) confirmPassword = it },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     placeholder = { Text("*******") },
@@ -583,7 +583,7 @@ fun UserInformationDialog(
                 Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = username,
-                    onValueChange = { username = it },
+                    onValueChange = { if (it.length <= 30) username = it },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -748,7 +748,7 @@ fun UserInformationDialog(
                         Spacer(modifier = Modifier.height(16.dp))
                         OutlinedTextField(
                             value = newPassword,
-                            onValueChange = { newPassword = it },
+                            onValueChange = { if (it.length <= 30) newPassword = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("New Password", color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
                             visualTransformation = PasswordVisualTransformation(),
@@ -764,7 +764,8 @@ fun UserInformationDialog(
                                 fontSize = 18.sp,
                                 fontFamily = DMSansRegular,
                                 fontWeight = FontWeight.Normal
-                            )
+                            ),
+                            singleLine = true
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

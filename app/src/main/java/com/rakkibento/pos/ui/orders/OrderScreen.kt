@@ -386,11 +386,17 @@ fun CompleteOrderDialog(
                     Spacer(modifier = Modifier.height(4.dp))
                     BasicTextField(
                         value = cashTendered,
-                        onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) cashTendered = it },
+                        onValueChange = { 
+                            if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                                val value = it.toDoubleOrNull() ?: 0.0
+                                if (value <= 99999) cashTendered = it
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
                         textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 18.sp, color = Color.Black),
                         cursorBrush = SolidColor(Color.Black),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
                         decorationBox = { innerTextField ->
                             Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                                 if (cashTendered.isEmpty()) Text("0.00", color = Color.Gray)
@@ -469,6 +475,7 @@ fun CancelOrderDialog(
                     textStyle = TextStyle(fontSize = 18.sp, fontFamily = InterRegular, color = Color.Black),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
                     decorationBox = { innerTextField ->
                         Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                             if (pin.isEmpty()) Text("****", color = Color.Gray)
@@ -506,6 +513,7 @@ fun CancelOrderDialog(
                         onValueChange = { otherReason = it },
                         modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
                         textStyle = TextStyle(fontSize = 18.sp, color = Color.Black),
+                        singleLine = true,
                         decorationBox = { innerTextField ->
                             Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                                 if (otherReason.isEmpty()) Text("Specify reason...", color = Color.Gray, fontSize = 18.sp)

@@ -129,7 +129,7 @@ fun AuditLogScreen(
                             modifier = Modifier.padding(16.dp),
                             fontWeight = FontWeight.Bold,
                             color = Color.Black,
-                            fontSize = 16.sp,
+                            fontSize = 18.sp,
                             fontFamily = InterBold
                         )
                     },

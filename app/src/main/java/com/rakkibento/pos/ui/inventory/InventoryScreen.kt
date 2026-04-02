@@ -353,6 +353,7 @@ fun RestockDialog(
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                         placeholder = { Text("Select Ingredient") },
                         textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                        singleLine = true,
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                             focusedTextColor = Color.Black,
                             unfocusedTextColor = Color.Black,
@@ -385,12 +386,13 @@ fun RestockDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = quantityText,
-                    onValueChange = { if (it.all { char -> char.isDigit() }) quantityText = it },
+                    onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) quantityText = it },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     placeholder = { Text("Enter quantity")},
                     textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black,
@@ -463,11 +465,12 @@ fun AddIngredientDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = nameText,
-                    onValueChange = { nameText = it },
+                    onValueChange = { if (it.length <= 30) nameText = it },
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     placeholder = { Text("Enter ingredient name")},
                     textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black,
@@ -483,12 +486,13 @@ fun AddIngredientDialog(
                         Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         OutlinedTextField(
                             value = quantityText,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) quantityText = it },
+                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) quantityText = it },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                             placeholder = { Text("0")},
                             textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                             shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.Black,
                                 unfocusedTextColor = Color.Black,
@@ -501,12 +505,13 @@ fun AddIngredientDialog(
                         Text("Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         OutlinedTextField(
                             value = reorderText,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) reorderText = it },
+                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) reorderText = it },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                             placeholder = { Text("0")},
                             textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                             shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.Black,
                                 unfocusedTextColor = Color.Black,
@@ -523,12 +528,18 @@ fun AddIngredientDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = extraPriceText,
-                    onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) extraPriceText = it },
+                    onValueChange = { 
+                        if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                            val value = it.toDoubleOrNull() ?: 0.0
+                            if (value <= 99) extraPriceText = it
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     placeholder = { Text("0.00")},
                     textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black,
@@ -611,10 +622,11 @@ fun UpdateIngredientDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = nameText,
-                    onValueChange = { nameText = it },
+                    onValueChange = { if (it.length <= 30) nameText = it },
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black,
@@ -640,6 +652,7 @@ fun UpdateIngredientDialog(
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                                 modifier = Modifier.menuAnchor().fillMaxWidth(),
                                 textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                                singleLine = true,
                                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                                     focusedTextColor = Color.Black,
                                     unfocusedTextColor = Color.Black,
@@ -671,11 +684,12 @@ fun UpdateIngredientDialog(
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = reorderText,
-                            onValueChange = { if (it.all { char -> char.isDigit() }) reorderText = it },
+                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) reorderText = it },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                             textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                             shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.Black,
                                 unfocusedTextColor = Color.Black,
@@ -692,11 +706,17 @@ fun UpdateIngredientDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = extraPriceText,
-                    onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) extraPriceText = it },
+                    onValueChange = { 
+                        if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                            val value = it.toDoubleOrNull() ?: 0.0
+                            if (value <= 99) extraPriceText = it
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black,

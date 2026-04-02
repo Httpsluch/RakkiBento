@@ -731,7 +731,7 @@ fun CustomizationDialog(
                     Spacer(modifier = Modifier.height(4.dp))
                     BasicTextField(
                         value = notes,
-                        onValueChange = { notes = it },
+                        onValueChange = { if (it.length <= 30) notes = it },
                         modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
                         textStyle = TextStyle(fontSize = 16.sp, color = Color.Black, fontFamily = DMSansRegular),
                         decorationBox = { innerTextField ->
@@ -815,7 +815,12 @@ fun PaymentDialog(
 
                         BasicTextField(
                             value = cashTendered,
-                            onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) cashTendered = it },
+                            onValueChange = {
+                                if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                                    val value = it.toDoubleOrNull() ?: 0.0
+                                    if (value <= 99999) cashTendered = it
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(46.dp)

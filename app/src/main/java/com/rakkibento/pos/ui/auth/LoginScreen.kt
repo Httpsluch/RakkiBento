@@ -119,7 +119,7 @@ fun LoginContent(
 
                     TextField(
                         value = username,
-                        onValueChange = { username = it },
+                        onValueChange = { if (it.length <= 30) username = it },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("Username", fontFamily = DMSansRegular) },
                         textStyle = LocalTextStyle.current.copy(fontFamily = DMSansRegular),
@@ -140,7 +140,7 @@ fun LoginContent(
 
                     TextField(
                         value = password,
-                        onValueChange = { password = it },
+                        onValueChange = { if (it.length <= 30) password = it },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("Password", fontFamily = DMSansRegular) },
                         textStyle = LocalTextStyle.current.copy(fontFamily = DMSansRegular),

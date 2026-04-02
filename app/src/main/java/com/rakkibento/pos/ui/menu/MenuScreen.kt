@@ -298,7 +298,7 @@ fun AddMenuDialog(
                     Text("Product", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     OutlinedTextField(
                         value = name,
-                        onValueChange = { name = it },
+                        onValueChange = { if (it.length <= 30) name = it },
                         modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
                         placeholder = { Text("Enter product name", fontFamily = DMSansRegular) },
                         colors = OutlinedTextFieldDefaults.colors(
@@ -308,6 +308,7 @@ fun AddMenuDialog(
                             unfocusedTextColor = Color.Black
                         ),
                         shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
                         textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
                     )
 
@@ -316,7 +317,12 @@ fun AddMenuDialog(
                     Text("Price", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     OutlinedTextField(
                         value = price,
-                        onValueChange = { price = it },
+                        onValueChange = { 
+                            if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                                val value = it.toDoubleOrNull() ?: 0.0
+                                if (value <= 999) price = it
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
                         placeholder = { Text("Enter price") },
                         colors = OutlinedTextFieldDefaults.colors(
@@ -326,6 +332,7 @@ fun AddMenuDialog(
                             unfocusedTextColor = Color.Black
                         ),
                         shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
                         textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
                     )
 
@@ -351,6 +358,7 @@ fun AddMenuDialog(
                                 unfocusedTextColor = Color.Black
                             ),
                             shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
                             textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
                         )
                         ExposedDropdownMenu(
@@ -489,6 +497,7 @@ fun IngredientSelectionRow(
                     unfocusedTextColor = Color.Black
                 ),
                 shape = RoundedCornerShape(12.dp),
+                singleLine = true,
                 textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
             )
             ExposedDropdownMenu(
@@ -509,7 +518,12 @@ fun IngredientSelectionRow(
 
         OutlinedTextField(
             value = qty,
-            onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) onUpdate(selectedIngId, it) },
+            onValueChange = { 
+                if (it.all { char -> char.isDigit() }) {
+                    val value = it.toDoubleOrNull() ?: 0.0
+                    if (value <= 99) onUpdate(selectedIngId, it)
+                }
+            },
             modifier = Modifier.width(80.dp).background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Color.Transparent,
@@ -518,6 +532,7 @@ fun IngredientSelectionRow(
                 unfocusedTextColor = Color.Black
             ),
             shape = RoundedCornerShape(12.dp),
+            singleLine = true,
             textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
         )
 

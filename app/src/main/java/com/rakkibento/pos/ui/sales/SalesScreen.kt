@@ -82,16 +82,67 @@ fun SalesScreen(
                     }
                     showDatePicker = false
                 }) {
-                    Text("OK")
+                    Text("OK", color = Color(0xFFFF751F), fontSize = 16.sp, fontFamily = InterBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = Color.Gray, fontSize = 16.sp, fontFamily = InterBold)
                 }
-            }
+            },
+            colors = DatePickerDefaults.colors(containerColor = Color.White)
         ) {
-            DatePicker(state = datePickerState)
+            MaterialTheme(
+                typography = MaterialTheme.typography.copy(
+                    titleSmall = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp),  // Month and year
+                    bodySmall = MaterialTheme.typography.bodySmall.copy(fontSize = 16.sp),    // "S M T W T F S"
+                    bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),    // Day numbers
+                )
+            ) {
+                DatePicker(
+                    state = datePickerState,
+                    modifier = Modifier.weight(1f),
+                    title = { Text("Select Date", color = Color.Black, fontSize = 20.sp, fontFamily = InterBold) },
+                    headline = {
+                        val formatter = DatePickerDefaults.dateFormatter()
+                        val locale = Locale.getDefault()
+                        val date = formatter.formatDate(datePickerState.selectedDateMillis, locale) ?: "Date Selected"
+
+                        Text(date, color = Color.Black, fontSize = 16.sp, fontFamily = InterBold)
+                    },
+                    colors = DatePickerDefaults.colors(
+                        containerColor = Color.White,
+                        titleContentColor = Color.Black,
+                        headlineContentColor = Color.Black,
+                        weekdayContentColor = Color.Black,
+                        subheadContentColor = Color.Black,
+                        navigationContentColor = Color.Black,
+                        selectedDayContainerColor = Color(0xFFFF751F),
+                        selectedDayContentColor = Color.White,
+                        dayContentColor = Color.Black,
+                        todayContentColor = Color(0xFFFF751F),
+                        todayDateBorderColor = Color(0xFFFF751F),
+                        dayInSelectionRangeContainerColor = Color(0xFFFF751F).copy(alpha = 0.1f),
+                        dayInSelectionRangeContentColor = Color(0xFFFF751F),
+                        dateTextFieldColors = TextFieldDefaults.colors(
+                            focusedTextColor = Color.Black,
+                            unfocusedTextColor = Color.Black,
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            cursorColor = Color.Black,
+                            focusedLabelColor = Color.Black,
+                            unfocusedLabelColor = Color.Black,
+                            errorContainerColor = Color.White,
+                            errorTextColor = Color.Black,
+                            errorIndicatorColor = Color.Black,
+                            errorLabelColor = Color.Black,
+                            focusedIndicatorColor = Color.Black,
+                            unfocusedIndicatorColor = Color.LightGray
+                        )
+                    ),
+                    showModeToggle = true
+                )
+            }
         }
     }
 
