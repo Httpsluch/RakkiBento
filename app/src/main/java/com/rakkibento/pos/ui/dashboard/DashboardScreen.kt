@@ -550,10 +550,10 @@ fun DishItem(rank: String, name: String, orders: String) {
     Row(modifier = Modifier
         .fillMaxWidth()
         .padding(vertical = 2.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = rank, fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 30.sp, modifier = Modifier.width(40.dp), color = Color.Black)
+        Text(text = rank, fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 26.sp, modifier = Modifier.width(40.dp), color = Color.Black)
         Spacer(modifier = Modifier.width(10.dp))
         Column {
-            Text(text = name, fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 16.sp, lineHeight = 16.sp)
+            Text(text = name, fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 16.sp, lineHeight = 14.sp)
             Text(text = "Order: $orders", fontFamily = DMSansRegular, fontSize = 13.sp, color = Color.Black, lineHeight = 16.sp)
         }
     }

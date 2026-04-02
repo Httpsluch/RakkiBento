@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
+import org.w3c.dom.Text
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.TimeUnit
@@ -98,7 +99,7 @@ fun AuditLogScreen(
                     },
                     enabled = dateRangePickerState.selectedStartDateMillis != null
                 ) {
-                    Text("OK", color = Color(0xFFFF751F))
+                    Text("OK", color = Color(0xFFFF751F), fontSize = 16.sp, fontFamily = InterBold)
                 }
             },
             dismissButton = {
@@ -107,69 +108,79 @@ fun AuditLogScreen(
                     dateRangePickerState.setSelection(null, null)
                     localStartDate.value = null
                 }) {
-                    Text("Cancel", color = Color.Gray)
+                    Text("Cancel", color = Color.Gray, fontSize = 16.sp, fontFamily = InterBold)
                 }
             },
-            colors = DatePickerDefaults.colors(containerColor = Color.White)
+            colors = DatePickerDefaults.colors(containerColor = Color.White),
         ) {
-            DateRangePicker(
-                state = dateRangePickerState,
-                modifier = Modifier.weight(1f),
-                title = {
-                    Text(
-                        "Select Date Range (Max 30 Days)",
-                        modifier = Modifier.padding(16.dp),
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black
-                    )
-                },
-                headline = {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val formatter = DatePickerDefaults.dateFormatter()
-                        val locale = Locale.getDefault()
-                        val startText = formatter.formatDate(dateRangePickerState.selectedStartDateMillis, locale) ?: "Start Date"
-                        val endText = formatter.formatDate(dateRangePickerState.selectedEndDateMillis, locale) ?: "End Date"
+            MaterialTheme(
+                typography = MaterialTheme.typography.copy(
+                    titleSmall = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp),  // Month and year
+                    bodySmall = MaterialTheme.typography.bodySmall.copy(fontSize = 16.sp),    // "S M T W T F S"
+                    bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),    // Day numbers
+                )
+            ) {
+                DateRangePicker(
+                    state = dateRangePickerState,
+                    modifier = Modifier.weight(1f),
+                    title = {
+                        Text(
+                            "Select Date Range (Max 30 Days)",
+                            modifier = Modifier.padding(16.dp),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black,
+                            fontSize = 16.sp,
+                            fontFamily = InterBold
+                        )
+                    },
+                    headline = {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val formatter = DatePickerDefaults.dateFormatter()
+                            val locale = Locale.getDefault()
+                            val startText = formatter.formatDate(dateRangePickerState.selectedStartDateMillis, locale) ?: "Start Date"
+                            val endText = formatter.formatDate(dateRangePickerState.selectedEndDateMillis, locale) ?: "End Date"
 
-                        Text(startText, color = Color.Black, fontWeight = FontWeight.Bold)
-                        Text("-", color = Color.Black)
-                        Text(endText, color = Color.Black, fontWeight = FontWeight.Bold)
-                    }
-                },
-                colors = DatePickerDefaults.colors(
-                    containerColor = Color.White,
-                    titleContentColor = Color.Black,
-                    headlineContentColor = Color.Black,
-                    weekdayContentColor = Color.Black,
-                    subheadContentColor = Color.Black,
-                    navigationContentColor = Color.Black,
-                    selectedDayContainerColor = Color(0xFFFF751F),
-                    selectedDayContentColor = Color.White,
-                    dayContentColor = Color.Black,
-                    todayContentColor = Color(0xFFFF751F),
-                    todayDateBorderColor = Color(0xFFFF751F),
-                    dayInSelectionRangeContainerColor = Color(0xFFFF751F).copy(alpha = 0.1f),
-                    dayInSelectionRangeContentColor = Color(0xFFFF751F),
-                    dateTextFieldColors = TextFieldDefaults.colors(
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black,
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White,
-                        cursorColor = Color.Black,
-                        focusedLabelColor = Color.Black,
-                        unfocusedLabelColor = Color.Black,
-                        errorContainerColor = Color.White,
-                        errorTextColor = Color.Black,
-                        errorIndicatorColor = Color.Black,
-                        errorLabelColor = Color.Black,
-                        focusedIndicatorColor = Color.Black,
-                        unfocusedIndicatorColor = Color.LightGray
+                            Text(startText, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp, fontFamily = InterBold)
+                            Text("-", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp, fontFamily = InterBold)
+                            Text(endText, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp, fontFamily = InterBold)
+                        }
+                    },
+                    colors = DatePickerDefaults.colors(
+                        containerColor = Color.White,
+                        titleContentColor = Color.Black,
+                        headlineContentColor = Color.Black,
+                        weekdayContentColor = Color.Black,
+                        subheadContentColor = Color.Black,
+                        navigationContentColor = Color.Black,
+                        selectedDayContainerColor = Color(0xFFFF751F),
+                        selectedDayContentColor = Color.White,
+                        dayContentColor = Color.Black,
+                        todayContentColor = Color(0xFFFF751F),
+                        todayDateBorderColor = Color(0xFFFF751F),
+                        dayInSelectionRangeContainerColor = Color(0xFFFF751F).copy(alpha = 0.1f),
+                        dayInSelectionRangeContentColor = Color(0xFFFF751F),
+                        dateTextFieldColors = TextFieldDefaults.colors(
+                            focusedTextColor = Color.Black,
+                            unfocusedTextColor = Color.Black,
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            cursorColor = Color.Black,
+                            focusedLabelColor = Color.Black,
+                            unfocusedLabelColor = Color.Black,
+                            errorContainerColor = Color.White,
+                            errorTextColor = Color.Black,
+                            errorIndicatorColor = Color.Black,
+                            errorLabelColor = Color.Black,
+                            focusedIndicatorColor = Color.Black,
+                            unfocusedIndicatorColor = Color.LightGray
+                        )
                     )
                 )
-            )
+            }
         }
     }
 
@@ -207,7 +218,8 @@ fun AuditLogScreen(
                     ) {
                         Text(
                             text = "SETTINGS",
-                            fontSize = 40.sp,
+                            fontSize = 50.sp,
+                            fontFamily = InterBold,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
                             modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
@@ -235,12 +247,12 @@ fun AuditLogScreen(
                                                 Icons.AutoMirrored.Filled.ArrowBack,
                                                 contentDescription = "Back",
                                                 tint = Color.Black,
-                                                modifier = Modifier.size(28.dp),
+                                                modifier = Modifier.size(32.dp),
                                             )
                                         }
                                         Text(
                                             text = "AUDIT LOG",
-                                            fontSize = 28.sp,
+                                            fontSize = 32.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black
                                         )
@@ -262,7 +274,7 @@ fun AuditLogScreen(
                                                 Icons.Default.DateRange,
                                                 contentDescription = null,
                                                 tint = Color(0xFFFF751F),
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(24.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
                                             val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
@@ -274,7 +286,8 @@ fun AuditLogScreen(
                                             Text(
                                                 text = dateText,
                                                 color = Color.Black,
-                                                fontSize = 14.sp,
+                                                fontSize = 18.sp,
+                                                fontFamily = InterBold,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             if (startDate != null) {
@@ -283,7 +296,7 @@ fun AuditLogScreen(
                                                     Icons.Default.Close,
                                                     contentDescription = "Clear",
                                                     tint = Color.Gray,
-                                                    modifier = Modifier.size(16.dp).clickable {
+                                                    modifier = Modifier.size(20.dp).clickable {
                                                         viewModel.onDateRangeSelected(null, null)
                                                     }
                                                 )
@@ -355,7 +368,7 @@ fun AuditLogScreen(
                                             modifier = Modifier.fillMaxWidth().padding(48.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text("No logs found for this period.", color = Color.Gray)
+                                            Text("No logs found for this period.", color = Color.Gray, fontSize = 18.sp, fontFamily = DMSansRegular)
                                         }
                                     } else {
                                         auditLogs.forEach { log ->
@@ -384,7 +397,7 @@ fun SortableHeader(
 ) {
     Row(
         modifier = modifier
-            .clickable { onSortChange(column) }
+            .clickable { if(label == "DATE" || label == "PERSON") onSortChange(column) }
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
@@ -393,29 +406,32 @@ fun SortableHeader(
             label,
             fontWeight = FontWeight.Bold,
             color = Color.Black,
-            fontSize = 14.sp,
+            fontSize = 16.sp,
+            fontFamily = InterBold,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.width(4.dp))
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                Icons.Default.ArrowDropUp,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp).offset(y = (-4).dp),
-                tint = if (currentSort == column && sortOrder == AuditLogViewModel.SortOrder.ASC)
-                    Color(0xFFFF751F)
-                else
-                    Color.Gray.copy(alpha = 0.5f)
-            )
-            Icon(
-                Icons.Default.ArrowDropDown,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp).offset(y= 2.dp),
-                tint = if (currentSort == column && sortOrder == AuditLogViewModel.SortOrder.DESC)
-                    Color(0xFFFF751F)
-                else
-                    Color.Gray.copy(alpha = 0.5f)
-            )
+        if (label == "DATE" || label == "PERSON") {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.ArrowDropUp,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp).offset(y = (-4).dp),
+                    tint = if (currentSort == column && sortOrder == AuditLogViewModel.SortOrder.ASC)
+                        Color(0xFFFF751F)
+                    else
+                        Color.Gray.copy(alpha = 0.5f)
+                )
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp).offset(y= 2.dp),
+                    tint = if (currentSort == column && sortOrder == AuditLogViewModel.SortOrder.DESC)
+                        Color(0xFFFF751F)
+                    else
+                        Color.Gray.copy(alpha = 0.5f)
+                )
+            }
         }
     }
 }
@@ -437,14 +453,19 @@ fun AuditLogItem(log: AuditLogWithUsername) {
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = 14.sp
+            fontSize = 16.sp,
+            fontFamily = DMSansRegular,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = log.username,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = 14.sp,
+            fontSize = 16.sp,
+            fontFamily = DMSansRegular,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -453,7 +474,8 @@ fun AuditLogItem(log: AuditLogWithUsername) {
             modifier = Modifier.weight(1.5f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = 14.sp,
+            fontSize = 16.sp,
+            fontFamily = DMSansRegular,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -462,14 +484,16 @@ fun AuditLogItem(log: AuditLogWithUsername) {
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = 14.sp
+            fontSize = 16.sp,
+            fontFamily = DMSansRegular
         )
         Text(
             text = formattedDate,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = 14.sp
+            fontSize = 16.sp,
+            fontFamily = DMSansRegular
         )
     }
 }

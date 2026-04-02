@@ -603,7 +603,7 @@ fun MenuGridItem(
                         lineHeight = 16.sp,
                         maxLines = 2
                     )
-                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
+                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }
             }
         }

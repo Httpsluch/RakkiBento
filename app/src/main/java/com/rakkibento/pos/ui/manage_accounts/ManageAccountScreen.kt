@@ -117,7 +117,8 @@ fun ManageAccountScreen(
                     ) {
                         Text(
                             text = "SETTINGS",
-                            fontSize = 40.sp,
+                            fontSize = 50.sp,
+                            fontFamily = InterBold,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
                             modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
@@ -145,12 +146,13 @@ fun ManageAccountScreen(
                                                 Icons.AutoMirrored.Filled.ArrowBack,
                                                 contentDescription = "Back",
                                                 tint = Color.Black,
-                                                modifier = Modifier.size(28.dp),
+                                                modifier = Modifier.size(32.dp),
                                             )
                                         }
                                         Text(
                                             text = "MANAGE ACCOUNTS",
-                                            fontSize = 28.sp,
+                                            fontSize = 32.sp,
+                                            fontFamily = InterBold,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black
                                         )
@@ -166,11 +168,11 @@ fun ManageAccountScreen(
                                             Icon(
                                                 Icons.Default.Add,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(20.dp),
+                                                modifier = Modifier.size(24.dp),
                                                 tint = Color.White
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Add Account", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 16.sp)
+                                            Text("Add Account", fontWeight = FontWeight.Bold, color = Color.White, fontFamily = InterBold, fontSize = 18.sp)
                                         }
                                     }
                                 }
@@ -184,11 +186,11 @@ fun ManageAccountScreen(
                                         .padding(vertical = 12.dp, horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Employee Name", modifier = Modifier.weight(1.5f), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Role", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Username", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Status", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Last Login", modifier = Modifier.weight(1.5f), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Employee Name", modifier = Modifier.weight(1.5f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Role", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Username", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Status", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Last Login", modifier = Modifier.weight(1.5f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
                                 }
 
                                 Column(
@@ -208,14 +210,6 @@ fun ManageAccountScreen(
                                     }
 
                                     if (inactiveStaff.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        Text(
-                                            "Inactive Accounts",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp,
-                                            color = Color.Gray,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                        )
                                         inactiveStaff.forEach { staff ->
                                             StaffRow(staff) {
                                                 selectedUser = staff
@@ -302,12 +296,13 @@ fun AddAccountDialog(
                 Text(
                     text = "Add Account",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 24.sp,
+                    fontFamily = InterBold,
                     color = Color.Black
                 )
                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
 
-                Text("Role", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                Text("Role", fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = DMSansBold, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 ExposedDropdownMenuBox(
                     expanded = expanded,
                     onExpandedChange = { expanded = !expanded },
@@ -329,7 +324,12 @@ fun AddAccountDialog(
                             unfocusedTrailingIconColor = Color.Black
                         ),
                         modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = TextStyle(
+                            fontSize = 18.sp,
+                            fontFamily = DMSansRegular,
+                            fontWeight = FontWeight.Normal
+                        )
                     )
                     ExposedDropdownMenu(
                         expanded = expanded,
@@ -338,7 +338,7 @@ fun AddAccountDialog(
                     ) {
                         roles.forEach { selectionOption ->
                             DropdownMenuItem(
-                                text = { Text(selectionOption, color = Color.Black) },
+                                text = { Text(selectionOption, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
                                 onClick = {
                                     role = selectionOption
                                     expanded = false
@@ -348,7 +348,7 @@ fun AddAccountDialog(
                     }
                 }
 
-                Text("Username", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
@@ -361,10 +361,16 @@ fun AddAccountDialog(
                         unfocusedBorderColor = Color.Transparent,
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black
+                    ),
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 18.sp,
+                        fontFamily = DMSansRegular,
+                        fontWeight = FontWeight.Normal
                     )
                 )
 
-                Text("Password", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                Text("Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold ,fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
@@ -379,10 +385,16 @@ fun AddAccountDialog(
                         unfocusedBorderColor = Color.Transparent,
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black
+                    ),
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 18.sp,
+                        fontFamily = DMSansRegular,
+                        fontWeight = FontWeight.Normal
                     )
                 )
 
-                Text("Confirm Password", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it },
@@ -397,18 +409,29 @@ fun AddAccountDialog(
                         unfocusedBorderColor = Color.Transparent,
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black
+                    ),
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 18.sp,
+                        fontFamily = DMSansRegular,
+                        fontWeight = FontWeight.Normal
                     )
                 )
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 val displayError = validationError ?: updateStatus
                 if (displayError != null) {
                     Text(
                         text = displayError,
                         color = if (displayError.contains("success", ignoreCase = true)) Color(0xFF4CAF50) else Color.Red,
-                        fontSize = 12.sp,
+                        fontSize = 16.sp,
+                        fontFamily = DMSansRegular,
                         modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth(),
                         textAlign = TextAlign.Center
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
                 Row(
@@ -421,7 +444,7 @@ fun AddAccountDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold)
+                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                     }
                     Button(
                         onClick = {
@@ -437,7 +460,7 @@ fun AddAccountDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Add", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Add", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                     }
                 }
             }
@@ -505,12 +528,13 @@ fun UserInformationDialog(
                 Text(
                     text = "User Information",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 24.sp,
+                    fontFamily = InterBold,
                     color = Color.Black
                 )
                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
 
-                Text("Role", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                Text("Role", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 ExposedDropdownMenuBox(
                     expanded = expanded,
                     onExpandedChange = { expanded = !expanded },
@@ -532,7 +556,12 @@ fun UserInformationDialog(
                             unfocusedTrailingIconColor = Color.Black
                         ),
                         modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = TextStyle(
+                            fontSize = 18.sp,
+                            fontFamily = DMSansRegular,
+                            fontWeight = FontWeight.Normal
+                        )
                     )
                     ExposedDropdownMenu(
                         expanded = expanded,
@@ -541,7 +570,7 @@ fun UserInformationDialog(
                     ) {
                         roles.forEach { selectionOption ->
                             DropdownMenuItem(
-                                text = { Text(selectionOption, color = Color.Black) },
+                                text = { Text(selectionOption, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
                                 onClick = {
                                     role = selectionOption
                                     expanded = false
@@ -551,7 +580,7 @@ fun UserInformationDialog(
                     }
                 }
 
-                Text("Username", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
@@ -564,10 +593,16 @@ fun UserInformationDialog(
                         unfocusedBorderColor = Color.Transparent,
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black
+                    ),
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 18.sp,
+                        fontFamily = DMSansRegular,
+                        fontWeight = FontWeight.Normal
                     )
                 )
 
-                Text("Reset Password", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                Text("Reset Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = if (password.isNotEmpty()) "********" else "",
                     onValueChange = { },
@@ -585,6 +620,12 @@ fun UserInformationDialog(
                         disabledBorderColor = Color.Transparent,
                         disabledPlaceholderColor = Color.Gray,
                         disabledTextColor = Color.Black
+                    ),
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 18.sp,
+                        fontFamily = DMSansRegular,
+                        fontWeight = FontWeight.Normal
                     )
                 )
 
@@ -593,7 +634,7 @@ fun UserInformationDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Deactivate", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text("Deactivate", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                     Switch(
                         checked = !isActive,
                         onCheckedChange = { 
@@ -605,7 +646,9 @@ fun UserInformationDialog(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = Color(0xFFFFBD59)
+                            checkedTrackColor = Color(0xFFFFBD59),
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Color.Gray
                         )
                     )
                 }
@@ -614,7 +657,8 @@ fun UserInformationDialog(
                     Text(
                         text = updateStatus,
                         color = if (updateStatus.contains("success", ignoreCase = true)) Color(0xFF4CAF50) else Color.Red,
-                        fontSize = 12.sp,
+                        fontSize = 16.sp,
+                        fontFamily = DMSansRegular,
                         modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth(),
                         textAlign = TextAlign.Center
                     )
@@ -630,7 +674,7 @@ fun UserInformationDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold)
+                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                     }
                     Button(
                         onClick = {
@@ -640,7 +684,7 @@ fun UserInformationDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                     }
                 }
             }
@@ -654,15 +698,16 @@ fun UserInformationDialog(
                     modifier = Modifier.width(450.dp).padding(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Deactivate Account?", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                        Text("Deactivate Account?", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.Black, fontFamily = InterBold)
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth(), color = Color.LightGray.copy(alpha = 0.5f), thickness = 2.dp)
                         Text(
                             "This action will immediately deactivate the user's account and cannot be undone. Any unsaved progress on the current order may be lost. Are you sure?",
                             textAlign = TextAlign.Center,
-                            fontSize = 14.sp,
+                            fontSize = 16.sp,
+                            fontFamily = DMSansRegular,
                             color = Color.Black
                         )
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
                                 onClick = { showDeactivateConfirm = false },
@@ -670,7 +715,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold)
+                                Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                             }
                             Button(
                                 onClick = {
@@ -682,7 +727,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                             }
                         }
                     }
@@ -696,15 +741,16 @@ fun UserInformationDialog(
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
-                    modifier = Modifier.width(350.dp).padding(16.dp)
+                    modifier = Modifier.width(450.dp).padding(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
-                        Text("Enter New Password", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
+                        Text("Enter New Password", fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = InterBold, color = Color.Black)
                         Spacer(modifier = Modifier.height(16.dp))
                         OutlinedTextField(
                             value = newPassword,
                             onValueChange = { newPassword = it },
                             modifier = Modifier.fillMaxWidth(),
+                            label = { Text("New Password", color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
                             visualTransformation = PasswordVisualTransformation(),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -712,8 +758,13 @@ fun UserInformationDialog(
                                 unfocusedBorderColor = Color.Gray,
                                 focusedTextColor = Color.Black,
                                 unfocusedTextColor = Color.Black,
-                                cursorColor = Color.Black
+                                cursorColor = Color.Black,
                             ),
+                            textStyle = TextStyle(
+                                fontSize = 18.sp,
+                                fontFamily = DMSansRegular,
+                                fontWeight = FontWeight.Normal
+                            )
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -723,7 +774,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Cancel", color = Color.Gray)
+                                Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                             }
                             Button(
                                 onClick = {
@@ -734,7 +785,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Set", color = Color.White)
+                                Text("Set", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                             }
                         }
                     }
@@ -797,9 +848,9 @@ fun StaffRow(staff: UserEntity, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         // We use username as Employee Name for now
-        Text(staff.username, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black)
-        Text(staff.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
-        Text(staff.username, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
+        Text(staff.username, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
+        Text(staff.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
+        Text(staff.username, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
         
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Surface(
@@ -810,13 +861,14 @@ fun StaffRow(staff: UserEntity, onClick: () -> Unit) {
                     text = if (isActive) "Active" else "Inactive",
                     color = if (isActive) Color(0xFF4CAF50) else Color(0xFFE53935),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
+                    fontFamily = DMSansRegular,
                     fontWeight = FontWeight.Medium
                 )
             }
         }
         
-        Text(lastLoginStr, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black)
+        Text(lastLoginStr, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.InventoryMovementDao
 import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
+import com.rakkibento.pos.ui.audit_log.AuditLogViewModel
 import kotlinx.coroutines.flow.*
 import java.util.*
 
@@ -22,7 +23,7 @@ class InventoryHistoryViewModel(
     private val _sortColumn = MutableStateFlow(InventoryColumn.DATE)
     val sortColumn = _sortColumn.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow(SortOrder.DESC)
+    private val _sortOrder = MutableStateFlow(SortOrder.NONE)
     val sortOrder = _sortOrder.asStateFlow()
 
     val inventoryHistory: StateFlow<List<MovementWithIngredientName>> = combine(
@@ -74,18 +75,23 @@ class InventoryHistoryViewModel(
 
     fun onSortChange(column: InventoryColumn) {
         if (_sortColumn.value == column) {
-            _sortOrder.value = if (_sortOrder.value == SortOrder.ASC) SortOrder.DESC else SortOrder.ASC
+            _sortOrder.value = when (_sortOrder.value){
+                SortOrder.NONE -> SortOrder.ASC
+                SortOrder.ASC -> SortOrder.DESC
+                SortOrder.DESC -> SortOrder.NONE
+            }
         } else {
             _sortColumn.value = column
-            _sortOrder.value = SortOrder.DESC
+            _sortOrder.value = SortOrder.ASC
         }
+
     }
 
     fun resetFilters() {
         _startDate.value = null
         _endDate.value = null
         _sortColumn.value = InventoryColumn.DATE
-        _sortOrder.value = SortOrder.DESC
+        _sortOrder.value = SortOrder.NONE
     }
 
     enum class InventoryColumn {
@@ -93,7 +99,7 @@ class InventoryHistoryViewModel(
     }
 
     enum class SortOrder {
-        ASC, DESC
+        NONE, DESC, ASC
     }
 
     private data class FilterParams(

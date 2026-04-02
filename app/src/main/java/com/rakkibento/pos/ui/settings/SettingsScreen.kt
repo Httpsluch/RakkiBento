@@ -143,7 +143,8 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = "SETTINGS",
-                            fontSize = 40.sp,
+                            fontSize = 50.sp,
+                            fontFamily = InterBold,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
                             modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
@@ -164,14 +165,17 @@ fun SettingsScreen(
                                 // Sync Section
                                 Text(
                                     text = "Cloud Synchronization",
-                                    fontSize = 20.sp,
+                                    fontSize = 24.sp,
+                                    fontFamily = InterBold,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.Black
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "Sync your local data with Firebase Firestore to keep multiple devices updated.",
-                                    color = Color.Gray
+                                    color = Color.Gray,
+                                    fontFamily = InterRegular,
+                                    fontSize = 18.sp
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -191,7 +195,9 @@ fun SettingsScreen(
                                             Text(
                                                 "Manual Sync",
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.Black
+                                                color = Color.Black,
+                                                fontFamily = InterBold,
+                                                fontSize = 16.sp
                                             )
                                             val statusText = when (syncState) {
                                                 is SyncState.Syncing -> "Syncing data..."
@@ -204,7 +210,7 @@ fun SettingsScreen(
                                                 is SyncState.NoInternet -> Color.Red
                                                 else -> Color.Gray
                                             }
-                                            Text(statusText, fontSize = 12.sp, color = statusColor)
+                                            Text(statusText, fontSize = 14.sp, color = statusColor, fontFamily = InterRegular)
                                         }
 
                                         Button(
@@ -224,7 +230,7 @@ fun SettingsScreen(
                                             } else {
                                                 Icon(Icons.Default.Sync, contentDescription = null, tint = Color.White)
                                                 Spacer(modifier = Modifier.width(8.dp))
-                                                Text("Sync Now", color = Color.White)
+                                                Text("Sync Now", color = Color.White, fontFamily = InterBold, fontSize = 16.sp)
                                             }
                                         }
                                     }
@@ -236,14 +242,17 @@ fun SettingsScreen(
                                     // PIN Section
                                     Text(
                                         text = "Security",
-                                        fontSize = 20.sp,
+                                        fontSize = 24.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.Black
+                                        color = Color.Black,
+                                        fontFamily = InterBold
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "Manage your security PIN for sensitive operations like order cancellation.",
-                                        color = Color.Gray
+                                        color = Color.Gray,
+                                        fontFamily = InterRegular,
+                                        fontSize = 18.sp
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -265,12 +274,15 @@ fun SettingsScreen(
                                                 Text(
                                                     "Manager PIN",
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color.Black
+                                                    color = Color.Black,
+                                                    fontFamily = InterBold,
+                                                    fontSize = 16.sp
                                                 )
                                                 Text(
                                                     if (managerPin == null) "No PIN set up yet." else "A PIN is active for manager functions.",
-                                                    fontSize = 12.sp,
-                                                    color = Color.Gray
+                                                    fontSize = 14.sp,
+                                                    color = Color.Gray,
+                                                    fontFamily = InterRegular
                                                 )
                                             }
 
@@ -286,7 +298,9 @@ fun SettingsScreen(
                                             ) {
                                                 Text(
                                                     if (managerPin == null) "Set up PIN" else "Change PIN",
-                                                    color = Color.White
+                                                    color = Color.White,
+                                                    fontSize = 16.sp,
+                                                    fontFamily = InterBold
                                                 )
                                             }
                                         }
@@ -296,14 +310,17 @@ fun SettingsScreen(
 
                                     Text(
                                         text = "Account Management",
-                                        fontSize = 20.sp,
+                                        fontSize = 24.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.Black
+                                        color = Color.Black,
+                                        fontFamily = InterBold
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "Create and manage employee accounts, roles, and access permissions.",
-                                        color = Color.Gray
+                                        color = Color.Gray,
+                                        fontFamily = InterRegular,
+                                        fontSize = 18.sp
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -325,12 +342,15 @@ fun SettingsScreen(
                                                 Text(
                                                     "Manage Accounts",
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color.Black
+                                                    color = Color.Black,
+                                                    fontFamily = InterBold,
+                                                    fontSize = 16.sp
                                                 )
                                                 Text(
                                                     "View and edit staff information.",
-                                                    fontSize = 12.sp,
-                                                    color = Color.Gray
+                                                    fontSize = 14.sp,
+                                                    color = Color.Gray,
+                                                    fontFamily = InterRegular
                                                 )
                                             }
 
@@ -343,7 +363,9 @@ fun SettingsScreen(
                                             ) {
                                                 Text(
                                                     "Manage Accounts",
-                                                    color = Color.White
+                                                    color = Color.White,
+                                                    fontSize = 16.sp,
+                                                    fontFamily = InterBold
                                                 )
                                             }
                                         }
@@ -353,14 +375,17 @@ fun SettingsScreen(
 
                                     Text(
                                         text = "Audit Logs",
-                                        fontSize = 20.sp,
+                                        fontSize = 24.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.Black
+                                        color = Color.Black,
+                                        fontFamily = InterBold
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "Track all system activities, changes, and user actions for security auditing.",
-                                        color = Color.Gray
+                                        color = Color.Gray,
+                                        fontFamily = InterRegular,
+                                        fontSize = 18.sp
                                     )
 
                                     if (userIsAdmin) {
@@ -384,12 +409,15 @@ fun SettingsScreen(
                                                     Text(
                                                         "System Activity",
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color.Black
+                                                        color = Color.Black,
+                                                        fontFamily = InterBold,
+                                                        fontSize = 16.sp
                                                     )
                                                     Text(
                                                         "Review detailed logs of all operations.",
-                                                        fontSize = 12.sp,
-                                                        color = Color.Gray
+                                                        fontSize = 14.sp,
+                                                        color = Color.Gray,
+                                                        fontFamily = InterRegular
                                                     )
                                                 }
 
@@ -402,7 +430,9 @@ fun SettingsScreen(
                                                 ) {
                                                     Text(
                                                         "View Log",
-                                                        color = Color.White
+                                                        color = Color.White,
+                                                        fontSize = 16.sp,
+                                                        fontFamily = InterBold
                                                     )
                                                 }
                                             }
@@ -429,12 +459,15 @@ fun SettingsScreen(
                                                 Text(
                                                     "Inventory History",
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color.Black
+                                                    color = Color.Black,
+                                                    fontFamily = InterBold,
+                                                    fontSize = 16.sp
                                                 )
                                                 Text(
                                                     "Track stock changes and movement.",
-                                                    fontSize = 12.sp,
-                                                    color = Color.Gray
+                                                    fontSize = 14.sp,
+                                                    color = Color.Gray,
+                                                    fontFamily = InterRegular
                                                 )
                                             }
 
@@ -447,7 +480,9 @@ fun SettingsScreen(
                                             ) {
                                                 Text(
                                                     "View History",
-                                                    color = Color.White
+                                                    color = Color.White,
+                                                    fontSize = 16.sp,
+                                                    fontFamily = InterBold
                                                 )
                                             }
                                         }
@@ -459,14 +494,17 @@ fun SettingsScreen(
 
                                     Text(
                                         text = "Database Management",
-                                        fontSize = 20.sp,
+                                        fontSize = 24.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.Black
+                                        color = Color.Black,
+                                        fontFamily = InterBold
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "Perform database operations like exporting data local storage.",
-                                        color = Color.Gray
+                                        color = Color.Gray,
+                                        fontFamily = InterRegular,
+                                        fontSize = 18.sp
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -488,12 +526,14 @@ fun SettingsScreen(
                                                 Text(
                                                     "Maintenance",
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color.Black
+                                                    color = Color.Black,
+                                                    fontFamily = InterBold,
                                                 )
                                                 Text(
                                                     "Export local database.",
-                                                    fontSize = 12.sp,
-                                                    color = Color.Gray
+                                                    fontSize = 14.sp,
+                                                    color = Color.Gray,
+                                                    fontFamily = InterRegular
                                                 )
                                             }
 
@@ -504,7 +544,7 @@ fun SettingsScreen(
                                                 ),
                                                 shape = RoundedCornerShape(8.dp)
                                             ) {
-                                                Text("Export", color = Color.White)
+                                                Text("Export", color = Color.White, fontSize = 16.sp, fontFamily = InterBold)
                                             }
                                         }
                                     }
@@ -522,7 +562,7 @@ fun SettingsScreen(
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = Color.White)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Log out", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                                    Text("Log out", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White, fontFamily = InterBold)
                                 }
                             }
                         }
@@ -679,21 +719,24 @@ fun AdminPasswordDialog(
                 Text(
                     text = "Verify Identity",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = Color.Black
+                    fontSize = 24.sp,
+                    color = Color.Black,
+                    fontFamily = InterBold
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = "Please enter your password to continue.",
                     color = Color.Gray,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    fontFamily = DMSansRegular,
+                    fontSize = 20.sp
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text("Password", fontSize = 18.sp, fontFamily = DMSansRegular) },
                     singleLine = true,
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -714,14 +757,19 @@ fun AdminPasswordDialog(
                         unfocusedTrailingIconColor = Color.Gray
                     ),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    textStyle = TextStyle(
+                        fontSize = 18.sp,
+                        fontFamily = DMSansRegular
+                    )
                 )
 
                 if (errorMessage != null) {
                     Text(
                         text = errorMessage,
                         color = Color.Red,
-                        fontSize = 12.sp,
+                        fontSize = 16.sp,
+                        fontFamily = DMSansRegular,
                         modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
                         textAlign = TextAlign.Start
                     )
@@ -739,7 +787,7 @@ fun AdminPasswordDialog(
                             contentColor = Color.Black
                         )
                     ) {
-                        Text("Cancel")
+                        Text("Cancel", fontSize = 18.sp, fontFamily = InterBold)
                     }
                     Button(
                         onClick = { onConfirm(password) },
@@ -753,7 +801,7 @@ fun AdminPasswordDialog(
                             disabledContentColor = Color.White,
                         ),
                     ) {
-                        Text("Verify")
+                        Text("Verify", fontSize = 18.sp, fontFamily = InterBold)
                     }
                 }
             }
@@ -792,15 +840,16 @@ fun PinInputDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Gray)
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black)
                     }
                 }
 
                 Text(
                     text = title,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     color = Color.Black,
+                    fontFamily = InterBold,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
@@ -827,7 +876,8 @@ fun PinInputDialog(
                         Text(
                             text = errorMessage,
                             color = Color.Red,
-                            fontSize = 12.sp,
+                            fontSize = 16.sp,
+                            fontFamily = DMSansRegular,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
