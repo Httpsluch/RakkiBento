@@ -10,6 +10,7 @@ import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.widget.Toast
 import androidx.work.CoroutineWorker
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
@@ -64,6 +65,14 @@ class SalesPDFExportWorker(
     )
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Main) {
+            Toast.makeText(
+                applicationContext,
+                "Exporting PDF… saved to Documents/SalesReports",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        
         try {
             val dateStr = inputData.getString(KEY_DATE) ?: LocalDate.now().toString()
             val date    = LocalDate.parse(dateStr)

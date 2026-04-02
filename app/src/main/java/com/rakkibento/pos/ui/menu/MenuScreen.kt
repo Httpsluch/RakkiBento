@@ -111,7 +111,8 @@ fun MenuScreen(
                 ) {
                     Text(
                         text = "MENU",
-                        fontSize = 40.sp,
+                        fontSize = 50.sp,
+                        fontFamily = InterBold,
                         fontWeight = FontWeight.Black,
                         color = Color.Black,
                         modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
@@ -242,26 +243,23 @@ fun AddMenuDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .heightIn(max = 600.dp),
+                .heightIn(max = 640.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Add Menu", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = Color.Black)
-                    }
-                }
+                Text(
+                    text = "Add Menu",
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = InterBold,
+                    fontSize = 24.sp,
+                    color = Color.Black,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(bottom = 16.dp), color = Color.LightGray.copy(alpha = 0.5f))
 
                 Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    // Image Selection
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -289,32 +287,33 @@ fun AddMenuDialog(
                             onClick = { launcher.launch("image/*") },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
                             shape = RoundedCornerShape(20.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)
                         ) {
-                            Text("Add Image", color = Color.White, fontSize = 12.sp)
+                            Text("Add Image", color = Color.White, fontSize = 16.sp, fontFamily = InterRegular,)
                         }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text("Product", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Product", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                        placeholder = { Text("Enter product name") },
+                        placeholder = { Text("Enter product name", fontFamily = DMSansRegular) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color.Transparent,
                             unfocusedBorderColor = Color.Transparent,
                             focusedTextColor = Color.Black,
                             unfocusedTextColor = Color.Black
                         ),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Text("Price", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Price", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     OutlinedTextField(
                         value = price,
                         onValueChange = { price = it },
@@ -326,12 +325,13 @@ fun AddMenuDialog(
                             focusedTextColor = Color.Black,
                             unfocusedTextColor = Color.Black
                         ),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Text("Category", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Category", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     var catExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
                         expanded = catExpanded,
@@ -350,7 +350,8 @@ fun AddMenuDialog(
                                 focusedTextColor = Color.Black,
                                 unfocusedTextColor = Color.Black
                             ),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
                         )
                         ExposedDropdownMenu(
                             expanded = catExpanded,
@@ -360,7 +361,7 @@ fun AddMenuDialog(
                         ) {
                             categories.forEach { cat ->
                                 DropdownMenuItem(
-                                    text = { Text(cat, color = Color.Black) },
+                                    text = { Text(cat, color = Color.Black, fontFamily = DMSansRegular, fontSize = 16.sp)},
                                     onClick = { selectedCategory = cat; catExpanded = false },
                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                                 )
@@ -371,8 +372,8 @@ fun AddMenuDialog(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Ingredient", fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(end = 60.dp))
+                        Text("Ingredient", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text("Qty", fontFamily = DMSansBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(end = 100.dp))
                     }
 
                     selectedIngredients.forEachIndexed { index, pair ->
@@ -386,7 +387,7 @@ fun AddMenuDialog(
                     }
 
                     Row(
-                        modifier = Modifier.clickable { selectedIngredients.add("" to "") },
+                        modifier = Modifier.clickable { selectedIngredients.add("" to "") }.padding(start = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(20.dp))
@@ -395,45 +396,58 @@ fun AddMenuDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 if (isUploading) {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 } else {
-                    Button(
-                        onClick = {
-                            val priceVal = price.toDoubleOrNull() ?: 0.0
-                            if (name.isBlank()) errorMsg = "Product name should be filled up"
-                            else if (priceVal <= 0) errorMsg = "Price should be filled up"
-                            else if (selectedIngredients.isEmpty() && selectedCategory !in listOf("Sauces", "Extra", "Drinks")) errorMsg = "Add at least one ingredient"
-                            else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
-                            else {
-                                isUploading = true
-                                scope.launch {
-                                    viewModel.addMenuWithImage(
-                                        context = context,
-                                        name = name,
-                                        price = priceVal,
-                                        category = selectedCategory,
-                                        imageUri = imageUri,
-                                        ingredients = selectedIngredients.map { it.first to (it.second.toDoubleOrNull() ?: 0.0) },
-                                        onSuccess = { onDismiss() },
-                                        onError = { errorMsg = it; isUploading = false }
-                                    )
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
-                        shape = RoundedCornerShape(25.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Button(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
+                            Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold,)
+                        }
+                        Button(
+                            onClick = {
+                                val priceVal = price.toDoubleOrNull() ?: 0.0
+                                if (name.isBlank()) errorMsg = "Product name should be filled up"
+                                else if (priceVal <= 0) errorMsg = "Price should be filled up"
+                                else if (selectedIngredients.isEmpty() && selectedCategory !in listOf("Sauces", "Extra", "Drinks")) errorMsg = "Add at least one ingredient"
+                                else if (selectedIngredients.any { it.first.isBlank() || it.second.isBlank() }) errorMsg = "Ingredients and Qty should be filled up"
+                                else {
+                                    isUploading = true
+                                    scope.launch {
+                                        viewModel.addMenuWithImage(
+                                            context = context,
+                                            name = name,
+                                            price = priceVal,
+                                            category = selectedCategory,
+                                            imageUri = imageUri,
+                                            ingredients = selectedIngredients.map { it.first to (it.second.toDoubleOrNull() ?: 0.0) },
+                                            onSuccess = { onDismiss() },
+                                            onError = { errorMsg = it; isUploading = false }
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
+                            Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold,)
+                        }
                     }
                 }
 
                 if (errorMsg.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = InterRegular,)
                 }
             }
         }
@@ -474,7 +488,8 @@ fun IngredientSelectionRow(
                     focusedTextColor = Color.Black,
                     unfocusedTextColor = Color.Black
                 ),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
             )
             ExposedDropdownMenu(
                 expanded = expanded,
@@ -484,7 +499,7 @@ fun IngredientSelectionRow(
             ) {
                 allIngredients.forEach { ing ->
                     DropdownMenuItem(
-                        text = { Text(ing.name, color = Color.Black) },
+                        text = { Text(ing.name, color = Color.Black, fontFamily = DMSansRegular, fontSize = 16.sp) },
                         onClick = { onUpdate(ing.firebaseId, qty); expanded = false },
                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                     )
@@ -502,11 +517,12 @@ fun IngredientSelectionRow(
                 focusedTextColor = Color.Black,
                 unfocusedTextColor = Color.Black
             ),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(12.dp),
+            textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
         )
 
         IconButton(onClick = onRemove) {
-            Icon(Icons.Default.RemoveCircle, null, tint = Color.Red)
+            Icon(Icons.Default.RemoveCircle, null, tint = Color.Red, modifier = Modifier.size(30.dp))
         }
     }
 }
@@ -527,10 +543,10 @@ fun AddMenuItemCard(onClick: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("ADD MENU", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 32.sp)
+            Text("ADD MENU", color = Color.White, fontFamily = InterBold, fontSize = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 32.sp)
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.size(60.dp).background(Color.White, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Add, null, modifier = Modifier.size(40.dp), tint = Color(0xFFFFBD59))
+                Icon(Icons.Default.Add, null, modifier = Modifier.size(60.dp), tint = Color(0xFFFFBD59))
             }
         }
     }
@@ -580,13 +596,14 @@ fun MenuGridItem(
                     Text(
                         text = displayName.uppercase(),
                         fontWeight = FontWeight.Bold, 
-                        fontSize = 14.sp, 
+                        fontSize = 16.sp,
+                        fontFamily = DMSansBold,
                         color = if (item.isActive == 1) Color.Black else Color.Gray, 
                         modifier = Modifier.weight(1f),
                         lineHeight = 16.sp,
                         maxLines = 2
                     )
-                    Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
+                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }
             }
         }

@@ -26,6 +26,14 @@ val InterBold = FontFamily(
     Font(R.font.inter_bold, FontWeight.ExtraBold)
 )
 
+val InterRegular = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_regular, FontWeight.Medium),
+    Font(R.font.inter_regular, FontWeight.SemiBold),
+    Font(R.font.inter_regular, FontWeight.Bold),
+    Font(R.font.inter_regular, FontWeight.ExtraBold)
+)
+
 val DMSansRegular = FontFamily(
     Font(R.font.dmsans_regular, FontWeight.Normal),
     Font(R.font.dmsans_regular, FontWeight.Medium),

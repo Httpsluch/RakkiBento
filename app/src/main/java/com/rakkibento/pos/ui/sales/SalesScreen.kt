@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkManager
 import com.rakkibento.pos.R
@@ -137,7 +137,8 @@ fun SalesScreen(
                     ) {
                         Text(
                             text = "SALES",
-                            fontSize = 40.sp,
+                            fontFamily = InterBold,
+                            fontSize = 50.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
                             modifier = Modifier.padding(bottom = 8.dp)
@@ -150,11 +151,6 @@ fun SalesScreen(
                                 onClick = {
                                     val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
                                     WorkManager.getInstance(context).enqueue(request)
-                                    Toast.makeText(
-                                        context,
-                                        "Exporting PDF… saved to Documents/SalesReports",
-                                        Toast.LENGTH_LONG
-                                    ).show()
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFff751f)),
                                 shape = RoundedCornerShape(20.dp),
@@ -164,11 +160,11 @@ fun SalesScreen(
                                     Icon(
                                         Icons.Default.Upload,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(24.dp),
                                         tint = Color.White
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("EXPORT .PDF", fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text("EXPORT .PDF", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
 
@@ -182,17 +178,17 @@ fun SalesScreen(
                                     Icon(
                                         Icons.Default.Print,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(24.dp),
                                         tint = Color.White
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("PRINT REPORT", fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text("PRINT REPORT", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -201,7 +197,7 @@ fun SalesScreen(
                         // Left Column: Summary Cards
                         Column(
                             modifier = Modifier.width(if (isCompact) 180.dp else 250.dp),
-                            verticalArrangement = Arrangement.spacedBy(24.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             val totalSalesSelected = uiState.selectedSummaryType == SalesSummaryType.TOTAL_SALES
                             SummaryCard(
@@ -254,6 +250,7 @@ fun SalesScreen(
                                         uiState.selectedDate.format(DateTimeFormatter.ofPattern("MMMM dd, yyyy")),
                                         fontSize = 24.sp,
                                         fontWeight = FontWeight.Bold,
+                                        fontFamily = InterBold,
                                         color = Color.Black
                                     )
                                     Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black, modifier = Modifier.size(32.dp))
@@ -278,7 +275,7 @@ fun SalesScreen(
                                             color = Color(0xFFf3f4f0),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text(upperLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                                            Text(upperLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 20.sp, fontFamily = DMSansBold, fontWeight = FontWeight.Bold, color = Color.Black)
                                         }
                                     }
                                     
@@ -297,7 +294,7 @@ fun SalesScreen(
                                     }
 
                                     Spacer(modifier = Modifier.height(20.dp))
-                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 1.dp)
+                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
                                     Spacer(modifier = Modifier.height(20.dp))
 
                                     // Lower Visualization: Donut & Table
@@ -310,10 +307,10 @@ fun SalesScreen(
                                                     color = Color(0xFFf3f4f0),
                                                     shape = RoundedCornerShape(12.dp)
                                                 ) {
-                                                    Text(lowerLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                                                    Text(lowerLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontFamily = DMSansBold, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                                 }
                                             }
-                                            Spacer(modifier = Modifier.height(24.dp))
+                                            Spacer(modifier = Modifier.height(30.dp))
                                             
                                             if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
                                                 OrderSourceDonut(
@@ -398,7 +395,7 @@ fun HorizontalBarChart(
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // Chart Body
-        Row(modifier = Modifier.weight(1f)) {
+        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
             // Y-axis Labels
             Column(
                 modifier = Modifier.fillMaxHeight().width(100.dp),
@@ -406,47 +403,47 @@ fun HorizontalBarChart(
                 horizontalAlignment = Alignment.End
             ) {
                 labels.forEach { label ->
-                    Text(label, fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(label, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Black, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 12.sp)
                 }
                 if (labels.isEmpty()) {
-                    repeat(5) { Spacer(modifier = Modifier.height(20.dp)) }
+                    repeat(5) { Spacer(modifier = Modifier.height(10.dp)) }
                 }
             }
             
             Spacer(modifier = Modifier.width(8.dp))
             
             // Bars
-            Column(modifier = Modifier.weight(1f)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    val maxVal = 20f // Fixed max as requested: 0 5 10 15 20
-                    
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        // Grid lines
-                        for (i in 0..4) {
-                            val x = size.width * (i * 5f / maxVal)
-                            drawLine(Color.LightGray.copy(alpha = 0.5f), start = Offset(x, 0f), end = Offset(x, size.height))
-                        }
-                        
-                        // Bars
-                        val barHeight = size.height / (labels.size.coerceAtLeast(5) * 2)
-                        labels.forEachIndexed { index, _ ->
-                            val value = values.getOrNull(index) ?: 0f
-                            val barWidth = (value / maxVal) * size.width
-                            val y = (size.height / labels.size.coerceAtLeast(1)) * index + (size.height / labels.size.coerceAtLeast(1) - barHeight) / 2
-                            
-                            drawRect(
-                                color = Color(0xFFEC1C24),
-                                topLeft = Offset(0f, y),
-                                size = Size(barWidth.coerceAtMost(size.width), barHeight)
-                            )
-                        }
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                val maxVal = 20f // Fixed max as requested: 0 5 10 15 20
+
+                Canvas(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // Grid lines
+                    for (i in 0..4) {
+                        val x = size.width * (i * 5f / maxVal)
+                        drawLine(Color.LightGray.copy(alpha = 0.5f), start = Offset(x, 0f), end = Offset(x, size.height))
+                    }
+
+                    // Bars
+                    val slotCount = labels.size.coerceAtLeast(1)
+                    val barHeight = size.height / (slotCount * 2)
+                    labels.forEachIndexed { index, _ ->
+                        val value = values.getOrNull(index) ?: 0f
+                        val barWidth = (value / maxVal) * size.width
+                        val slotHeight = size.height / slotCount
+                        val y = slotHeight * index + (slotHeight - barHeight) / 2
+
+                        drawRect(
+                            color = Color(0xFFEC1C24),
+                            topLeft = Offset(0f, y),
+                            size = Size(barWidth.coerceAtMost(size.width), barHeight)
+                        )
                     }
                 }
-                
+
                 // X-axis Labels
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     listOf(0, 5, 10, 15, 20).forEach { valLabel ->
-                        Text(valLabel.toString(), fontSize = 12.sp, color = Color.Gray)
+                        Text(valLabel.toString(), fontSize = 14.sp, color = Color.Gray)
                     }
                 }
             }
@@ -458,7 +455,7 @@ fun HorizontalBarChart(
             color = Color(0xFFf3f4f0),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text(title, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+            Text(title, fontFamily = DMSansBold, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
         }
     }
 }
@@ -475,10 +472,10 @@ fun ItemsSoldTable(
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFFBD59), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Item Name", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
-                Text("Category", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
-                Text("Quantity Sold", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
-                Text("Total Revenue", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
+                Text("Item Name", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
+                Text("Category", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
+                Text("Quantity Sold", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
+                Text("Total Revenue", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
                 
                 Box(modifier = Modifier.weight(0.15f)) {
                     Icon(
@@ -496,7 +493,7 @@ fun ItemsSoldTable(
                         modifier = Modifier.background(Color.White)
                     ) {
                         DropdownMenuItem(
-                            text = { Text("All Categories", color = Color.Black) },
+                            text = { Text("All Categories", color = Color.Black, fontFamily = DMSansRegular, fontSize = 16.sp) },
                             onClick = {
                                 onCategoryFilterChange(null)
                                 showFilterMenu = false
@@ -504,7 +501,7 @@ fun ItemsSoldTable(
                         )
                         availableCategories.forEach { category ->
                             DropdownMenuItem(
-                                text = { Text(category, color = Color.Black) },
+                                text = { Text(category, color = Color.Black, fontFamily = DMSansRegular, fontSize = 16.sp) },
                                 onClick = {
                                     onCategoryFilterChange(category)
                                     showFilterMenu = false
@@ -531,7 +528,14 @@ fun ItemsSoldTable(
                             Text(detail.itemName, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
                             Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
                             Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                            Text("₱${String.format(Locale.getDefault(), "%,.0f", detail.totalRevenue)}", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            // Safe navigation/handling
+                            val revenue = detail.totalRevenue ?: 0.0
+                            val formattedRevenue = if (revenue.isFinite()) {
+                                String.format(Locale.getDefault(), "%,.0f", revenue)
+                            } else {
+                                "0"
+                            }
+                            Text("₱$formattedRevenue", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.width(20.dp))
                         }
                         HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
@@ -574,9 +578,9 @@ fun SummaryCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = contentColor)
-            Text(value, fontSize = 64.sp, fontWeight = FontWeight.Black, color = contentColor)
-            Text(subtext, fontSize = 14.sp, fontStyle = FontStyle.Italic, color = contentColor)
+            Text(title, fontSize = 32.sp, fontFamily = DMSansBold, fontWeight = FontWeight.Bold, color = contentColor)
+            Text(value, fontSize = 72.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, color = contentColor, )
+            Text(subtext, fontSize = 14.sp, fontFamily = DMSansBold, fontStyle = FontStyle.Italic, color = contentColor)
         }
     }
 }
@@ -589,13 +593,13 @@ fun BarChart(data: List<HourlySales>, modifier: Modifier = Modifier) {
 
     Row(modifier = modifier) {
         Column(
-            modifier = Modifier.fillMaxHeight().width(50.dp).padding(bottom = 20.dp),
+            modifier = Modifier.fillMaxHeight().width(50.dp).padding(bottom = 25.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.End
         ) {
             for (i in yAxisSteps downTo 0) {
                 val label = (maxAmount * i / yAxisSteps).toInt()
-                Text(text = label.toString(), fontSize = 14.sp, color = Color.Gray)
+                Text(text = label.toString(), fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Gray)
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -615,14 +619,14 @@ fun BarChart(data: List<HourlySales>, modifier: Modifier = Modifier) {
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            Row(modifier = Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
                 data.forEach { hourly ->
                     val hourText = when {
                         hourly.hour == 12 -> "12:00"
                         hourly.hour > 12 -> "${hourly.hour - 12}:00"
                         else -> "${hourly.hour}:00"
                     }
-                    Text(text = hourText, fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
+                    Text(text = hourText, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -637,13 +641,13 @@ fun LineChart(data: List<SpeedOfService>, modifier: Modifier = Modifier) {
 
     Row(modifier = modifier) {
         Column(
-            modifier = Modifier.fillMaxHeight().width(50.dp).padding(bottom = 20.dp),
+            modifier = Modifier.fillMaxHeight().width(50.dp).padding(bottom = 25.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.End
         ) {
             for (i in yAxisSteps downTo 0) {
                 val label = (maxMinutes * i / yAxisSteps).toInt()
-                Text(text = label.toString(), fontSize = 14.sp, color = Color.Gray)
+                Text(text = label.toString(), fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Gray)
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -684,7 +688,7 @@ fun LineChart(data: List<SpeedOfService>, modifier: Modifier = Modifier) {
                         sos.hour > 12 -> "${sos.hour - 12}:00"
                         else -> "${sos.hour}:00"
                     }
-                    Text(text = hourText, fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
+                    Text(text = hourText, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -695,6 +699,7 @@ fun LineChart(data: List<SpeedOfService>, modifier: Modifier = Modifier) {
 fun PaymentMethodDonut(stats: List<PaymentMethodStats>, modifier: Modifier = Modifier) {
     val totalCount = stats.sumOf { it.count }
     val colors = listOf(Color(0xFFFFBD59), Color(0xFFE21A22))
+
     
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -720,7 +725,7 @@ fun PaymentMethodDonut(stats: List<PaymentMethodStats>, modifier: Modifier = Mod
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(12.dp).background(colors[index % colors.size], RoundedCornerShape(6.dp)))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("${stat.method} $percentage%", fontSize = 14.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("${stat.method} $percentage%", fontFamily = DMSansRegular, fontSize = 16.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -754,7 +759,7 @@ fun OrderSourceDonut(stats: List<OrderSourceStats>, modifier: Modifier = Modifie
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(12.dp).background(colors[index % colors.size], RoundedCornerShape(6.dp)))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("${stat.source} $percentage%", fontSize = 14.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("${stat.source} $percentage%", fontFamily = DMSansRegular, fontSize = 16.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -766,24 +771,24 @@ fun PaymentMethodTable(stats: List<PaymentMethodStats>) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFF751F), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Method", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 16.sp)
-                Text("Transaction Count", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
-                Text("Amount", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.White, fontSize = 16.sp)
+                Text("Method", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 18.sp)
+                Text("Transaction Count", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
+                Text("Amount", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.White, fontSize = 18.sp)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
         stats.forEach { stat ->
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stat.method, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp)
-                Text(stat.count.toString(), modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.amount)}", modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stat.method, fontFamily = DMSansRegular, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
+                Text(stat.count.toString(), fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.amount)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
         }
         Row(modifier = Modifier.padding(vertical = 20.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Total", fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
-            Text(stats.sumOf { it.count }.toString(), fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
-            Text("₱${String.format(Locale.getDefault(), "%,.0f", stats.sumOf { it.amount })}", fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 18.sp)
+            Text("Total", fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
+            Text(stats.sumOf { it.count }.toString(), fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
+            Text("₱${String.format(Locale.getDefault(), "%,.0f", stats.sumOf { it.amount })}", fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 18.sp)
         }
     }
 }
@@ -793,17 +798,17 @@ fun OrderSourceTable(stats: List<OrderSourceStats>) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFF751F), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Source", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 16.sp)
-                Text("Order Count", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp)
-                Text("Avg. Order Value", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.White, fontSize = 16.sp)
+                Text("Source", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 18.sp)
+                Text("Order Count", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
+                Text("Avg. Order Value", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.White, fontSize = 18.sp)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
         stats.forEach { stat ->
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stat.source, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp)
-                Text(stat.count.toString(), modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.avgOrderValue)}", modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stat.source, fontFamily = DMSansRegular, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
+                Text(stat.count.toString(), fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.avgOrderValue)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
         }

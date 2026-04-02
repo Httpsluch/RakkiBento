@@ -198,13 +198,14 @@ fun EditMenuScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 16.dp),
+                            .padding(top = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "EDIT MENU",
-                            fontSize = 40.sp,
+                            fontSize = 50.sp,
+                            fontFamily = InterBold,
                             fontWeight = FontWeight.Black,
                             color = Color.Black
                         )
@@ -218,9 +219,9 @@ fun EditMenuScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Cancel, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.Cancel, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("CANCEL", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("CANCEL", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 18.sp)
                                 }
                             }
 
@@ -252,9 +253,9 @@ fun EditMenuScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("SAVE", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("SAVE", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 18.sp)
                                 }
                             }
                         }
@@ -312,9 +313,9 @@ fun EditMenuScreen(
                                         onClick = { launcher.launch("image/*") },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
                                         shape = RoundedCornerShape(24.dp),
-                                        modifier = Modifier.width(220.dp).height(48.dp)
+                                        modifier = Modifier.width(250.dp).height(48.dp)
                                     ) {
-                                        Text("Add Image", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                        Text("Change Image", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                                     }
                                 }
 
@@ -322,7 +323,7 @@ fun EditMenuScreen(
 
                                 // Right side: Name, Category, Price
                                 Column(modifier = Modifier.weight(1.5f)) {
-                                    Text("Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                    Text("Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 24.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
                                     Spacer(modifier = Modifier.height(4.dp))
                                     OutlinedTextField(
                                         value = name,
@@ -336,12 +337,13 @@ fun EditMenuScreen(
                                             focusedTextColor = Color.Black,
                                             unfocusedTextColor = Color.Black
                                         ),
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = RoundedCornerShape(12.dp),
+                                        textStyle = TextStyle(fontSize = 20.sp, fontFamily = DMSansRegular)
                                     )
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
-                                    Text("Category", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                    Text("Category", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 24.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
                                     Spacer(modifier = Modifier.height(4.dp))
                                     var catExpanded by remember { mutableStateOf(false) }
 
@@ -364,7 +366,8 @@ fun EditMenuScreen(
                                                 focusedTextColor = Color.Black,
                                                 unfocusedTextColor = Color.Black
                                             ),
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = RoundedCornerShape(12.dp),
+                                            textStyle = TextStyle(fontSize = 20.sp, fontFamily = DMSansRegular)
                                         )
                                         ExposedDropdownMenu(
                                             expanded = catExpanded,
@@ -374,7 +377,7 @@ fun EditMenuScreen(
                                         ) {
                                             categories.forEach { cat ->
                                                 DropdownMenuItem(
-                                                    text = { Text(cat, color = Color.Black) },
+                                                    text = { Text(cat, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansRegular) },
                                                     onClick = {
                                                         selectedCategory = cat
                                                         catExpanded = false
@@ -386,7 +389,7 @@ fun EditMenuScreen(
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
-                                    Text("Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp)
+                                    Text("Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 24.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
                                     Spacer(modifier = Modifier.height(4.dp))
                                     OutlinedTextField(
                                         value = price,
@@ -401,7 +404,8 @@ fun EditMenuScreen(
                                             focusedTextColor = Color.Black,
                                             unfocusedTextColor = Color.Black
                                         ),
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = RoundedCornerShape(12.dp),
+                                        textStyle = TextStyle(fontSize = 20.sp, fontFamily = DMSansRegular)
                                     )
                                 }
                             }
@@ -409,8 +413,8 @@ fun EditMenuScreen(
                             Spacer(modifier = Modifier.height(32.dp))
 
                             Row(modifier = Modifier.fillMaxWidth()) {
-                                Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f), fontSize = 20.sp)
-                                Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(0.15f), fontSize = 20.sp)
+                                Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f).padding(start = 8.dp, bottom = 8.dp), fontSize = 24.sp, fontFamily = DMSansBold)
+                                Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(0.15f).padding(start = 42.dp), fontSize = 24.sp, fontFamily = DMSansBold)
                                 Spacer(modifier = Modifier.width(48.dp)) // Aligns with delete icon
                             }
 
@@ -445,13 +449,13 @@ fun EditMenuScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
                                     shape = RoundedCornerShape(20.dp)
                                 ) {
-                                    Text(if (isActive) "HIDE ITEM" else "SHOW ITEM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    Text(if (isActive) "HIDE ITEM" else "SHOW ITEM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold)
                                 }
                             }
 
                             if (errorMsg.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = DMSansRegular)
                             }
                         }
                     }

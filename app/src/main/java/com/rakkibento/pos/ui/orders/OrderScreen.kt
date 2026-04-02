@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -92,7 +89,8 @@ fun OrderScreen(
                 ) {
                     Text(
                         text = "ORDERS",
-                        fontSize = 40.sp,
+                        fontSize = 50.sp,
+                        fontFamily = InterBold,
                         fontWeight = FontWeight.Black,
                         color = Color.Black,
                         modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
@@ -125,16 +123,16 @@ fun OrderScreen(
                                     modifier = Modifier.padding(vertical = 12.dp, horizontal = 24.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Start, color = Color.Black)
-                                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f), textAlign = TextAlign.Start, color = Color.Black)
+                                    Text("Order no.", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Order", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(2f), textAlign = TextAlign.Center, color = Color.Black)
                                     
                                     if (uiState.filterStatus == "canceled") {
-                                        Text("Reason", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black)
+                                        Text("Reason", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black)
                                     }
                                     
-                                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Order Total", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Date & Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.8f), textAlign = TextAlign.End, color = Color.Black)
+                                    Text("Status", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Order Total", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, color = Color.Black)
+                                    Text("Date & Time", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1.8f), textAlign = TextAlign.Center, color = Color.Black)
                                 }
                             }
 
@@ -207,11 +205,12 @@ fun OrderDetailsDialog(
                     Column(modifier = Modifier.padding(24.dp)) {
                         Text(
                             text = "Order #${order.sale.orderNumber} Summary",
-                            fontSize = 20.sp,
+                            fontSize = 24.sp,
+                            fontFamily = InterBold,
                             fontWeight = FontWeight.Bold,
                             color = Color.Black
                         )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f), thickness = 2.dp)
 
                         Column(modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                             order.items.forEach { itemDetail ->
@@ -223,13 +222,15 @@ fun OrderDetailsDialog(
                                         Text(
                                             text = "${itemDetail.item.quantity.toInt()}x ${itemDetail.menuItem?.name ?: "Unknown"}",
                                             color = Color.Black,
-                                            fontSize = 16.sp,
+                                            fontSize = 18.sp,
+                                            fontFamily = DMSansBold,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             text = "₱${String.format(Locale.getDefault(), "%.2f", itemDetail.item.subtotal)}",
                                             color = Color.Black,
-                                            fontSize = 16.sp,
+                                            fontSize = 18.sp,
+                                            fontFamily = DMSansBold,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -244,15 +245,16 @@ fun OrderDetailsDialog(
                                                 else -> cust.entity.description
                                             }
                                             if (text != null) {
-                                                Text(text = text, fontSize = 14.sp, color = Color.DarkGray)
+                                                Text(text = text, fontSize = 16.sp, color = Color.DarkGray, fontFamily = DMSansRegular)
                                             }
                                         }
                                         
                                         if (!itemDetail.item.notes.isNullOrBlank()) {
                                             Text(
                                                 text = "Note: ${itemDetail.item.notes}",
-                                                fontSize = 14.sp,
+                                                fontSize = 16.sp,
                                                 color = Color(0xFFFF751F),
+                                                fontFamily = DMSansRegular,
                                                 fontWeight = FontWeight.Medium
                                             )
                                         }
@@ -266,8 +268,8 @@ fun OrderDetailsDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Total", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
-                            Text("₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
+                            Text("Total", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black, fontFamily = DMSansBold)
+                            Text("₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}", fontFamily = DMSansBold, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
                         }
 
                         Spacer(modifier = Modifier.height(24.dp))
@@ -275,17 +277,17 @@ fun OrderDetailsDialog(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
                                 onClick = onDismiss,
-                                modifier = Modifier.weight(1f).height(45.dp),
+                                modifier = Modifier.weight(0.9f).height(45.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Back", color = Color(0xFF555555), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Back", color = Color(0xFF555555), fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             }
                             
                             if (order.sale.fulfillmentStatus.lowercase() == "processing") {
                                 Button(
                                     onClick = { dialogState = DialogState.CANCEL },
-                                    modifier = Modifier.weight(1f).height(45.dp),
+                                    modifier = Modifier.weight(1.2f).height(45.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFFE21A22),
                                         disabledContainerColor = Color(0xFFD9D9D9),
@@ -294,7 +296,7 @@ fun OrderDetailsDialog(
                                     shape = RoundedCornerShape(25.dp),
                                     enabled = true // Always shown, but logic handles actual cancellation
                                 ) {
-                                    Text("Cancel", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                                    Text("Cancel", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
                                 }
                                 Button(
                                     onClick = {
@@ -304,11 +306,11 @@ fun OrderDetailsDialog(
                                             dialogState = DialogState.COMPLETE
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).height(45.dp),
+                                    modifier = Modifier.weight(1.2f).height(45.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7ED957)),
                                     shape = RoundedCornerShape(25.dp)
                                 ) {
-                                    Text("Complete", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text("Complete", color = Color.White, fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 }
                             }
                         }
@@ -354,10 +356,10 @@ fun CompleteOrderDialog(
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                Text("Complete Order", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
+                Text("Complete Order", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.Black)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
 
-                Text("Payment Method", fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("Payment Method", fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedCard(
@@ -367,26 +369,26 @@ fun CompleteOrderDialog(
                         border = BorderStroke(0.dp, Color.Transparent)
                     ) {
                         Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(text = selectedMethod, color = Color.Black)
+                            Text(text = selectedMethod, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp)
                             Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
                         }
                     }
                     DropdownMenu(expanded = methodExpanded, onDismissRequest = { methodExpanded = false }, modifier = Modifier.background(Color.White)) {
                         listOf("Cash", "E-Wallet").forEach { method ->
-                            DropdownMenuItem(text = { Text(method, color = Color.Black) }, onClick = { selectedMethod = method; methodExpanded = false })
+                            DropdownMenuItem(text = { Text(method, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) }, onClick = { selectedMethod = method; methodExpanded = false })
                         }
                     }
                 }
 
                 if (selectedMethod == "Cash") {
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Cash Tendered", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Cash Tendered", fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
                     Spacer(modifier = Modifier.height(4.dp))
                     BasicTextField(
                         value = cashTendered,
                         onValueChange = { if (it.all { char -> char.isDigit() || char == '.' }) cashTendered = it },
                         modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
-                        textStyle = TextStyle(fontSize = 16.sp, color = Color.Black),
+                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 18.sp, color = Color.Black),
                         cursorBrush = SolidColor(Color.Black),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         decorationBox = { innerTextField ->
@@ -400,20 +402,20 @@ fun CompleteOrderDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Total", color = Color.Black)
-                    Text("₱${String.format(Locale.getDefault(), "%.2f", total)}", fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Total", color = Color.Black, fontFamily = DMSansRegular, fontSize = 20.sp)
+                    Text("₱${String.format(Locale.getDefault(), "%.2f", total)}", fontFamily = DMSansRegular, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 }
                 if (selectedMethod == "Cash") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Change", color = Color.Black)
-                        Text(text = if (change != null) "₱${String.format(Locale.getDefault(), "%.2f", change)}" else "---", fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text("Change", color = Color.Black, fontFamily = DMSansRegular, fontSize = 20.sp)
+                        Text(text = if (change != null) "₱${String.format(Locale.getDefault(), "%.2f", change)}" else "---", fontFamily = DMSansRegular, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Button(onClick = onDismiss, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)), shape = RoundedCornerShape(25.dp)) {
-                        Text("Cancel", color = Color(0xFF555555), fontWeight = FontWeight.Bold)
+                        Text("Cancel", color = Color(0xFF555555), fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                     }
                     Button(
                         onClick = { onConfirm(if (selectedMethod == "Cash") PaymentMethod.CASH.name.lowercase() else PaymentMethod.E_WALLET.name.lowercase()) },
@@ -427,7 +429,7 @@ fun CompleteOrderDialog(
                         shape = RoundedCornerShape(25.dp),
                         enabled = selectedMethod != "Cash" || change != null
                     ) {
-                        Text("Confirm", fontWeight = FontWeight.Bold)
+                        Text("Confirm", fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
                     }
                 }
             }
@@ -455,16 +457,16 @@ fun CancelOrderDialog(
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                Text("Cancel Order", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.Black)
+                Text("Cancel Order", fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 24.sp, color = Color.Black)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
 
-                Text("Manager PIN Required", fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("Manager PIN Required", fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 BasicTextField(
                     value = pin,
                     onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pin = it },
                     modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
-                    textStyle = TextStyle(fontSize = 16.sp, color = Color.Black),
+                    textStyle = TextStyle(fontSize = 18.sp, fontFamily = InterRegular, color = Color.Black),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     decorationBox = { innerTextField ->
@@ -476,7 +478,7 @@ fun CancelOrderDialog(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Reason", fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("Reason", fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedCard(
@@ -486,13 +488,13 @@ fun CancelOrderDialog(
                         border = BorderStroke(0.dp, Color.Transparent)
                     ) {
                         Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(text = selectedReason, color = Color.Black)
+                            Text(text = selectedReason, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp)
                             Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black)
                         }
                     }
-                    DropdownMenu(expanded = reasonExpanded, onDismissRequest = { reasonExpanded = false }, modifier = Modifier.background(Color.White)) {
+                    DropdownMenu(expanded = reasonExpanded, onDismissRequest = { reasonExpanded = false }, modifier = Modifier.background(Color.White).heightIn(max = 180.dp)) {
                         reasons.forEach { r ->
-                            DropdownMenuItem(text = { Text(r, color = Color.Black) }, onClick = { selectedReason = r; reasonExpanded = false })
+                            DropdownMenuItem(text = { Text(r, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) }, onClick = { selectedReason = r; reasonExpanded = false })
                         }
                     }
                 }
@@ -503,10 +505,10 @@ fun CancelOrderDialog(
                         value = otherReason,
                         onValueChange = { otherReason = it },
                         modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
-                        textStyle = TextStyle(fontSize = 14.sp, color = Color.Black),
+                        textStyle = TextStyle(fontSize = 18.sp, color = Color.Black),
                         decorationBox = { innerTextField ->
                             Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                                if (otherReason.isEmpty()) Text("Specify reason...", color = Color.Gray)
+                                if (otherReason.isEmpty()) Text("Specify reason...", color = Color.Gray, fontSize = 18.sp)
                                 innerTextField()
                             }
                         }
@@ -514,16 +516,30 @@ fun CancelOrderDialog(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Has order been prepared?", fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("Has order been prepared?", fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = hasBeenPrepared == true, onClick = { hasBeenPrepared = true })
-                    Text("Yes", color = Color.Black)
+                    RadioButton(
+                        selected = hasBeenPrepared == true,
+                        onClick = { hasBeenPrepared = true },
+                        colors = RadioButtonDefaults.colors(
+                            selectedColor = Color(0xFFFF751F),
+                            unselectedColor = Color.Gray,
+                        ),
+                    )
+                    Text("Yes", color = Color.Black, fontSize = 18.sp, fontFamily = DMSansRegular)
                     Spacer(modifier = Modifier.width(16.dp))
-                    RadioButton(selected = hasBeenPrepared == false, onClick = { hasBeenPrepared = false })
-                    Text("No", color = Color.Black)
+                    RadioButton(
+                        selected = hasBeenPrepared == false,
+                        onClick = { hasBeenPrepared = false },
+                        colors = RadioButtonDefaults.colors(
+                            selectedColor = Color(0xFFFF751F),
+                            unselectedColor = Color.Gray,
+                        ),
+                    )
+                    Text("No", color = Color.Black, fontSize = 18.sp, fontFamily = DMSansRegular)
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Button(onClick = onDismiss, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)), shape = RoundedCornerShape(25.dp)) {
                         Text("Close", color = Color(0xFF555555), fontWeight = FontWeight.Bold)
@@ -536,8 +552,8 @@ fun CancelOrderDialog(
                         modifier = Modifier.weight(1f).height(45.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFE21A22),
-                            disabledContainerColor = Color(0xFFD9D9D9),
-                            disabledContentColor = Color(0xFF555555),
+                            disabledContainerColor = Color(0xFFFA636C),
+                            disabledContentColor = Color.White,
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(25.dp),
@@ -558,7 +574,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
     val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
     val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->
         val totalQty = items.sumOf { it.item.quantity }.toInt()
-        "${totalQty} ${name}"
+        "$totalQty $name"
     }
 
     Row(
@@ -573,17 +589,21 @@ fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
         Text(
             text = "#${order.sale.orderNumber.toString().padStart(2, '0')}",
             modifier = Modifier.weight(1f),
-            textAlign = TextAlign.Start,
+            textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
+            fontFamily = InterRegular,
+            fontSize = 16.sp,
             color = Color.Black
         )
 
         // Order Summary
-        Column(modifier = Modifier.weight(2f)) {
+        Column(modifier = Modifier.weight(2f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = orderSummary,
-                textAlign = TextAlign.Start,
+                textAlign = TextAlign.End,
                 color = Color.Black,
+                fontFamily = InterRegular,
+                fontSize = 16.sp,
                 style = TextStyle(lineHeight = 18.sp)
             )
         }
@@ -595,7 +615,8 @@ fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
                 modifier = Modifier.weight(1.5f),
                 textAlign = TextAlign.Center,
                 color = Color.Black,
-                fontSize = 14.sp
+                fontFamily = InterRegular,
+                fontSize = 16.sp
             )
         }
 
@@ -618,7 +639,8 @@ fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
                     text = statusText,
                     color = statusColor,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
+                    fontFamily = InterRegular,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -630,6 +652,8 @@ fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
             modifier = Modifier.weight(1.2f),
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
+            fontFamily = InterRegular,
+            fontSize = 16.sp,
             color = Color.Black
         )
 
@@ -637,8 +661,9 @@ fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
         Text(
             text = dateFormat.format(Date(order.sale.createdAt)),
             modifier = Modifier.weight(1.8f),
-            textAlign = TextAlign.End,
-            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+            fontFamily = InterRegular,
+            fontSize = 16.sp,
             color = Color.Black
         )
     }
@@ -648,7 +673,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, onClick: () -> Unit) {
 fun OrderChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
     Surface(
         color = if (isSelected) Color(0xFFFF751F) else Color.White,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         border = if (!isSelected) BorderStroke(1.dp, Color.LightGray) else null,
         modifier = Modifier.clickable { onClick() }
     ) {
@@ -657,7 +682,8 @@ fun OrderChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             color = if (isSelected) Color.White else Color.Black,
             fontWeight = FontWeight.Bold,
-            fontSize = 12.sp
+            fontFamily = DMSansBold,
+            fontSize = 16.sp
         )
     }
 }

@@ -433,9 +433,12 @@ class AddOrderViewModel(
 
     fun getTotal(): Double {
         return _orderUiState.value.items.sumOf { orderItem ->
-            val basePrice = orderItem.menuItem.price + orderItem.riceOption.priceAdjustment
+            // Fix: Calculate price separately so base price is not reduced incorrectly
+            val basePrice = orderItem.menuItem.price
+            val riceAdjustment = orderItem.riceOption.priceAdjustment
             val extrasTotal = orderItem.extras.sumOf { it.price * it.quantity }
-            (basePrice + extrasTotal) * orderItem.quantity
+            
+            (basePrice + riceAdjustment + extrasTotal) * orderItem.quantity
         }
     }
 

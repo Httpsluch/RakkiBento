@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.dashboard
 
+import android.R.attr.opacity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -85,7 +87,7 @@ fun DashboardScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color(0xFFf3f4f0))
-                        .padding(horizontal = if (isMobile) 12.dp else 10.dp, vertical = 10.dp)
+                        .padding(horizontal = if (isMobile) 12.dp else 10.dp, vertical = 10.dp).padding(end = 12.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -129,16 +131,16 @@ fun DashboardScreen(
                                     orders = processingOrders,
                                     onOrderClick = { selectedOrder = it },
                                     modifier = Modifier
-                                        .weight(3.1f)
-                                        .height(420.dp)
+                                        .weight(3f)
+                                        .height(440.dp)
                                 )
 
-                                Column(modifier = Modifier.weight(1.1f)) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                     PopularDishesSection(
                                         popularDishes = popularDishes,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(340.dp)
+                                            .height(350.dp)
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
                                     DateCard()
@@ -191,12 +193,12 @@ fun SummaryCardsGrid(
     } else {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, isLowHeight, onClick = onNavigateToAddOrder)
-            SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight)
-            SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight)
-            SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isLowHeight)
+            SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight, isPreparing = true)
+            SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight, isCompleted = true)
+            SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isLowHeight, isTotalOrders = true)
         }
     }
 }
@@ -242,15 +244,15 @@ fun CurrentOrdersSection(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp)) {
-            Text("Current Orders", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            HorizontalDivider(modifier = Modifier.padding(top = 8.dp), thickness = 2.dp, color = Color.LightGray)
+            Text("Current Orders", color = Color(0xFFFF751F), fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            HorizontalDivider(modifier = Modifier.padding(top = 14.dp).alpha(0.3f), thickness = 4.dp, color = Color.LightGray)
             
             if (orders.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = "No current preparing orders today.",
                         color = Color.Gray,
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -262,19 +264,18 @@ fun CurrentOrdersSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp)
-                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.5f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Start)
-                    Text("Price", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Text("Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
-                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.End)
-                    Spacer(modifier = Modifier.width(24.dp)) 
+                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center, )
+                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
+                    Text("Price", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
+                    Text("Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
+                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
                 }
-                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
+                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
 
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(orders) { order ->
                         OrderRow(order) { onOrderClick(order) }
-                        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
                     }
                 }
             }
@@ -298,15 +299,15 @@ fun PopularDishesSection(
             .padding(12.dp)
             .padding(top = 4.dp),
             ) {
-            Text("Popular Dishes", color = Color(0xFFFF751F), fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 2.dp, color = Color.LightGray)
+            Text("Popular Dishes", color = Color(0xFFFF751F), fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            HorizontalDivider(modifier = Modifier.padding(top = 14.dp, bottom = 6.dp).alpha(0.3f), thickness = 4.dp, color = Color.LightGray)
             
             if (popularDishes.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = "No sales recorded yet today.",
                         color = Color.Gray,
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(16.dp)
                     )
@@ -413,10 +414,13 @@ fun SummaryCard(
     modifier: Modifier = Modifier,
     isAdd: Boolean = false,
     isLowHeight: Boolean,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    isPreparing:Boolean = false,
+    isCompleted: Boolean = false,
+    isTotalOrders: Boolean = false,
 ) {
     val cardModifier = Modifier
-        .height(160.dp)
+        .height(180.dp)
         .let { baseModifier ->
             if (onClick != null) {
                 baseModifier.clickable { onClick() }
@@ -434,13 +438,37 @@ fun SummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(16.dp).padding(start = if (isAdd) 0.dp else 20.dp),
+            horizontalAlignment = if (isAdd) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(text = title, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(text = value, color = contentColor, fontSize = if (isAdd) 50.sp else 46.sp, fontWeight = FontWeight.ExtraBold)
+            Text(text = title, color = contentColor,fontFamily = InterBold, fontWeight = FontWeight.Black, fontSize = 24.sp, textAlign = TextAlign.Start)
+            if (isAdd){
+                Icon(
+                    painter = painterResource(id = R.drawable.add_icon),
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(100.dp)
+                )
+            } else {
+                Text(text = value, color = contentColor, fontSize = 68.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, textAlign = TextAlign.Start)
+                Text(
+                    text = if (isPreparing) {
+                        "*Updates every new order"
+                    } else if (isCompleted) {
+                        "*Updates every completed order"
+                    } else if (isTotalOrders) {
+                        "*Updates every order"
+                    } else {
+                        ""
+                    },
+                    color = contentColor,
+                    fontSize = 12.sp,
+                    fontFamily = DMSansRegular,
+                    fontWeight = FontWeight.Light,
+                    textAlign = TextAlign.Start
+                )
+            }
         }
     }
 }
@@ -450,7 +478,7 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
     val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
     val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->
         val totalQty = items.sumOf { it.item.quantity }.toInt()
-        "${totalQty} $name"
+        "$totalQty $name"
     }
     val dateFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
     val isPaid = order.sale.status.lowercase() == "paid"
@@ -467,56 +495,53 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
             color = Color.Black,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Start
+            fontFamily = DMSansBold,
+            fontSize = 16.sp,
+            textAlign = TextAlign.Center
         )
         Text(
             text = orderSummary,
-            modifier = Modifier.weight(2.5f),
+            modifier = Modifier.weight(2f),
             color = Color.Black,
-            fontSize = 14.sp,
+            fontSize = 16.sp,
+            fontFamily = DMSansRegular,
             lineHeight = 16.sp,
-            textAlign = TextAlign.Start
+            textAlign = TextAlign.Center
         )
         Text(
             text = "₱${order.sale.totalAmount.toInt()}",
             modifier = Modifier.weight(1f),
             color = Color.Black,
+            fontFamily = DMSansRegular,
             textAlign = TextAlign.Center,
-            fontSize = 14.sp
+            fontSize = 16.sp
         )
         Text(
             text = dateFormat.format(Date(order.sale.createdAt)),
             modifier = Modifier.weight(1f),
             color = Color.Black,
+            fontFamily = DMSansRegular,
             textAlign = TextAlign.Center,
-            fontSize = 14.sp
+            fontSize = 16.sp
         )
         
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Surface(
                 color = if (isPaid) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.width(70.dp)
+                modifier = Modifier.width(80.dp)
             ) {
                 Text(
                     text = if (isPaid) "Paid" else "Unpaid",
                     color = if (isPaid) Color(0xFF4CAF50) else Color(0xFFE53935),
                     textAlign = TextAlign.Center,
-                    fontSize = 12.sp,
+                    fontFamily = InterRegular,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             }
         }
-
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowForwardIos,
-            contentDescription = null,
-            tint = Color.LightGray,
-            modifier = Modifier.size(12.dp)
-        )
     }
 }
 
@@ -524,14 +549,15 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
 fun DishItem(rank: String, name: String, orders: String) {
     Row(modifier = Modifier
         .fillMaxWidth()
-        .padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = rank, fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.width(40.dp), color = Color.Black)
+        .padding(vertical = 2.dp, horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = rank, fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 30.sp, modifier = Modifier.width(40.dp), color = Color.Black)
+        Spacer(modifier = Modifier.width(10.dp))
         Column {
-            Text(text = name, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 14.sp, lineHeight = 16.sp)
-            Text(text = "Order: $orders", fontSize = 12.sp, color = Color.Black, lineHeight = 16.sp)
+            Text(text = name, fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 16.sp, lineHeight = 16.sp)
+            Text(text = "Order: $orders", fontFamily = DMSansRegular, fontSize = 13.sp, color = Color.Black, lineHeight = 16.sp)
         }
     }
-    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), thickness = 1.dp, color = Color.LightGray)
+    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp).alpha(0.3f), thickness = 1.dp, color = Color.LightGray)
 }
 
 @Composable
@@ -548,12 +574,12 @@ fun DateCard() {
     ) {
         Column(
             modifier = Modifier
-                .padding(8.dp)
+                .padding(vertical = 10.dp, horizontal = 8.dp)
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = now.format(dayFormatter), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Text(text = now.format(dateFormatter), color = Color.White, fontSize = 14.sp)
+            Text(text = now.format(dayFormatter), color = Color.White, fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            Text(text = now.format(dateFormatter), color = Color.White, fontFamily = InterRegular, fontSize = 16.sp)
         }
     }
 }
