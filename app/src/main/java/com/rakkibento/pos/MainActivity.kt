@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                                         val user = userDao.getUserByFirebaseId(firebaseUid)
 
                                         currentFirebaseUid = firebaseUid
-                                        currentUserName = user?.username ?: "Unknown"
+                                        currentUserName = user?.username?.replaceFirstChar { it.uppercase() } ?: "Unknown"
                                         userRole = user?.role ?: "Unknown"
                                         isLoggedIn = true
                                         showSettings = false
@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
                                                 logId = FirebaseUUIDGenerator.generateFirestoreId(),
                                                 userId = firebaseUid,
                                                 action = "LOGIN_SUCCESS",
-                                                description = "User \"$currentUserName\" logged in successfully.",
+                                                description = "User \"${currentUserName.replaceFirstChar {it.lowercase()}}\" logged in successfully.",
                                                 relatedTable = "user_sessions",
                                                 relatedId = newId,
                                                 lastUpdated = System.currentTimeMillis()

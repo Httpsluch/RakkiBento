@@ -119,7 +119,7 @@ fun LoginContent(
 
                     TextField(
                         value = username,
-                        onValueChange = { if (it.length <= 30) username = it },
+                        onValueChange = { if (it.length <= 30) username = it.lowercase() },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("Username", fontFamily = DMSansRegular) },
                         textStyle = LocalTextStyle.current.copy(fontFamily = DMSansRegular),

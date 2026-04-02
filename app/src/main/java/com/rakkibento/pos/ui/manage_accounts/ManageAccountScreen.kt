@@ -351,7 +351,7 @@ fun AddAccountDialog(
                 Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = username,
-                    onValueChange = { if (it.length <= 30) username = it },
+                    onValueChange = { if (it.length <= 30) username = it.lowercase() },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -583,7 +583,7 @@ fun UserInformationDialog(
                 Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = username,
-                    onValueChange = { if (it.length <= 30) username = it },
+                    onValueChange = { if (it.length <= 30) username = it.lowercase() },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
