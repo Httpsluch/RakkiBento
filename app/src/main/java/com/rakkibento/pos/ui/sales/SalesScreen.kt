@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.sales
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,7 @@ fun SalesScreen(
     onNavigateToSales: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isDriveConnected by viewModel.isDriveConnected.collectAsState()
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
     val context = LocalContext.current
     
@@ -102,13 +104,13 @@ fun SalesScreen(
                 DatePicker(
                     state = datePickerState,
                     modifier = Modifier.weight(1f),
-                    title = { Text("Select Date", color = Color.Black, fontSize = 20.sp, fontFamily = InterBold) },
+                    title = { Text("Select Date", color = Color.Black, fontSize = 20.sp, fontFamily = InterBold, modifier = Modifier.padding(16.dp)) },
                     headline = {
                         val formatter = DatePickerDefaults.dateFormatter()
                         val locale = Locale.getDefault()
                         val date = formatter.formatDate(datePickerState.selectedDateMillis, locale) ?: "Date Selected"
 
-                        Text(date, color = Color.Black, fontSize = 16.sp, fontFamily = InterBold)
+                        Text(date, color = Color.Black, fontSize = 16.sp, fontFamily = InterBold, modifier = Modifier.padding(16.dp))
                     },
                     colors = DatePickerDefaults.colors(
                         containerColor = Color.White,
@@ -200,8 +202,16 @@ fun SalesScreen(
                         ) {
                             Button(
                                 onClick = {
-                                    val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
-                                    WorkManager.getInstance(context).enqueue(request)
+                                    if (!isDriveConnected) {
+                                        Toast.makeText(
+                                            context,
+                                            "Connect a Google Drive account in Settings before exporting.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } else {
+                                        val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
+                                        WorkManager.getInstance(context).enqueue(request)
+                                    }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFff751f)),
                                 shape = RoundedCornerShape(20.dp),

@@ -15,7 +15,8 @@ data class UserEntity(
     val username: String,
     val email: String,
     @ColumnInfo(name = "password_hash") val passwordHash: String,
-    val role: String, // 'admin' or 'staff'
+    @ColumnInfo(name = "salt") val salt: String? = null,
+    val role: String,
     @ColumnInfo(name = "is_active") val isActive: Int = 1,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "last_login") val lastLogin: Long? = null,

@@ -1,6 +1,9 @@
 package com.rakkibento.pos.ui.settings
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.*
@@ -13,6 +16,7 @@ import com.rakkibento.pos.data.sync.SyncManager
 import com.rakkibento.pos.utils.DatabaseExportWorker
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import com.rakkibento.pos.utils.PasswordHasher
+import com.rakkibento.pos.utils.SalesPDFBackupWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -58,6 +62,68 @@ class SettingsViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = null
         )
+
+    val isGoogleDriveConnected: StateFlow<Boolean> = settingDao.observeSetting("google_drive_connected")
+        .map { it?.value == "true" }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
+    fun isNetworkAvailable(): Boolean {
+        val connectivityManager = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val activeNetwork = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    fun onGoogleDriveSignInSuccess(account: String, accessToken: String?, userId: String) {
+        viewModelScope.launch {
+            if (account != null) {
+                settingDao.saveSetting(SettingEntity("google_drive_connected", "true", System.currentTimeMillis()))
+                settingDao.saveSetting(SettingEntity("google_drive_email", account, System.currentTimeMillis()))
+
+                if (accessToken != null) {
+                    settingDao.saveSetting(SettingEntity("google_drive_access_token", accessToken, System.currentTimeMillis()))
+                }
+
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = userId,
+                    action = "GOOGLE_DRIVE_CONNECTED",
+                    description = "Google Drive connected with account: $account",
+                    relatedTable = "settings",
+                    relatedId = "google_drive_connected",
+                    lastUpdated = System.currentTimeMillis()
+                ))
+
+                // Trigger immediate backup worker for any unsynced reports
+                val backupRequest = OneTimeWorkRequestBuilder<SalesPDFBackupWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .build()
+                WorkManager.getInstance(getApplication()).enqueue(backupRequest)
+            }
+        }
+    }
+
+    fun disconnectGoogleDrive(userId: String) {
+        viewModelScope.launch {
+            settingDao.saveSetting(SettingEntity("google_drive_connected", "false", System.currentTimeMillis()))
+            settingDao.saveSetting(SettingEntity("google_drive_email", null, System.currentTimeMillis()))
+            settingDao.saveSetting(SettingEntity("google_drive_access_token", null, System.currentTimeMillis()))
+
+            auditLogDao.insertOrUpdate(AuditLogEntity(
+                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                userId = userId,
+                action = "GOOGLE_DRIVE_DISCONNECTED",
+                description = "Google Drive disconnected.",
+                relatedTable = "settings",
+                relatedId = "google_drive_connected",
+                lastUpdated = System.currentTimeMillis()
+            ))
+        }
+    }
 
     fun syncNow(userId: String) {
         viewModelScope.launch {

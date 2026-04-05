@@ -11,6 +11,7 @@ data class DailyReportEntity(
     @ColumnInfo(name = "report_date") val reportDate: String, // format: YYYY-MM-DD
     @ColumnInfo(name = "file_path") val filePath: String,
     @ColumnInfo(name = "total_sales") val totalSales: Double,
+    @ColumnInfo(name = "google_drive_file_id") val googleDriveFileId: String? = null,
     @ColumnInfo(name = "generated_at") val generatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "last_updated") val lastUpdated: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "last_synced") val lastSynced: Long? = null

@@ -1,7 +1,11 @@
 package com.rakkibento.pos.ui.manage_accounts
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.Firebase
 import com.rakkibento.pos.data.local.dao.UserDao
 import com.rakkibento.pos.data.local.dao.SettingDao
 import com.rakkibento.pos.data.local.dao.AuditLogDao
@@ -17,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 class ManageAccountViewModel(
     private val userDao: UserDao,
@@ -24,6 +29,8 @@ class ManageAccountViewModel(
     private val auditLogDao: AuditLogDao,
     private val userSessionDao: UserSessionDao
 ) : ViewModel() {
+
+    private val auth: FirebaseAuth = Firebase.auth
 
     val staffList: StateFlow<List<UserEntity>> = userDao.getAllStaff()
         .stateIn(
@@ -43,9 +50,7 @@ class ManageAccountViewModel(
     private val _updateStatus = MutableStateFlow<String?>(null)
     val updateStatus: StateFlow<String?> = _updateStatus.asStateFlow()
 
-    fun clearUpdateStatus() {
-        _updateStatus.value = null
-    }
+    fun clearUpdateStatus() { _updateStatus.value = null }
 
     suspend fun verifyAdminPassword(adminUid: String, password: String): Boolean {
         val user = userDao.getUserByFirebaseId(adminUid) ?: return false
@@ -54,85 +59,118 @@ class ManageAccountViewModel(
 
     fun updateUser(user: UserEntity, newUsername: String, newRole: String, newPassword: String?, isActive: Int) {
         viewModelScope.launch {
-            // Check for duplicate username if changed
-            if (newUsername != user.username) {
-                val count = userDao.countUsersWithUsername(newUsername, user.firebaseUid)
-                if (count > 0) {
-                    _updateStatus.value = "Username already exists"
-                    return@launch
+            try {
+                // Check for duplicate username if changed
+                if (newUsername != user.username) {
+                    val count = userDao.countUsersWithUsername(newUsername, user.firebaseUid)
+                    if (count > 0) {
+                        _updateStatus.value = "Username already exists"
+                        return@launch
+                    }
                 }
+
+                val now = System.currentTimeMillis()
+                val updatedUser = user.copy(
+                    username = newUsername,
+                    role = newRole.lowercase(),
+                    email = if (!newRole.equals("admin", ignoreCase = true) && newUsername != user.username) "$newUsername@rakkibento.com" else user.email,
+                    passwordHash = if (newPassword != null) PasswordHasher.hashPassword(newPassword) else user.passwordHash,
+                    isActive = isActive,
+                    lastUpdated = now,
+                    lastSynced = null
+                )
+                
+                userDao.updateUser(updatedUser)
+                userDao.markDatabaseAsUnsynced()
+
+                if (newPassword != null) tryUpdateFirebaseAuthPassword(user.firebaseUid, newPassword)
+
+                val currentUserId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: "unknown"
+                auditLogDao.insertOrUpdate(
+                    AuditLogEntity(
+                        logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                        userId = currentUserId,
+                        action = "UPDATE_USER",
+                        description = "Updated user: $newUsername (Role: $newRole, Active: $isActive)",
+                        relatedTable = "users",
+                        relatedId = user.firebaseUid,
+                        lastUpdated = now
+                    )
+                )
+
+                _updateStatus.value = "User updated successfully"
+            } catch (e: Exception) {
+                _updateStatus.value = "Update failed: ${e.message}"
             }
+        }
+    }
 
-            val now = System.currentTimeMillis()
-            val updatedUser = user.copy(
-                username = newUsername,
-                role = newRole.lowercase(),
-                email = "$newUsername@rakkibento.com",
-                passwordHash = if (newPassword != null) PasswordHasher.hashPassword(newPassword) else user.passwordHash,
-                isActive = isActive,
-                lastUpdated = now,
-                lastSynced = null // Force sync
-            )
-            
-            userDao.updateUser(updatedUser)
-            userDao.markDatabaseAsUnsynced()
-
-            // Audit Log
-            val currentUserId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: "unknown"
-            auditLogDao.insertOrUpdate(AuditLogEntity(
-                logId = FirebaseUUIDGenerator.generateFirestoreId(),
-                userId = currentUserId,
-                action = "UPDATE_USER",
-                description = "Updated user: $newUsername (Role: $newRole, Active: $isActive)",
-                relatedTable = "users",
-                relatedId = user.firebaseUid,
-                lastUpdated = now
-            ))
-
-            _updateStatus.value = "User updated successfully"
+    private suspend fun tryUpdateFirebaseAuthPassword(targetUid: String, newPassword: String) {
+        val currentUser = auth.currentUser ?: return
+        if (currentUser.uid != targetUid) {
+            Log.d("ManageAccountViewModel", "Firebase Auth password not updated for $targetUid — only the current user's own password can be updated from the client SDK. Local BCrypt hash is up to date.")
+            return
+        }
+        try {
+            currentUser.updatePassword(newPassword).await()
+            Log.d("ManageAccountViewModel", "Firebase Auth password updated for $targetUid")
+        } catch (e: Exception) {
+            Log.w("ManageAccountViewModel", "Firebase Auth password update failed (session may need re-auth): ${e.message}")
         }
     }
 
     fun addUser(username: String, role: String, password: String) {
         viewModelScope.launch {
-            // Check for duplicate username
-            val count = userDao.countUsersWithUsername(username, "")
-            if (count > 0) {
-                _updateStatus.value = "Username already exists"
-                return@launch
+            try {
+                val email = "$username@rakkibento.com"
+
+                // 1. Check for duplicate local username
+                val count = userDao.countUsersWithUsername(username, "")
+                if (count > 0) {
+                    _updateStatus.value = "Username already exists"
+                    return@launch
+                }
+
+                // 2. Create in Firebase Auth (This generates the unique UID)
+                val authResult = auth.createUserWithEmailAndPassword(email, password).await()
+                val firebaseUid = authResult.user?.uid ?: FirebaseUUIDGenerator.generateFirestoreId()
+
+                // 3. Save to Local DB
+                val now = System.currentTimeMillis()
+                val newUser = UserEntity(
+                    firebaseUid = firebaseUid,
+                    username = username,
+                    email = email,
+                    passwordHash = PasswordHasher.hashPassword(password),
+                    salt = null,
+                    role = role.lowercase(),
+                    isActive = 1,
+                    createdAt = now,
+                    lastUpdated = now,
+                    lastLogin = null,
+                    lastSynced = null
+                )
+
+                userDao.insertOrUpdate(newUser)
+                userDao.markDatabaseAsUnsynced()
+
+                val currentUserId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: "unknown"
+                auditLogDao.insertOrUpdate(
+                    AuditLogEntity(
+                        logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                        userId = currentUserId,
+                        action = "ADD_USER",
+                        description = "Added new user: $username (Role: $role, Email: $email)",
+                        relatedTable = "users",
+                        relatedId = firebaseUid,
+                        lastUpdated = now
+                    )
+                )
+
+                _updateStatus.value = "User added successfully"
+            } catch (e: Exception) {
+                _updateStatus.value = "Failed to create account: ${e.message}"
             }
-
-            val now = System.currentTimeMillis()
-            val newUserId = FirebaseUUIDGenerator.generateFirestoreId()
-            val newUser = UserEntity(
-                firebaseUid = newUserId,
-                username = username,
-                email = "$username@rakkibento.com",
-                passwordHash = PasswordHasher.hashPassword(password),
-                role = role.lowercase(),
-                isActive = 1,
-                createdAt = now,
-                lastUpdated = now,
-                lastLogin = null,
-                lastSynced = null
-            )
-
-            userDao.insertOrUpdate(newUser)
-            userDao.markDatabaseAsUnsynced()
-
-            // Audit Log
-            val currentUserId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: "unknown"
-            auditLogDao.insertOrUpdate(AuditLogEntity(
-                logId = FirebaseUUIDGenerator.generateFirestoreId(),
-                userId = currentUserId,
-                action = "ADD_USER",
-                description = "Added new user: $username with role: $role",
-                relatedTable = "users",
-                relatedId = newUserId,
-                lastUpdated = now
-            ))
-
-            _updateStatus.value = "User added successfully"
         }
     }
 }

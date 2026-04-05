@@ -11,14 +11,18 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.data.local.entities.DailyReportEntity
+import com.rakkibento.pos.utils.SalesPDFBackupWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -30,6 +34,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import android.content.ContentUris
 
 /**
  * CoroutineWorker that generates a daily sales report PDF and saves it to the
@@ -196,11 +201,18 @@ class SalesPDFExportWorker(
                 reportDate = dateStr,
                 filePath = path,
                 totalSales = grandTotal,
+                googleDriveFileId = existingReport?.googleDriveFileId,
                 generatedAt = existingReport?.generatedAt ?: now,
                 lastUpdated = now,
                 lastSynced = null
             )
             db.dailyReportDao().insertOrUpdate(dailyReport)
+
+            // Trigger Google Drive Backup
+            val backupRequest = OneTimeWorkRequestBuilder<SalesPDFBackupWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(applicationContext).enqueue(backupRequest)
 
             // ── Audit Log ────────────────────────────────────────────────────
             val userId = db.userSessionDao().getActiveSessions().firstOrNull()?.firebaseUid ?: ""
@@ -406,6 +418,22 @@ class SalesPDFExportWorker(
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
+            val collection = MediaStore.Files.getContentUri("external")
+
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+                arrayOf(fileName, Environment.DIRECTORY_DOCUMENTS + "/SalesReports/"),
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(0)
+                    val existingUri = android.content.ContentUris.withAppendedId(collection, id)
+                    resolver.delete(existingUri, null, null)
+                }
+            }
+
             val contentValues = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")

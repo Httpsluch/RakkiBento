@@ -7,12 +7,14 @@ import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
+import com.rakkibento.pos.utils.PasswordHasher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -37,7 +39,8 @@ data class OrderDetails(
 data class OrderUiState(
     val orders: List<OrderDetails> = emptyList(),
     val isLoading: Boolean = false,
-    val filterStatus: String = "All" // "All", "preparing", "completed", "canceled"
+    val filterStatus: String = "All", // "All", "preparing", "completed", "canceled"
+    val managerPin: String? = null
 )
 
 class OrderViewModel(
@@ -49,7 +52,9 @@ class OrderViewModel(
     private val ingredientDao: IngredientDao,
     private val menuRecipeDao: MenuRecipeDao,
     private val inventoryMovementDao: InventoryMovementDao,
-    private val auditLogDao: AuditLogDao
+    private val auditLogDao: AuditLogDao,
+    private val userDao: UserDao,
+    private val settingDao: SettingDao
 ) : ViewModel() {
 
     val statuses = listOf("All", "preparing", "completed", "canceled")
@@ -57,10 +62,19 @@ class OrderViewModel(
     private val _filterStatus = MutableStateFlow("All")
     val filterStatus: StateFlow<String> = _filterStatus.asStateFlow()
 
+    val managerPin: StateFlow<String?> = settingDao.observeSetting("manager_pin")
+        .map { it?.value }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
     val uiState: StateFlow<OrderUiState> = combine(
         saleDao.getAllSales(),
-        _filterStatus
-    ) { allSales, filter ->
+        _filterStatus,
+        managerPin
+    ) { allSales, filter, pin ->
         val calendar = Calendar.getInstance()
         calendar.set(Calendar.HOUR_OF_DAY, 0)
         calendar.set(Calendar.MINUTE, 0)
@@ -97,7 +111,7 @@ class OrderViewModel(
             }
             OrderDetails(sale, itemDetailsList)
         }
-        OrderUiState(orders = details, filterStatus = filter)
+        OrderUiState(orders = details, filterStatus = filter, managerPin = pin)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -106,6 +120,17 @@ class OrderViewModel(
 
     fun setFilterStatus(status: String) {
         _filterStatus.value = status
+    }
+
+    suspend fun verifyManagerPassword(password: String): Boolean {
+        val allStaff = userDao.getAllStaff().first()
+        val managersAndAdmins = allStaff.filter { 
+            it.role.lowercase() == "manager" || it.role.lowercase() == "admin" 
+        }
+        
+        return managersAndAdmins.any { user ->
+            PasswordHasher.checkPassword(password, user.passwordHash)
+        }
     }
 
     fun completeOrder(saleId: String, paymentMethod: String? = null) {

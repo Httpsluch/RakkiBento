@@ -11,6 +11,7 @@ import com.rakkibento.pos.ui.orders.OrderDetails
 import com.rakkibento.pos.ui.orders.OrderItemDetails
 import com.rakkibento.pos.ui.orders.CustomizationDetails
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
+import com.rakkibento.pos.utils.PasswordHasher
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -32,7 +33,9 @@ class DashboardViewModel(
     private val ingredientDao: IngredientDao,
     private val menuRecipeDao: MenuRecipeDao,
     private val inventoryMovementDao: InventoryMovementDao,
-    private val auditLogDao: AuditLogDao
+    private val auditLogDao: AuditLogDao,
+    private val userDao: UserDao,
+    private val settingDao: SettingDao
 ) : ViewModel() {
     private val allSales = saleDao.getAllSales()
 
@@ -44,6 +47,14 @@ class DashboardViewModel(
         calendar.set(Calendar.MILLISECOND, 0)
         return calendar.timeInMillis
     }
+
+    val managerPin: StateFlow<String?> = settingDao.observeSetting("manager_pin")
+        .map { it?.value }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
 
     val preparingCount = allSales.map { list ->
         val startOfToday = getStartOfToday()
@@ -115,6 +126,17 @@ class DashboardViewModel(
             .sortedByDescending { it.totalOrders }
             .take(5)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    suspend fun verifyManagerPassword(password: String): Boolean {
+        val allStaff = userDao.getAllStaff().first()
+        val managersAndAdmins = allStaff.filter { 
+            it.role.lowercase() == "manager" || it.role.lowercase() == "admin" 
+        }
+        
+        return managersAndAdmins.any { user ->
+            PasswordHasher.checkPassword(password, user.passwordHash)
+        }
+    }
 
     fun completeOrder(saleId: String, paymentMethod: String? = null) {
         viewModelScope.launch {

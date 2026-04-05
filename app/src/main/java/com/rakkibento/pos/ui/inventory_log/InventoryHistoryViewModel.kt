@@ -23,7 +23,7 @@ class InventoryHistoryViewModel(
     private val _sortColumn = MutableStateFlow(InventoryColumn.DATE)
     val sortColumn = _sortColumn.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow(SortOrder.NONE)
+    private val _sortOrder = MutableStateFlow(SortOrder.DESC)
     val sortOrder = _sortOrder.asStateFlow()
 
     val inventoryHistory: StateFlow<List<MovementWithIngredientName>> = combine(
@@ -58,6 +58,10 @@ class InventoryHistoryViewModel(
             }
         }
 
+        if (params.sortOrder == SortOrder.NONE) {
+            return@combine filtered.sortedByDescending { it.movement.createdAt }
+        }
+
         val desc = params.sortOrder == SortOrder.DESC
         when (params.sortColumn) {
             InventoryColumn.ITEM -> if (desc) filtered.sortedByDescending { it.ingredientName } else filtered.sortedBy { it.ingredientName }
@@ -76,13 +80,13 @@ class InventoryHistoryViewModel(
     fun onSortChange(column: InventoryColumn) {
         if (_sortColumn.value == column) {
             _sortOrder.value = when (_sortOrder.value){
-                SortOrder.NONE -> SortOrder.ASC
-                SortOrder.ASC -> SortOrder.DESC
-                SortOrder.DESC -> SortOrder.NONE
+                SortOrder.NONE -> SortOrder.DESC
+                SortOrder.DESC -> SortOrder.ASC
+                SortOrder.ASC -> SortOrder.NONE
             }
         } else {
             _sortColumn.value = column
-            _sortOrder.value = SortOrder.ASC
+            _sortOrder.value = SortOrder.DESC
         }
 
     }
@@ -91,7 +95,7 @@ class InventoryHistoryViewModel(
         _startDate.value = null
         _endDate.value = null
         _sortColumn.value = InventoryColumn.DATE
-        _sortOrder.value = SortOrder.NONE
+        _sortOrder.value = SortOrder.DESC
     }
 
     enum class InventoryColumn {

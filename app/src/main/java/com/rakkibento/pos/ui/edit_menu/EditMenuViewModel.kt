@@ -2,24 +2,22 @@ package com.rakkibento.pos.ui.edit_menu
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.*
 import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
+import com.rakkibento.pos.utils.ImageUploadWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
-import com.cloudinary.android.MediaManager
-import com.cloudinary.android.callback.ErrorInfo
-import com.cloudinary.android.callback.UploadCallback
 
 class EditMenuViewModel(
     private val menuItemDao: MenuItemDao,
@@ -123,7 +121,6 @@ class EditMenuViewModel(
                 // Audit Log
                 val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
                 
-                // If status changed, log the status update too
                 if (currentItem.isActive != newIsActive) {
                     val statusAction = if (newIsActive == 1) "ACTIVATE_MENU_ITEM" else "ARCHIVE_MENU_ITEM"
                     val statusDesc = if (newIsActive == 1) "Activated menu item: $name" else "Archived menu item: $name"
@@ -148,28 +145,15 @@ class EditMenuViewModel(
                     lastUpdated = now
                 ))
 
+                // Trigger Image Upload Worker if image was changed
                 if (imageUri != null && localPath != null) {
-                    MediaManager.get().upload(localPath)
-                        .option("public_id", "menu_items/$firebaseId")
-                        .option("overwrite", true)
-                        .option("invalidate", true)
-                        .callback(object : UploadCallback {
-                            override fun onStart(requestId: String) {}
-                            override fun onProgress(requestId: String, bytes: Long, totalBytes: Long) {}
-                            override fun onSuccess(requestId: String, resultData: Map<*, *>) {
-                                val url = resultData["secure_url"] as? String
-                                viewModelScope.launch {
-                                    val freshItem = menuItemDao.getMenuItemByFirebaseId(firebaseId)
-                                    freshItem?.let {
-                                        menuItemDao.updateMenuItem(it.copy(imageUrl = url))
-                                    }
-                                }
-                            }
-                            override fun onError(requestId: String, error: ErrorInfo) {
-                                Log.e("EditMenuViewModel", "Cloudinary upload error: ${error.description}")
-                            }
-                            override fun onReschedule(requestId: String, error: ErrorInfo) {}
-                        }).dispatch()
+                    val uploadRequest = OneTimeWorkRequestBuilder<ImageUploadWorker>()
+                        .setInputData(workDataOf("firebase_id" to firebaseId))
+                        .setConstraints(Constraints.Builder()
+                            .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .build())
+                        .build()
+                    WorkManager.getInstance(context).enqueue(uploadRequest)
                 }
 
                 onSuccess()

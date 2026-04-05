@@ -1,6 +1,10 @@
 package com.rakkibento.pos.ui.settings
 
+import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,8 +21,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -34,10 +41,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.credentials.CustomCredential
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.api.services.drive.DriveScopes
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val DRIVE_SERVER_CLIENT_ID = "917460644027-ssvltrjt9afppr2a30n6sciju31qujr2.apps.googleusercontent.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,12 +86,166 @@ fun SettingsScreen(
     val lastSyncDate by viewModel.lastSyncDate.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
     val managerPin by viewModel.managerPin.collectAsState()
+    val isDriveConnected by viewModel.isGoogleDriveConnected.collectAsState()
+    
     val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val credentialManager = CredentialManager.create(context)
+
+    // Using rememberSaveable to ensure the pending email is preserved if the activity is recreated
+    var pendingEmail by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Launcher for the "Allow Drive Access" popup
+    val authorizationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            try {
+                val data = result.data ?: run {
+                    Log.e("SettingsScreen", "Authorization result data was null")
+                    Toast.makeText(context, "Authorization failed: empty response.", Toast.LENGTH_LONG).show()
+                    return@rememberLauncherForActivityResult
+                }
+
+                val authorizationResult = Identity.getAuthorizationClient(context)
+                    .getAuthorizationResultFromIntent(data)
+
+                val accessToken = authorizationResult.accessToken
+                Log.d("SettingsScreen", "Drive access token received: ${accessToken?.take(10)}…")
+
+                // Authorization succeeded! Save the connection
+                pendingEmail?.let { email ->
+                    viewModel.onGoogleDriveSignInSuccess(email, accessToken,userId)
+                    Toast.makeText(context, "Google Drive linked successfully as $email!", Toast.LENGTH_SHORT).show()
+                    pendingEmail = null
+                } ?: run {
+                    Log.e("SettingsScreen", "Pending email was null after authorization")
+                    Toast.makeText(context, "Error: Lost track of the account email.", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: ApiException) {
+                Log.e("SettingsScreen", "Authorization failed", e)
+                Toast.makeText(context, "Drive authorization failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Log.d("SettingsScreen", "Authorization cancelled or failed with code: ${result.resultCode}")
+            Toast.makeText(context, "Authorization cancelled.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    suspend fun requestDriveAuthorization(email: String) {
+        val authorizationRequest = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_FILE)))
+            .build()
+
+        val authResult = withTimeoutOrNull(15_000L) {
+            Identity.getAuthorizationClient(context).authorize(authorizationRequest).await()
+        } ?: run {
+            Log.e("SettingsScreen", "Drive authorization timed out")
+            Toast.makeText(context, "Authorization timed out. Please try again.", Toast.LENGTH_LONG).show()
+            pendingEmail = null
+            return
+        }
+
+        if (authResult.hasResolution()) {
+            Log.d("SettingsScreen", "Launching Drive consent screen")
+            authorizationLauncher.launch(
+                IntentSenderRequest.Builder(authResult.pendingIntent!!.intentSender).build()
+            )
+        } else {
+            // Permission was already granted previously
+            val accessToken = authResult.accessToken
+            viewModel.onGoogleDriveSignInSuccess(email, accessToken, userId)
+            Toast.makeText(context, "Connected as $email", Toast.LENGTH_SHORT).show()
+            pendingEmail = null
+        }
+    }
+
+    fun parseGoogleCredential(credential: androidx.credentials.Credential): GoogleIdTokenCredential? {
+        return when {
+            credential is GoogleIdTokenCredential -> credential
+            credential is CustomCredential &&
+                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL -> {
+                try {
+                    GoogleIdTokenCredential.createFrom(credential.data)
+                } catch (e: GoogleIdTokenParsingException) {
+                    Log.e("SettingsScreen", "Failed to parse Google ID token", e)
+                    null
+                }
+            }
+            else -> {
+                Log.w("SettingsScreen", "Unrecognized credential type: ${credential.type}")
+                null
+            }
+        }
+    }
+
+    suspend fun handleGoogleDriveConnection() {
+        if (!viewModel.isNetworkAvailable()) {
+            Toast.makeText(context, "No Internet Connection", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 1. Authentication: Pick the Google Account
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(DRIVE_SERVER_CLIENT_ID)
+            .build()
+
+        try {
+            val result = credentialManager.getCredential(
+                context,
+                GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
+            )
+            val googleCredential = parseGoogleCredential(result.credential)
+
+            if (googleCredential != null) {
+                pendingEmail = googleCredential.id
+                Log.d("SettingsScreen", "[Strategy 1] Authenticated as: ${googleCredential.id}")
+                requestDriveAuthorization(googleCredential.id)
+                return
+            }
+        } catch (e: NoCredentialException) {
+            // No previously known account — fall through to Strategy 2
+            Log.d("SettingsScreen", "GetGoogleIdOption: no credential found, falling back to sign-in sheet")
+        } catch (e: GetCredentialException) {
+            Log.e("SettingsScreen", "Credential Manager failed", e)
+            Toast.makeText(context, "Sign in failed: ${e.message}", Toast.LENGTH_LONG).show()
+        } catch (e: ApiException) {
+            Log.e("SettingsScreen", "Google API error [${e.statusCode}]: ${e.message}", e)
+            Toast.makeText(context, "Google error: ${e.message}", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Log.e("SettingsScreen", "Unexpected error: ${e.message}", e)
+            Toast.makeText(context, "Unexpected error: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+
+        Log.d("SettingsScreen", "[Strategy 2] Launching GetSignInWithGoogleOption bottom sheet")
+        val signInOption = GetSignInWithGoogleOption.Builder(DRIVE_SERVER_CLIENT_ID).build()
+
+        try {
+            val result = credentialManager.getCredential(
+                context,
+                GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+            )
+            val googleCredential = parseGoogleCredential(result.credential)
+            if (googleCredential != null) {
+                pendingEmail = googleCredential.id
+                Log.d("SettingsScreen", "[Strategy 2] Authenticated as: ${googleCredential.id}")
+                requestDriveAuthorization(googleCredential.id)
+            } else {
+                Toast.makeText(context, "Could not retrieve Google credentials.", Toast.LENGTH_LONG).show()
+            }
+        } catch (e: GetCredentialException) {
+            Log.e("SettingsScreen", "Sign-in bottom sheet failed: ${e.type} — ${e.message}", e)
+            Toast.makeText(context, "Sign in failed: ${e.message}", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Log.e("SettingsScreen", "Unexpected error during Drive connection", e)
+            Toast.makeText(context, "Unexpected error: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     var showPasswordDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
@@ -236,7 +416,89 @@ fun SettingsScreen(
                                     }
                                 }
 
-                                if(userIsAdminOrManager) {
+                                if (userIsAdminOrManager) {
+                                    Spacer(modifier = Modifier.height(32.dp))
+
+                                    // Online Backup Section
+                                    Text(
+                                        text = "Online Backup",
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black,
+                                        fontFamily = InterBold
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Secure your sales reports by automatically backing them up to Google Drive.",
+                                        color = Color.Gray,
+                                        fontFamily = InterRegular,
+                                        fontSize = 18.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(
+                                                        imageVector = if (isDriveConnected) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                                                        contentDescription = null,
+                                                        tint = if (isDriveConnected) Color(0xFF4CAF50) else Color.Gray,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text(
+                                                        "Google Drive Backup",
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.Black,
+                                                        fontFamily = InterBold,
+                                                        fontSize = 16.sp
+                                                    )
+                                                }
+                                                Text(
+                                                    if (isDriveConnected) "Connected" else "Not connected",
+                                                    fontSize = 14.sp,
+                                                    color = Color.Gray,
+                                                    fontFamily = InterRegular
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = {
+                                                    if (isDriveConnected) {
+                                                        scope.launch {
+                                                            credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                                                            viewModel.disconnectGoogleDrive(userId)
+                                                        }
+                                                    } else {
+                                                        scope.launch {
+                                                            handleGoogleDriveConnection()
+                                                        }
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (isDriveConnected) Color.LightGray else Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(
+                                                    if (isDriveConnected) "Disconnect" else "Connect Account",
+                                                    color = if (isDriveConnected) Color.Black else Color.White,
+                                                    fontFamily = InterBold,
+                                                    fontSize = 16.sp
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     Spacer(modifier = Modifier.height(32.dp))
 
                                     // PIN Section

@@ -1,5 +1,10 @@
 package com.rakkibento.pos.ui.auth
 
+import android.app.Activity
+import android.content.ContextWrapper
+import android.content.Context
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,12 +18,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
+import kotlinx.coroutines.delay
+
+
+
+fun Context.getActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.getActivity()
+    else -> null
+}
 
 @Composable 
 fun LoginScreen(
@@ -31,19 +47,22 @@ fun LoginScreen(
         if (loginState is LoginState.Success) {
             onLoginSuccess((loginState as LoginState.Success).userId)
             viewModel.resetState()
+        } else if (loginState is LoginState.Error) {
+            delay(3000) // show error for 3 seconds
+            viewModel.resetState()
         }
     }
 
     LoginContent(
         loginState = loginState,
-        onLoginClick = { username, password -> viewModel.login(username, password) }
+        onLoginClick = { username, password -> viewModel.login(username, password) },
     )
 }
 
 @Composable
 fun LoginContent(
     loginState: LoginState,
-    onLoginClick: (String, String) -> Unit
+    onLoginClick: (String, String) -> Unit,
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -185,6 +204,8 @@ fun LoginContent(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     if (loginState is LoginState.Error) {
                         Text(

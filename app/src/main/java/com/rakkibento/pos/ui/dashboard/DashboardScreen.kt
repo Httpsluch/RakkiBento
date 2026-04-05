@@ -1,6 +1,5 @@
 package com.rakkibento.pos.ui.dashboard
 
-import android.R.attr.opacity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,8 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,12 +45,12 @@ fun DashboardScreen(
     onNavigateToDashboard: () -> Unit,
     onNavigateToSales: () -> Unit
 ) {
-    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val preparingCount by viewModel.preparingCount.collectAsState()
     val completedCount by viewModel.completedCount.collectAsState()
     val totalOrdersCount by viewModel.totalOrdersCount.collectAsState()
     val processingOrders by viewModel.processingOrders.collectAsState()
     val popularDishes by viewModel.popularDishes.collectAsState()
+    val managerPin by viewModel.managerPin.collectAsState()
     
     var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
 
@@ -156,6 +153,8 @@ fun DashboardScreen(
     if (selectedOrder != null) {
         OrderDetailsDialog(
             order = selectedOrder!!,
+            managerPin = managerPin,
+            onVerifyPassword = viewModel::verifyManagerPassword,
             onDismiss = { selectedOrder = null },
             onComplete = { saleId, paymentMethod ->
                 viewModel.completeOrder(saleId, paymentMethod)
@@ -213,6 +212,7 @@ fun Sidebar(
     onNavigateToSales: () -> Unit,
     onNavigateToDashboard: () -> Unit,
 ) {
+    val brandOrange = Color(0xFFFF751F)
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -329,8 +329,8 @@ fun PopularDishesSection(
 
 @Composable
 fun NavigationItem(
-    label: String, 
-    icon: Int, 
+    label: String,
+    icon: Int,
     isActive: Boolean,
     onClick: () -> Unit = {}
 ) {
@@ -350,9 +350,9 @@ fun NavigationItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                painter = painterResource(id = icon), 
-                contentDescription = null, 
-                tint = contentColor, 
+                painter = painterResource(id = icon),
+                contentDescription = null,
+                tint = contentColor,
                 modifier = Modifier.size(30.dp)
             )
             Spacer(modifier = Modifier.width(20.dp))
@@ -524,7 +524,7 @@ fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
             textAlign = TextAlign.Center,
             fontSize = 16.sp
         )
-        
+
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Surface(
                 color = if (isPaid) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),

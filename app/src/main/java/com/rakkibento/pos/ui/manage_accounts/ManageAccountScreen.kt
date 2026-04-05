@@ -257,10 +257,12 @@ fun AddAccountDialog(
     viewModel: ManageAccountViewModel,
     updateStatus: String?
 ) {
-    val roles = if (currentUserRole.equals("manager", ignoreCase = true)) {
-        listOf("Manager", "Staff")
-    } else {
+    val isCurrentUserAdmin = currentUserRole.equals("admin", ignoreCase = true)
+
+    val roles = if (isCurrentUserAdmin) {
         listOf("Admin", "Manager", "Staff")
+    } else {
+        listOf("Manager", "Staff")
     }
 
     var role by remember { mutableStateOf(roles.first()) }
@@ -269,6 +271,8 @@ fun AddAccountDialog(
     var confirmPassword by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    val isAdminRole = role.equals("admin", ignoreCase = true)
 
     LaunchedEffect(updateStatus) {
         if (updateStatus?.contains("success", ignoreCase = true) == true) {
@@ -284,6 +288,20 @@ fun AddAccountDialog(
         }
     }
 
+    val textFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color(0xFFF5F5F5),
+        unfocusedContainerColor = Color(0xFFF5F5F5),
+        focusedBorderColor = Color.Transparent,
+        unfocusedBorderColor = Color.Transparent,
+        focusedTextColor = Color.Black,
+        unfocusedTextColor = Color.Black
+    )
+    val textFieldStyle = TextStyle(
+        fontSize = 18.sp,
+        fontFamily = DMSansRegular,
+        fontWeight = FontWeight.Normal
+    )
+
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = RoundedCornerShape(16.dp),
@@ -291,7 +309,7 @@ fun AddAccountDialog(
             modifier = Modifier.width(450.dp).padding(16.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp)
+                modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = "Add Account",
@@ -325,11 +343,7 @@ fun AddAccountDialog(
                         ),
                         modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        textStyle = TextStyle(
-                            fontSize = 18.sp,
-                            fontFamily = DMSansRegular,
-                            fontWeight = FontWeight.Normal
-                        )
+                        textStyle = textFieldStyle
                     )
                     ExposedDropdownMenu(
                         expanded = expanded,
@@ -349,25 +363,23 @@ fun AddAccountDialog(
                 }
 
                 Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                if (!isAdminRole) {
+                    Text(
+                        "Login email will be: $username@rakkibento.com",
+                        fontSize = 13.sp,
+                        color = Color.Gray,
+                        fontFamily = DMSansRegular,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+                    )
+                }
                 OutlinedTextField(
                     value = username,
                     onValueChange = { if (it.length <= 30) username = it.lowercase() },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFF5F5F5),
-                        unfocusedContainerColor = Color(0xFFF5F5F5),
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black
-                    ),
+                    colors = textFieldColors,
                     singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 18.sp,
-                        fontFamily = DMSansRegular,
-                        fontWeight = FontWeight.Normal
-                    )
+                    textStyle = textFieldStyle
                 )
 
                 Text("Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold ,fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
@@ -378,20 +390,9 @@ fun AddAccountDialog(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     placeholder = { Text("*******") },
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFF5F5F5),
-                        unfocusedContainerColor = Color(0xFFF5F5F5),
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black
-                    ),
+                    colors = textFieldColors,
                     singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 18.sp,
-                        fontFamily = DMSansRegular,
-                        fontWeight = FontWeight.Normal
-                    )
+                    textStyle = textFieldStyle
                 )
 
                 Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
@@ -402,20 +403,9 @@ fun AddAccountDialog(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     placeholder = { Text("*******") },
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFF5F5F5),
-                        unfocusedContainerColor = Color(0xFFF5F5F5),
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = Color.Black,
-                        unfocusedTextColor = Color.Black
-                    ),
+                    colors = textFieldColors,
                     singleLine = true,
-                    textStyle = TextStyle(
-                        fontSize = 18.sp,
-                        fontFamily = DMSansRegular,
-                        fontWeight = FontWeight.Normal
-                    )
+                    textStyle = textFieldStyle
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -448,12 +438,22 @@ fun AddAccountDialog(
                     }
                     Button(
                         onClick = {
-                            if (username.isBlank() || password.isBlank() || confirmPassword.isBlank()) {
-                                validationError = "All fields are required"
-                            } else if (password != confirmPassword) {
-                                validationError = "Passwords do not match"
-                            } else {
-                                viewModel.addUser(username, role, password)
+                            when {
+                                username.isBlank() || password.isBlank() || confirmPassword.isBlank() -> {
+                                    validationError = "All fields are required"
+                                }
+                                password != confirmPassword -> {
+                                    validationError = "Passwords do not match"
+                                } 
+                                password.length < 6 -> {
+                                    validationError = "Password must be at least 6 characters"
+                                } else -> {
+                                    viewModel.addUser(
+                                        username = username,
+                                        role = role,
+                                        password = password
+                                    )
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -482,8 +482,10 @@ fun UserInformationDialog(
     var role by remember { mutableStateOf(user.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }) }
     var username by remember { mutableStateOf(user.username) }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var isActive by remember { mutableStateOf(user.isActive == 1) }
     var expanded by remember { mutableStateOf(false) }
+    var validationError by remember { mutableStateOf<String?>(null) }
     
     val roles = if (currentUserRole.equals("manager", ignoreCase = true)) {
         listOf("Manager", "Staff")
@@ -509,6 +511,13 @@ fun UserInformationDialog(
         }
     }
 
+    LaunchedEffect(validationError) {
+        if (validationError != null) {
+            delay(5000)
+            validationError = null
+        }
+    }
+
     LaunchedEffect(pinError) {
         if (pinError != null) {
             delay(5000)
@@ -523,7 +532,7 @@ fun UserInformationDialog(
             modifier = Modifier.width(450.dp).padding(16.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp)
+                modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = "User Information",
@@ -629,6 +638,31 @@ fun UserInformationDialog(
                     )
                 )
 
+                if (password.isNotEmpty()) {
+                    Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                    OutlinedTextField(
+                        value = "********",
+                        onValueChange = { },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        readOnly = true,
+                        enabled = false,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledContainerColor = Color(0xFFF5F5F5),
+                            disabledBorderColor = Color.Transparent,
+                            disabledPlaceholderColor = Color.Gray,
+                            disabledTextColor = Color.Black
+                        ),
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontSize = 18.sp,
+                            fontFamily = DMSansRegular,
+                            fontWeight = FontWeight.Normal
+                        )
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -653,15 +687,18 @@ fun UserInformationDialog(
                     )
                 }
 
-                if (updateStatus != null) {
+                val displayError = validationError ?: updateStatus
+                if (displayError != null) {
                     Text(
-                        text = updateStatus,
-                        color = if (updateStatus.contains("success", ignoreCase = true)) Color(0xFF4CAF50) else Color.Red,
+                        text = displayError,
+                        color = if (displayError.contains("success", ignoreCase = true)) Color(0xFF4CAF50) else Color.Red,
                         fontSize = 16.sp,
                         fontFamily = DMSansRegular,
                         modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth(),
                         textAlign = TextAlign.Center
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
                 Row(
@@ -678,7 +715,20 @@ fun UserInformationDialog(
                     }
                     Button(
                         onClick = {
-                            viewModel.updateUser(user, username, role, password.ifEmpty { null }, if(isActive) 1 else 0)
+                            when {
+                                username.isBlank() -> {
+                                    validationError = "Username is required"
+                                }
+                                password.isNotEmpty() && password.length < 6 -> {
+                                    validationError = "Password must be at least 6 characters"
+                                }
+                                password.isNotEmpty() && password != confirmPassword -> {
+                                    validationError = "Passwords do not match"
+                                }
+                                else -> {
+                                    viewModel.updateUser(user, username, role, password.ifEmpty { null }, if (isActive) 1 else 0)
+                                }
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
@@ -737,6 +787,9 @@ fun UserInformationDialog(
 
         if (showNewPasswordDialog) {
             var newPassword by remember { mutableStateOf("") }
+            var confirmNewPassword by remember { mutableStateOf("") }
+            var passwordError by remember { mutableStateOf<String?>(null) }
+
             Dialog(onDismissRequest = { showNewPasswordDialog = false }) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -767,7 +820,44 @@ fun UserInformationDialog(
                             ),
                             singleLine = true
                         )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = confirmNewPassword,
+                            onValueChange = { if (it.length <= 30) confirmNewPassword = it; passwordError = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Confirm Password", color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = if (passwordError != null) Color.Red else Color.Black,
+                                unfocusedBorderColor = if (passwordError != null) Color.Red else Color.Gray,
+                                focusedTextColor = Color.Black,
+                                unfocusedTextColor = Color.Black,
+                                cursorColor = Color.Black,
+                            ),
+                            textStyle = TextStyle(
+                                fontSize = 18.sp,
+                                fontFamily = DMSansRegular,
+                                fontWeight = FontWeight.Normal
+                            ),
+                            singleLine = true
+                        )
+
+                        if (passwordError != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = passwordError!!,
+                                color = Color.Red,
+                                fontSize = 14.sp,
+                                fontFamily = DMSansRegular,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(24.dp))
+
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
                                 onClick = { showNewPasswordDialog = false },
@@ -779,8 +869,22 @@ fun UserInformationDialog(
                             }
                             Button(
                                 onClick = {
-                                    password = newPassword
-                                    showNewPasswordDialog = false
+                                    when {
+                                        newPassword.isBlank() -> {
+                                            passwordError = "Password cannot be empty"
+                                        }
+                                        newPassword.length < 6 -> {
+                                            passwordError = "Password must be at least 6 characters"
+                                        }
+                                        newPassword != confirmNewPassword -> {
+                                            passwordError = "Passwords do not match"
+                                        }
+                                        else -> {
+                                            password = newPassword
+                                            confirmPassword = confirmNewPassword
+                                            showNewPasswordDialog = false
+                                        }
+                                    }
                                 },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),

@@ -16,44 +16,13 @@ enum class SalesSummaryType {
     TOTAL_SALES, TOTAL_ORDERS, ITEMS_SOLD
 }
 
-data class HourlySales(
-    val hour: Int,
-    val amount: Double
-)
-
-data class SpeedOfService(
-    val hour: Int,
-    val avgMinutes: Double
-)
-
-data class PaymentMethodStats(
-    val method: String,
-    val count: Int,
-    val amount: Double
-)
-
-data class OrderSourceStats(
-    val source: String,
-    val count: Int,
-    val avgOrderValue: Double
-)
-
-data class PopularItem(
-    val name: String,
-    val count: Int
-)
-
-data class PopularSauce(
-    val name: String,
-    val count: Int
-)
-
-data class ItemSoldDetail(
-    val itemName: String,
-    val category: String,
-    val quantitySold: Int,
-    val totalRevenue: Double
-)
+data class HourlySales(val hour: Int, val amount: Double)
+data class SpeedOfService(val hour: Int, val avgMinutes: Double)
+data class PaymentMethodStats(val method: String, val count: Int, val amount: Double)
+data class OrderSourceStats(val source: String, val count: Int, val avgOrderValue: Double)
+data class PopularItem(val name: String, val count: Int)
+data class PopularSauce(val name: String, val count: Int)
+data class ItemSoldDetail(val itemName: String, val category: String, val quantitySold: Int, val totalRevenue: Double)
 
 data class SalesUiState(
     val selectedDate: LocalDate = LocalDate.now(),
@@ -78,7 +47,8 @@ class SalesViewModel(
     private val saleItemDao: SaleItemDao,
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
     private val menuItemDao: MenuItemDao,
-    private val ingredientDao: IngredientDao
+    private val ingredientDao: IngredientDao,
+    private val settingDao: SettingDao
 ): ViewModel() {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -88,6 +58,14 @@ class SalesViewModel(
     val selectedSummaryType: StateFlow<SalesSummaryType> = _selectedSummaryType.asStateFlow()
 
     private val _categoryFilter = MutableStateFlow<String?>(null)
+
+    val isDriveConnected: StateFlow<Boolean> = settingDao.observeSetting("google_drive_connected")
+        .map { it?.value == "true" }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<SalesUiState> = combine(
@@ -126,6 +104,8 @@ class SalesViewModel(
             val allIngredients = args[6] as List<IngredientEntity>
             
             val completedSales = sales.filter { it.fulfillmentStatus.lowercase() == "completed" }
+            val menuMap = allMenuItems.associateBy { it.firebaseId }
+            val ingredientMap = allIngredients.associateBy { it.firebaseId }
 
             // 1. Hourly Sales (8 AM to 5 PM)
             val hourlyMap = mutableMapOf<Int, Double>()
@@ -175,17 +155,9 @@ class SalesViewModel(
                 OrderSourceStats("Take out", takeOutSales.size, if (takeOutSales.isEmpty()) 0.0 else takeOutSales.averageOf { it.totalAmount })
             )
 
-            // Popular Items logic
-            var popularItems = emptyList<PopularItem>()
-            var popularSauces = emptyList<PopularSauce>()
-            var itemsSoldDetails = emptyList<ItemSoldDetail>()
-            var availableCategories = emptyList<String>()
 
-            val menuMap = allMenuItems.associateBy { it.firebaseId }
-            val ingredientMap = allIngredients.associateBy { it.firebaseId }
-
-            // Popular Dishes
-            popularItems = allSaleItems
+            val saleItemQtyMap = allSaleItems.associate { it.saleItemId to it.quantity.toInt() }
+            val popularItems = allSaleItems
                 .asSequence()
                 .mapNotNull { item ->
                     val menu = menuMap[item.itemId]
@@ -197,12 +169,9 @@ class SalesViewModel(
                 .groupBy { it.first }
                 .map { (name, pairs) -> PopularItem(name, pairs.sumOf { it.second }) }
                 .sortedByDescending { it.count }
-                .take(5)
-                .toList()
+                .take(5).toList()
 
-            // Popular Sauces
-            val saleItemQtyMap = allSaleItems.associate { it.saleItemId to it.quantity.toInt() }
-            popularSauces = allCustomizations
+            val popularSauces = allCustomizations
                 .asSequence()
                 .filter { it.action.lowercase() == "sauce" }
                 .mapNotNull { cust ->
@@ -215,8 +184,11 @@ class SalesViewModel(
                 .groupBy { it.first }
                 .map { (name, pairs) -> PopularSauce(name, pairs.sumOf { it.second }) }
                 .sortedByDescending { it.count }
-                .take(5)
-                .toList()
+                .take(5).toList()
+
+
+            var itemsSoldDetails = emptyList<ItemSoldDetail>()
+            var availableCategories = emptyList<String>()
 
             // Items Sold Details
             if (summaryType == SalesSummaryType.ITEMS_SOLD) {
@@ -325,23 +297,10 @@ class SalesViewModel(
         initialValue = SalesUiState()
     )
 
-    fun selectDate(date: LocalDate) {
-        _selectedDate.value = date
-    }
-
-    fun selectSummaryType(type: SalesSummaryType) {
-        _selectedSummaryType.value = type
-        _categoryFilter.value = null // Reset filter when switching tabs
-    }
-
-    fun setCategoryFilter(category: String?) {
-        _categoryFilter.value = category
-    }
-
-    fun resetSelection() {
-        _selectedSummaryType.value = SalesSummaryType.TOTAL_SALES
-        _categoryFilter.value = null
-    }
+    fun selectDate(date: LocalDate) { _selectedDate.value = date }
+    fun selectSummaryType(type: SalesSummaryType) { _selectedSummaryType.value = type; _categoryFilter.value = null}// Reset filter when switching tabs
+    fun setCategoryFilter(category: String?) { _categoryFilter.value = category }
+    fun resetSelection() { _selectedSummaryType.value = SalesSummaryType.TOTAL_SALES; _categoryFilter.value = null}
 }
 
 private fun <T> Iterable<T>.averageOf(selector: (T) -> Double): Double {

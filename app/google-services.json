@@ -12,7 +12,12 @@
           "package_name": "com.rakkibento.pos"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "917460644027-ssvltrjt9afppr2a30n6sciju31qujr2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCCWWNDxCnhRWzV5E5D_8O6vkq4wiTZsYo"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "917460644027-ssvltrjt9afppr2a30n6sciju31qujr2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

@@ -23,6 +23,7 @@ data class MenuItemEntity(
     @ColumnInfo(name = "sort_order") val sortOrder: Int? = null,
     @ColumnInfo(name = "last_updated") val lastUpdated: Long,
     @ColumnInfo(name = "last_synced") val lastSynced: Long? = null,
+    @ColumnInfo(name = "image_last_synced") val imageLastSynced: Long? = null
 ) {
     @Ignore
     var stockStatus: StockStatus = StockStatus.IN_STOCK

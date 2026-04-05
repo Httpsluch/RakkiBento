@@ -2,7 +2,6 @@ package com.rakkibento.pos.ui.orders
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.add_order.PaymentMethod
 import com.rakkibento.pos.ui.theme.*
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -48,7 +48,6 @@ fun OrderScreen(
     onNavigateToOrders: () -> Unit = {},
     onNavigateToSales: () -> Unit = {}
 ) {
-    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val uiState by viewModel.uiState.collectAsState()
     var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
 
@@ -170,6 +169,8 @@ fun OrderScreen(
     if (selectedOrder != null) {
         OrderDetailsDialog(
             order = selectedOrder!!,
+            managerPin = uiState.managerPin,
+            onVerifyPassword = viewModel::verifyManagerPassword,
             onDismiss = { selectedOrder = null },
             onComplete = { saleId, method ->
                 viewModel.completeOrder(saleId, method)
@@ -188,6 +189,8 @@ enum class DialogState { SUMMARY, COMPLETE, CANCEL }
 @Composable
 fun OrderDetailsDialog(
     order: OrderDetails,
+    managerPin: String?,
+    onVerifyPassword: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
     onComplete: (String, String?) -> Unit,
     onCancel: (String, String, Boolean) -> Unit
@@ -294,7 +297,7 @@ fun OrderDetailsDialog(
                                         disabledContentColor = Color(0xFF555555),
                                     ),
                                     shape = RoundedCornerShape(25.dp),
-                                    enabled = true // Always shown, but logic handles actual cancellation
+                                    enabled = true 
                                 ) {
                                     Text("Cancel", fontFamily = InterBold, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
                                 }
@@ -327,6 +330,8 @@ fun OrderDetailsDialog(
         }
         DialogState.CANCEL -> {
             CancelOrderDialog(
+                managerPin = managerPin,
+                onVerifyPassword = onVerifyPassword,
                 onDismiss = { dialogState = DialogState.SUMMARY },
                 onConfirm = { reason, prepared -> onCancel(order.sale.saleId, reason, prepared) }
             )
@@ -445,14 +450,19 @@ fun CompleteOrderDialog(
 
 @Composable
 fun CancelOrderDialog(
+    managerPin: String?,
+    onVerifyPassword: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
     onConfirm: (String, Boolean) -> Unit
 ) {
-    var pin by remember { mutableStateOf("") }
+    var authInput by remember { mutableStateOf("") }
     var selectedReason by remember { mutableStateOf("Input Error") }
     var reasonExpanded by remember { mutableStateOf(false) }
     var otherReason by remember { mutableStateOf("") }
     var hasBeenPrepared by remember { mutableStateOf<Boolean?>(null) }
+    var isVerifying by remember { mutableStateOf(false) }
+    var authError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     
     val reasons = listOf("Input Error", "Duplicate Order", "Testing/Training", "Changed Mind", "Insufficient Funds", "Wait Time", "Others")
 
@@ -466,23 +476,42 @@ fun CancelOrderDialog(
                 Text("Cancel Order", fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 24.sp, color = Color.Black)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.LightGray.copy(alpha = 0.5f))
 
-                Text("Manager PIN Required", fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
+                val label = if (managerPin != null) "Manager PIN Required" else "Manager/Admin Password Required"
+                Text(label, fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 BasicTextField(
-                    value = pin,
-                    onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pin = it },
+                    value = authInput,
+                    onValueChange = { 
+                        if (managerPin != null) {
+                            if (it.length <= 4 && it.all { c -> c.isDigit() }) authInput = it
+                        } else {
+                            authInput = it
+                        }
+                        authError = null
+                    },
                     modifier = Modifier.fillMaxWidth().height(46.dp).background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
                     textStyle = TextStyle(fontSize = 18.sp, fontFamily = InterRegular, color = Color.Black),
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (managerPin != null) KeyboardType.Number else KeyboardType.Password),
                     singleLine = true,
                     decorationBox = { innerTextField ->
                         Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                            if (pin.isEmpty()) Text("****", color = Color.Gray)
+                            if (authInput.isEmpty()) {
+                                Text(if (managerPin != null) "****" else "Enter password", color = Color.Gray)
+                            }
                             innerTextField()
                         }
                     }
                 )
+                
+                if (authError != null) {
+                    Text(
+                        text = authError!!,
+                        color = Color.Red,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("Reason", fontWeight = FontWeight.Bold, color = Color.Black, fontFamily = DMSansBold, fontSize = 20.sp)
@@ -554,8 +583,22 @@ fun CancelOrderDialog(
                     }
                     Button(
                         onClick = {
-                            val finalReason = if (selectedReason == "Others") otherReason else selectedReason
-                            onConfirm(finalReason, hasBeenPrepared ?: false)
+                            scope.launch {
+                                isVerifying = true
+                                val isValid = if (managerPin != null) {
+                                    authInput == managerPin
+                                } else {
+                                    onVerifyPassword(authInput)
+                                }
+                                
+                                if (isValid) {
+                                    val finalReason = if (selectedReason == "Others") otherReason else selectedReason
+                                    onConfirm(finalReason, hasBeenPrepared ?: false)
+                                } else {
+                                    authError = if (managerPin != null) "Invalid PIN" else "Invalid Password"
+                                }
+                                isVerifying = false
+                            }
                         },
                         modifier = Modifier.weight(1f).height(45.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -565,9 +608,13 @@ fun CancelOrderDialog(
                             contentColor = Color.White
                         ),
                         shape = RoundedCornerShape(25.dp),
-                        enabled = pin == "1234" && hasBeenPrepared != null && (selectedReason != "Others" || otherReason.isNotBlank())
+                        enabled = !isVerifying && authInput.isNotBlank() && hasBeenPrepared != null && (selectedReason != "Others" || otherReason.isNotBlank())
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.Bold)
+                        if (isVerifying) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
+                        } else {
+                            Text("Cancel", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

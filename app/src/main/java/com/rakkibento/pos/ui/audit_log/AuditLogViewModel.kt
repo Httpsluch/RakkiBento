@@ -23,7 +23,7 @@ class AuditLogViewModel (
     private val _sortColumn = MutableStateFlow(AuditLogColumn.DATE)
     val sortColumn = _sortColumn.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow(SortOrder.NONE)
+    private val _sortOrder = MutableStateFlow(SortOrder.DESC)
     val sortOrder = _sortOrder.asStateFlow()
 
     private val allStaff = userDao.getAllStaff()
@@ -70,18 +70,17 @@ class AuditLogViewModel (
             }
         }
 
-
         if (filteredLogs.isEmpty()) return@combine emptyList<AuditLogWithUsername>()
 
-        if (params.sortOrder == SortOrder.NONE) return@combine filteredLogs
+        if (params.sortOrder == SortOrder.NONE) return@combine filteredLogs.sortedByDescending { it.log.createdAt }
 
         val desc = params.sortOrder == SortOrder.DESC
         when (params.sortColumn) {
-            AuditLogColumn.MODULE      -> if (desc) filteredLogs.sortedBy { it.log.relatedTable ?: "" } else filteredLogs.sortedByDescending { it.log.relatedTable ?: "" }
-            AuditLogColumn.PERSON      -> if (desc) filteredLogs.sortedBy { it.username } else filteredLogs.sortedByDescending { it.username }
-            AuditLogColumn.DESCRIPTION -> if (desc) filteredLogs.sortedBy { it.log.description ?: "" } else filteredLogs.sortedByDescending { it.log.description ?: "" }
-            AuditLogColumn.ACTION      -> if (desc) filteredLogs.sortedBy { it.log.action } else filteredLogs.sortedByDescending { it.log.action }
-            AuditLogColumn.DATE        -> if (desc) filteredLogs.sortedBy { it.log.createdAt } else filteredLogs.sortedByDescending { it.log.createdAt }
+            AuditLogColumn.MODULE      -> if (desc) filteredLogs.sortedByDescending { it.log.relatedTable ?: "" } else filteredLogs.sortedBy { it.log.relatedTable ?: "" }
+            AuditLogColumn.PERSON      -> if (desc) filteredLogs.sortedByDescending { it.username } else filteredLogs.sortedBy { it.username }
+            AuditLogColumn.DESCRIPTION -> if (desc) filteredLogs.sortedByDescending { it.log.description ?: "" } else filteredLogs.sortedBy { it.log.description ?: "" }
+            AuditLogColumn.ACTION      -> if (desc) filteredLogs.sortedByDescending { it.log.action } else filteredLogs.sortedBy { it.log.action }
+            AuditLogColumn.DATE        -> if (desc) filteredLogs.sortedByDescending { it.log.createdAt } else filteredLogs.sortedBy { it.log.createdAt }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -93,13 +92,13 @@ class AuditLogViewModel (
     fun onSortChange(column: AuditLogColumn) {
         if (_sortColumn.value == column) {
             _sortOrder.value = when (_sortOrder.value) {
-                SortOrder.NONE -> SortOrder.ASC
-                SortOrder.ASC  -> SortOrder.DESC
-                SortOrder.DESC -> SortOrder.NONE
+                SortOrder.NONE -> SortOrder.DESC
+                SortOrder.DESC  -> SortOrder.ASC
+                SortOrder.ASC -> SortOrder.NONE
             }
         } else {
             _sortColumn.value = column
-            _sortOrder.value = SortOrder.ASC
+            _sortOrder.value = SortOrder.DESC
         }
     }
 
@@ -111,7 +110,7 @@ class AuditLogViewModel (
         _startDate.value = null
         _endDate.value = null
         _sortColumn.value = AuditLogColumn.DATE
-        _sortOrder.value = SortOrder.NONE
+        _sortOrder.value = SortOrder.DESC
     }
 
     enum class SortOrder {

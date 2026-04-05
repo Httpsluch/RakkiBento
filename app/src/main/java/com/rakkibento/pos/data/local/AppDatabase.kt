@@ -4,8 +4,16 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
+
+val MIGRATION_28_29 = object : Migration(28, 29) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE users ADD COLUMN salt TEXT")
+    }
+}
 
 @Database(
     entities = [
@@ -22,7 +30,7 @@ import com.rakkibento.pos.data.local.entities.*
         SettingEntity::class, 
         DailyReportEntity::class
     ],
-    version = 28,
+    version = 29,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -50,7 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "rakki_bento_db"
                 )
-                .fallbackToDestructiveMigration(true)
+                .addMigrations(MIGRATION_28_29)
                 .build()
                 INSTANCE = instance
                 instance
@@ -58,3 +66,4 @@ abstract class AppDatabase : RoomDatabase() {
         }
     }
 }
+

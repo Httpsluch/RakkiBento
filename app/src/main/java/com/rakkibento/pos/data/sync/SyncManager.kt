@@ -31,6 +31,10 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
     private val firestore = Firebase.firestore
     private val TAG = "SyncManager"
 
+    private val SETTINGS_EXCLUDED_FROM_SYNC = setOf(
+        "last_sync_timestamp",
+        "google_drive_access_token"
+    )
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.IDLE)
     val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
@@ -55,7 +59,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
 
         _syncStatus.value = SyncStatus.SYNCING
         Log.d(TAG, "Starting full two-way synchronization...")
-        
+
         val syncTasks = listOf(
             ::syncUsers to "Users",
             ::syncUserSessions to "Sessions",
@@ -92,6 +96,74 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         Log.d(TAG, "Full synchronization completed successfully.")
     }
 
+    private suspend fun syncUsers() {
+        val userDao = database.userDao()
+        val usersCollection = firestore.collection("users")
+
+        val snapshot = usersCollection.get().await()
+        val remoteDocs = snapshot.documents.associateBy { it.id }
+
+        // 1. Handle Remote to Local
+        for ((uid, doc) in remoteDocs) {
+            val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: getLongFromDoc(doc, "lastUpdated") ?: 0L
+            val local = userDao.getUserByFirebaseId(uid)
+
+            if (local == null || remoteLastUpdated > local.lastUpdated) {
+                userDao.insertOrUpdate(UserEntity(
+                    firebaseUid = uid,
+                    username = doc.getString("username") ?: "",
+                    email = doc.getString("email") ?: "",
+                    passwordHash = (doc.getString("password_hash") ?: doc.getString("passwordHash")) ?: "",
+                    salt = doc.getString("salt"),
+                    role = doc.getString("role") ?: "staff",
+                    isActive = if ((doc.getBoolean("is_active") ?: doc.getBoolean("isActive")) == true) 1 else 0,
+                    createdAt = getLongFromDoc(doc, "created_at") ?: getLongFromDoc(doc, "createdAt") ?: System.currentTimeMillis(),
+                    lastLogin = getLongFromDoc(doc, "last_login") ?: getLongFromDoc(doc, "lastLogin"),
+                    lastUpdated = remoteLastUpdated,
+                    lastSynced = System.currentTimeMillis()
+                ))
+            }
+        }
+
+        // 2. Handle Local to Remote
+        val unsynced = userDao.getUnsyncedUsers()
+        for (user in unsynced) {
+            val userMap = hashMapOf(
+                "firebase_uid" to user.firebaseUid,
+                "username" to user.username,
+                "email" to user.email,
+                "password_hash" to user.passwordHash,
+                "salt" to user.salt,
+                "role" to user.role,
+                "is_active" to (user.isActive == 1),
+                "created_at" to user.createdAt,
+                "last_login" to user.lastLogin,
+                "last_updated" to user.lastUpdated
+            )
+            usersCollection.document(user.firebaseUid).set(userMap, SetOptions.merge()).await()
+            userDao.updateLastSynced(user.firebaseUid, System.currentTimeMillis())
+        }
+    }
+
+    private suspend fun syncUserSessions() {
+        val sessionDao = database.userSessionDao()
+        val sessionsCollection = firestore.collection("user_sessions")
+
+        val unsynced = sessionDao.getUnsyncedSessions()
+        for (session in unsynced) {
+            val sessionMap = hashMapOf(
+                "firebase_uid" to session.firebaseUid,
+                "login_time" to session.loginTime,
+                "logout_time" to session.logoutTime,
+                "device_id" to session.deviceId,
+                "last_updated" to session.lastUpdated
+            )
+            sessionsCollection.document(session.sessionId).set(sessionMap, SetOptions.merge()).await()
+            sessionDao.updateLastSynced(session.sessionId, System.currentTimeMillis())
+        }
+    }
+
+
     private suspend fun syncSales() {
         val saleDao = database.saleDao()
         val saleItemDao = database.saleItemDao()
@@ -104,7 +176,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
             val saleId = doc.id
             val saleDetails = (doc.get("sale_details") ?: doc.get("saleDetails")) as? Map<*, *> ?: continue
             val remoteLastUpdated = getLongFromMap(saleDetails, "last_updated") ?: getLongFromMap(saleDetails, "lastUpdated") ?: 0L
-            
+
             val local = saleDao.getSaleById(saleId)
             if (local == null || remoteLastUpdated > local.lastUpdated) {
                 val saleEntity = SaleEntity(
@@ -127,7 +199,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                 for (itemObj in items) {
                     val itemMap = itemObj as? Map<*, *> ?: continue
                     val details = (itemMap["item_details"] ?: itemMap["itemDetails"]) as? Map<*, *> ?: continue
-                    
+
                     val saleItem = SaleItemEntity(
                         saleItemId = (details["sale_item_id"] ?: details["saleItemId"]) as? String ?: "",
                         saleId = saleId,
@@ -160,7 +232,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         }
 
         // 2. Local to Remote
-        val unsyncedSales = saleDao.getUnsyncedSales() 
+        val unsyncedSales = saleDao.getUnsyncedSales()
         for (sale in unsyncedSales) {
             val saleItems = saleDao.getSaleItemsForSale(sale.saleId)
             val saleItemsWithCustomizations = saleItems.map { item ->
@@ -206,7 +278,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
             )
 
             salesCollection.document(sale.saleId).set(saleMap, SetOptions.merge()).await()
-            saleDao.markAsSynced(sale.saleId, System.currentTimeMillis()) 
+            saleDao.markAsSynced(sale.saleId, System.currentTimeMillis())
         }
     }
 
@@ -236,7 +308,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         }
 
         // 2. Local to Remote
-        val unsyncedMovements = inventoryDao.getUnsyncedMovements() 
+        val unsyncedMovements = inventoryDao.getUnsyncedMovements()
         for (movement in unsyncedMovements) {
             val map = hashMapOf(
                 "ingredient_id" to movement.ingredientId,
@@ -248,7 +320,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                 "last_updated" to movement.lastUpdated
             )
             inventoryCollection.document(movement.movementId).set(map, SetOptions.merge()).await()
-            inventoryDao.markAsSynced(movement.movementId, System.currentTimeMillis()) 
+            inventoryDao.markAsSynced(movement.movementId, System.currentTimeMillis())
         }
     }
 
@@ -278,7 +350,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         }
 
         // 2. Local to Remote
-        val unsyncedLogs = auditLogDao.getUnsyncedLogs() 
+        val unsyncedLogs = auditLogDao.getUnsyncedLogs()
         for (log in unsyncedLogs) {
             val map = hashMapOf(
                 "user_id" to log.userId,
@@ -310,6 +382,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                     reportDate = (doc.getString("report_date") ?: doc.getString("reportDate")) ?: "",
                     filePath = (doc.getString("file_path") ?: doc.getString("filePath")) ?: "",
                     totalSales = getDoubleFromDoc(doc, "total_sales") ?: getDoubleFromDoc(doc, "totalSales") ?: 0.0,
+                    googleDriveFileId = (doc.getString("google_drive_file_id") ?: doc.getString("googleDriveFileId")),
                     generatedAt = getLongFromDoc(doc, "generated_at") ?: getLongFromDoc(doc, "generatedAt") ?: System.currentTimeMillis(),
                     lastUpdated = remoteLastUpdated,
                     lastSynced = System.currentTimeMillis()
@@ -318,85 +391,20 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         }
 
         // 2. Local to Remote
-        val unsyncedReports = dailyReportDao.getUnsyncedReports() 
+        val unsyncedReports = dailyReportDao.getUnsyncedReports()
         for (report in unsyncedReports) {
             val map = hashMapOf(
                 "report_date" to report.reportDate,
                 "file_path" to report.filePath,
                 "total_sales" to report.totalSales,
+                "google_drive_file_id" to report.googleDriveFileId,
                 "generated_at" to report.generatedAt,
                 "last_updated" to report.lastUpdated
             )
             reportsCollection.document(report.reportId).set(map, SetOptions.merge()).await()
-            dailyReportDao.markAsSynced(report.reportId, System.currentTimeMillis()) 
+            dailyReportDao.markAsSynced(report.reportId, System.currentTimeMillis())
         }
     }
-
-    private suspend fun syncUsers() {
-        val userDao = database.userDao()
-        val usersCollection = firestore.collection("users")
-        
-        val snapshot = usersCollection.get().await()
-        val remoteDocs = snapshot.documents.associateBy { it.id }
-
-        // 1. Handle Remote to Local
-        for ((uid, doc) in remoteDocs) {
-            val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: getLongFromDoc(doc, "lastUpdated") ?: 0L
-            val local = userDao.getUserByFirebaseId(uid)
-
-            if (local == null || remoteLastUpdated > local.lastUpdated) {
-                userDao.insertOrUpdate(UserEntity(
-                    firebaseUid = uid,
-                    username = doc.getString("username") ?: "",
-                    email = doc.getString("email") ?: "",
-                    passwordHash = (doc.getString("password_hash") ?: doc.getString("passwordHash")) ?: "",
-                    role = doc.getString("role") ?: "staff",
-                    isActive = if ((doc.getBoolean("is_active") ?: doc.getBoolean("isActive")) == true) 1 else 0,
-                    createdAt = getLongFromDoc(doc, "created_at") ?: getLongFromDoc(doc, "createdAt") ?: System.currentTimeMillis(),
-                    lastLogin = getLongFromDoc(doc, "last_login") ?: getLongFromDoc(doc, "lastLogin"),
-                    lastUpdated = remoteLastUpdated,
-                    lastSynced = System.currentTimeMillis()
-                ))
-            }
-        }
-
-        // 2. Handle Local to Remote
-        val unsynced = userDao.getUnsyncedUsers()
-        for (user in unsynced) {
-            val userMap = hashMapOf(
-                "firebase_uid" to user.firebaseUid,
-                "username" to user.username,
-                "email" to user.email,
-                "password_hash" to user.passwordHash,
-                "role" to user.role,
-                "is_active" to (user.isActive == 1),
-                "created_at" to user.createdAt,
-                "last_login" to user.lastLogin,
-                "last_updated" to user.lastUpdated
-            )
-            usersCollection.document(user.firebaseUid).set(userMap, SetOptions.merge()).await()
-            userDao.updateLastSynced(user.firebaseUid, System.currentTimeMillis())
-        }
-    }
-
-    private suspend fun syncUserSessions() {
-        val sessionDao = database.userSessionDao()
-        val sessionsCollection = firestore.collection("user_sessions")
-        
-        val unsynced = sessionDao.getUnsyncedSessions()
-        for (session in unsynced) {
-            val sessionMap = hashMapOf(
-                "firebase_uid" to session.firebaseUid,
-                "login_time" to session.loginTime,
-                "logout_time" to session.logoutTime,
-                "device_id" to session.deviceId,
-                "last_updated" to session.lastUpdated
-            )
-            sessionsCollection.document(session.sessionId).set(sessionMap, SetOptions.merge()).await()
-            sessionDao.updateLastSynced(session.sessionId, System.currentTimeMillis())
-        }
-    }
-
     private suspend fun syncIngredients() {
         val ingredientDao = database.ingredientDao()
         val ingredientsCollection = firestore.collection("ingredients")
@@ -450,7 +458,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         for ((id, doc) in remoteDocs) {
             val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: getLongFromDoc(doc, "lastUpdated") ?: 0L
             val local = itemDao.getMenuItemByFirebaseId(id)
-            
+
             val imageUrl = doc.getString("image_url") ?: doc.getString("imageUrl")
 
             if (local == null || remoteLastUpdated > local.lastUpdated) {
@@ -462,14 +470,14 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                     isActive = if ((doc.getBoolean("is_active") ?: doc.getBoolean("isActive")) == true) 1 else 0,
                     sortOrder = (doc.getLong("sort_order") ?: doc.getLong("sortOrder"))?.toInt(),
                     imageUrl = imageUrl,
-                    imagePath = local?.imagePath, 
+                    imagePath = local?.imagePath,
                     lastUpdated = remoteLastUpdated,
                     lastSynced = System.currentTimeMillis()
                 )
                 itemDao.insertOrUpdate(updatedItem)
-                
+
                 if (!imageUrl.isNullOrBlank() && (local == null || local.imageUrl != imageUrl)) {
-                   triggerImageDownload(id, imageUrl)
+                    triggerImageDownload(id, imageUrl)
                 }
 
                 val recipesSnapshot = itemsCollection.document(id).collection("recipes").get().await()
@@ -496,7 +504,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
                 "last_updated" to item.lastUpdated
             )
             itemsCollection.document(item.firebaseId).set(map, SetOptions.merge()).await()
-            
+
             val recipes = recipeDao.getRecipesForItem(item.firebaseId)
             for (recipe in recipes) {
                 val recipeMap = hashMapOf(
@@ -510,20 +518,6 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         }
     }
 
-    private fun triggerImageDownload(firebaseId: String, imageUrl: String) {
-        val workManager = WorkManager.getInstance(context)
-        val inputData = Data.Builder()
-            .putString("firebase_id", firebaseId)
-            .putString("image_url", imageUrl)
-            .build()
-
-        val downloadRequest = OneTimeWorkRequestBuilder<ImageDownloadWorker>()
-            .setInputData(inputData)
-            .build()
-
-        workManager.enqueue(downloadRequest)
-    }
-
     private suspend fun syncSettings() {
         val settingDao = database.settingDao()
         val settingsCollection = firestore.collection("settings")
@@ -532,7 +526,7 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
         val remoteDocs = snapshot.documents.associateBy { it.id }
 
         for ((key, doc) in remoteDocs) {
-            if (key == "last_sync_timestamp") continue 
+            if (key in SETTINGS_EXCLUDED_FROM_SYNC) continue
 
             val remoteLastUpdated = getLongFromDoc(doc, "last_updated") ?: getLongFromDoc(doc, "lastUpdated") ?: 0L
             val local = settingDao.getSetting(key)
@@ -559,6 +553,21 @@ class SyncManager(private val database: AppDatabase, private val context: Contex
             settingDao.updateLastSynced(setting.key, System.currentTimeMillis())
         }
     }
+
+    private fun triggerImageDownload(firebaseId: String, imageUrl: String) {
+        val workManager = WorkManager.getInstance(context)
+        val inputData = Data.Builder()
+            .putString("firebase_id", firebaseId)
+            .putString("image_url", imageUrl)
+            .build()
+
+        val downloadRequest = OneTimeWorkRequestBuilder<ImageDownloadWorker>()
+            .setInputData(inputData)
+            .build()
+
+        workManager.enqueue(downloadRequest)
+    }
+
 
     private fun getLongFromDoc(doc: DocumentSnapshot, field: String): Long? {
         return when (val value = doc.get(field)) {

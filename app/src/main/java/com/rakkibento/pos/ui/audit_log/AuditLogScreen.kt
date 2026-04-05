@@ -56,11 +56,12 @@ fun AuditLogScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     val localStartDate = remember { mutableStateOf<Long?>(null) }
 
-    val selectableDates = remember {
+    val capturedStart = localStartDate.value
+    val selectableDates = remember(capturedStart) {
         object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val start = localStartDate.value ?: return true
-                return utcTimeMillis <= start + TimeUnit.DAYS.toMillis(30)
+                val start = capturedStart ?: return true
+                return utcTimeMillis < start || utcTimeMillis <= start + TimeUnit.DAYS.toMillis(30)
             }
             override fun isSelectableYear(year: Int): Boolean = true
         }

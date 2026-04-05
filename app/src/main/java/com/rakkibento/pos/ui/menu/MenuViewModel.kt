@@ -2,26 +2,21 @@ package com.rakkibento.pos.ui.menu
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cloudinary.android.MediaManager
-import com.cloudinary.android.callback.ErrorInfo
-import com.cloudinary.android.callback.UploadCallback
+import androidx.work.*
 import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.rakkibento.pos.utils.ImageUploadWorker
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
-import java.util.UUID
 
 class MenuViewModel(
     private val menuItemDao: MenuItemDao,
@@ -180,28 +175,15 @@ class MenuViewModel(
                     lastUpdated = now
                 ))
 
-                // 4. Upload to Cloudinary if image exists
+                // 4. Trigger Image Upload Worker if image exists
                 if (localPath != null) {
-                    MediaManager.get().upload(localPath)
-                        .option("public_id", "menu_items/$firebaseId")
-                        .option("overwrite", true)
-                        .callback(object : UploadCallback {
-                            override fun onStart(requestId: String) {}
-                            override fun onProgress(requestId: String, bytes: Long, totalBytes: Long) {}
-                            override fun onSuccess(requestId: String, resultData: Map<*, *>) {
-                                val url = resultData["secure_url"] as? String
-                                viewModelScope.launch {
-                                    val currentItem = menuItemDao.getMenuItemByFirebaseId(firebaseId)
-                                    currentItem?.let {
-                                        menuItemDao.updateMenuItem(it.copy(imageUrl = url))
-                                    }
-                                }
-                            }
-                            override fun onError(requestId: String, error: ErrorInfo) {
-                                Log.e("MenuViewModel", "Cloudinary upload error: ${error.description}")
-                            }
-                            override fun onReschedule(requestId: String, error: ErrorInfo) {}
-                        }).dispatch()
+                    val uploadRequest = OneTimeWorkRequestBuilder<ImageUploadWorker>()
+                        .setInputData(workDataOf("firebase_id" to firebaseId))
+                        .setConstraints(Constraints.Builder()
+                            .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .build())
+                        .build()
+                    WorkManager.getInstance(context).enqueue(uploadRequest)
                 }
 
                 onSuccess()
