@@ -3,7 +3,6 @@ package com.rakkibento.pos.ui.sales
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -590,7 +589,7 @@ fun ItemsSoldTable(
                             Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
                             Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
                             // Safe navigation/handling
-                            val revenue = detail.totalRevenue ?: 0.0
+                            val revenue = detail.totalRevenue
                             val formattedRevenue = if (revenue.isFinite()) {
                                 String.format(Locale.getDefault(), "%,.0f", revenue)
                             } else {
@@ -640,7 +639,7 @@ fun SummaryCard(
             verticalArrangement = Arrangement.Center
         ) {
             Text(title, fontSize = 32.sp, fontFamily = DMSansBold, fontWeight = FontWeight.Bold, color = contentColor)
-            Text(value, fontSize = 72.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, color = contentColor, )
+            Text(value, fontSize = 72.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, color = contentColor)
             Text(subtext, fontSize = 14.sp, fontFamily = DMSansBold, fontStyle = FontStyle.Italic, color = contentColor)
         }
     }

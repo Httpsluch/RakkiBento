@@ -22,7 +22,6 @@ import androidx.work.workDataOf
 import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.data.local.entities.DailyReportEntity
-import com.rakkibento.pos.utils.SalesPDFBackupWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -34,7 +33,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
-import android.content.ContentUris
 
 /**
  * CoroutineWorker that generates a daily sales report PDF and saves it to the

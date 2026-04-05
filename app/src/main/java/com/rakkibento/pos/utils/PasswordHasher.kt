@@ -6,7 +6,6 @@ import org.mindrot.jbcrypt.BCrypt
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
-import org.bouncycastle.util.encoders.Hex
 
 data class FirebaseHashConfig(
     val base64SignerKey: String,
@@ -35,7 +34,7 @@ object PasswordHasher {
             } else hashed
 
             BCrypt.checkpw(password, normalizedHash)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             false
         }
     }

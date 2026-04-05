@@ -9,6 +9,7 @@ import com.rakkibento.pos.data.local.AppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.core.net.toUri
 
 class SalesPDFBackupWorker(
     appContext: Context,
@@ -46,7 +47,7 @@ class SalesPDFBackupWorker(
                     report.filePath.startsWith("content://") -> {
                         // Android Q+ saves PDFs as MediaStore content URIs.
                         // We must copy to a cache temp file before uploading.
-                        val uri = Uri.parse(report.filePath)
+                        val uri = report.filePath.toUri()
                         val fileName = "backup_${report.reportId}.pdf"
                         val tmp = File(applicationContext.cacheDir, fileName)
                         try {

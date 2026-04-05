@@ -83,7 +83,6 @@ class SettingsViewModel(
             if (account != null) {
                 settingDao.saveSetting(SettingEntity("google_drive_connected", "true", System.currentTimeMillis()))
                 settingDao.saveSetting(SettingEntity("google_drive_email", account, System.currentTimeMillis()))
-
                 if (accessToken != null) {
                     settingDao.saveSetting(SettingEntity("google_drive_access_token", accessToken, System.currentTimeMillis()))
                 }

@@ -12,7 +12,6 @@ import com.rakkibento.pos.utils.ImageUploadWorker
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -48,48 +47,6 @@ class MenuViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList()
         )
-
-    fun deleteMenuItems(ids: List<String>) {
-        viewModelScope.launch {
-            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
-            val now = System.currentTimeMillis()
-            ids.forEach { id ->
-                val item = menuItemDao.getMenuItemByFirebaseId(id)
-                menuItemDao.archiveMenuItem(id)
-                
-                auditLogDao.insertOrUpdate(AuditLogEntity(
-                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
-                    userId = userId,
-                    action = "ARCHIVE_MENU_ITEM",
-                    description = "Archived menu item: ${item?.name ?: id}",
-                    relatedTable = "menu_items",
-                    relatedId = id,
-                    lastUpdated = now
-                ))
-            }
-        }
-    }
-
-    fun activateMenuItems(ids: List<String>) {
-        viewModelScope.launch {
-            val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
-            val now = System.currentTimeMillis()
-            ids.forEach { id ->
-                val item = menuItemDao.getMenuItemByFirebaseId(id)
-                menuItemDao.activateMenuItem(id)
-                
-                auditLogDao.insertOrUpdate(AuditLogEntity(
-                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
-                    userId = userId,
-                    action = "ACTIVATE_MENU_ITEM",
-                    description = "Activated menu item: ${item?.name ?: id}",
-                    relatedTable = "menu_items",
-                    relatedId = id,
-                    lastUpdated = now
-                ))
-            }
-        }
-    }
 
     fun addMenuWithImage(
         context: Context,

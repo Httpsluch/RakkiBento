@@ -57,7 +57,6 @@ fun DashboardScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val isCompact = screenWidth < 900.dp
-        val isLowHeight = maxHeight < 480.dp
         val isMobile = screenWidth < 600.dp
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -96,7 +95,6 @@ fun DashboardScreen(
                             completed = completedCount,
                             totalOrders = totalOrdersCount,
                             isMobile = isMobile,
-                            isLowHeight = isLowHeight,
                             onNavigateToAddOrder = onNavigateToAddOrder
                         )
 
@@ -174,19 +172,18 @@ fun SummaryCardsGrid(
     completed: Int,
     totalOrders: Int,
     isMobile: Boolean,
-    isLowHeight: Boolean,
     onNavigateToAddOrder: () -> Unit
 ) {
     val brandOrange = Color(0xFFFF751F)
     if (isMobile) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, isLowHeight, onClick = onNavigateToAddOrder)
-                SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight)
+                SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, onClick = onNavigateToAddOrder)
+                SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight)
-                SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isLowHeight)
+                SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false)
+                SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false)
             }
         }
     } else {
@@ -194,10 +191,10 @@ fun SummaryCardsGrid(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, isLowHeight, onClick = onNavigateToAddOrder)
-            SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isLowHeight, isPreparing = true)
-            SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isLowHeight, isCompleted = true)
-            SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isLowHeight, isTotalOrders = true)
+            SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, onClick = onNavigateToAddOrder)
+            SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isPreparing = true)
+            SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isCompleted = true)
+            SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isTotalOrders = true)
         }
     }
 }
@@ -212,7 +209,6 @@ fun Sidebar(
     onNavigateToSales: () -> Unit,
     onNavigateToDashboard: () -> Unit,
 ) {
-    val brandOrange = Color(0xFFFF751F)
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -264,7 +260,7 @@ fun CurrentOrdersSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center, )
+                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
                     Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
                     Text("Price", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
                     Text("Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
@@ -413,7 +409,7 @@ fun SummaryCard(
     contentColor: Color,
     modifier: Modifier = Modifier,
     isAdd: Boolean = false,
-    isLowHeight: Boolean,
+
     onClick: (() -> Unit)? = null,
     isPreparing:Boolean = false,
     isCompleted: Boolean = false,

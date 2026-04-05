@@ -182,7 +182,7 @@ class DashboardViewModel(
                     lastSynced = null
                 ))
 
-                // Revert stock if NOT prepared (if prepared, it's considered waste and we don't restore stock)
+                // Revert stock if NOT prepared (if prepared, it's considered waste, and we don't restore stock)
                 if (!hasBeenPrepared) {
                     val saleItems = saleDao.getSaleItemsForSale(saleId)
                     val allRecipes = menuRecipeDao.getAllRecipes().first()

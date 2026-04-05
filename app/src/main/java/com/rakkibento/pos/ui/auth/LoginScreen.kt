@@ -3,8 +3,6 @@ package com.rakkibento.pos.ui.auth
 import android.app.Activity
 import android.content.ContextWrapper
 import android.content.Context
-import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,13 +16,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -209,7 +205,7 @@ fun LoginContent(
 
                     if (loginState is LoginState.Error) {
                         Text(
-                            text = (loginState as LoginState.Error).message,
+                            text = loginState.message,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(bottom = 2.dp, top = 2.dp)

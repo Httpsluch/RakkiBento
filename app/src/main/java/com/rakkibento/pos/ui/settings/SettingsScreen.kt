@@ -1,3 +1,5 @@
+@file:Suppress("SpellCheckingInspection")
+
 package com.rakkibento.pos.ui.settings
 
 import android.util.Log
@@ -165,10 +167,9 @@ fun SettingsScreen(
     }
 
     fun parseGoogleCredential(credential: androidx.credentials.Credential): GoogleIdTokenCredential? {
-        return when {
-            credential is GoogleIdTokenCredential -> credential
-            credential is CustomCredential &&
-                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL -> {
+        return when (credential) {
+            is GoogleIdTokenCredential -> credential
+            is CustomCredential if credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL -> {
                 try {
                     GoogleIdTokenCredential.createFrom(credential.data)
                 } catch (e: GoogleIdTokenParsingException) {
@@ -176,6 +177,7 @@ fun SettingsScreen(
                     null
                 }
             }
+
             else -> {
                 Log.w("SettingsScreen", "Unrecognized credential type: ${credential.type}")
                 null
@@ -208,7 +210,7 @@ fun SettingsScreen(
                 requestDriveAuthorization(googleCredential.id)
                 return
             }
-        } catch (e: NoCredentialException) {
+        } catch (_: NoCredentialException) {
             // No previously known account — fall through to Strategy 2
             Log.d("SettingsScreen", "GetGoogleIdOption: no credential found, falling back to sign-in sheet")
         } catch (e: GetCredentialException) {

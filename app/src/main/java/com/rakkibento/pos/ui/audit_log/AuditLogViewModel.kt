@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.AuditLogDao
 import com.rakkibento.pos.data.local.dao.UserDao
 import com.rakkibento.pos.data.local.entities.AuditLogEntity
-import com.rakkibento.pos.data.local.entities.UserEntity
 import kotlinx.coroutines.flow.*
 import java.util.*
 
@@ -35,7 +34,7 @@ class AuditLogViewModel (
             FilterParams(s,e,c,o)
         }
     ) { logs, users, params ->
-        if (logs.isEmpty()) return@combine emptyList<AuditLogWithUsername>()
+        if (logs.isEmpty()) return@combine emptyList()
 
         val userMap = users.associateBy({ it.firebaseUid }, { it.username })
 
@@ -70,7 +69,7 @@ class AuditLogViewModel (
             }
         }
 
-        if (filteredLogs.isEmpty()) return@combine emptyList<AuditLogWithUsername>()
+        if (filteredLogs.isEmpty()) return@combine emptyList()
 
         if (params.sortOrder == SortOrder.NONE) return@combine filteredLogs.sortedByDescending { it.log.createdAt }
 

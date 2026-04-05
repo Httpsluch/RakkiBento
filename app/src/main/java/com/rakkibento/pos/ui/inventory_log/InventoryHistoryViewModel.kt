@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.InventoryMovementDao
 import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
-import com.rakkibento.pos.ui.audit_log.AuditLogViewModel
 import kotlinx.coroutines.flow.*
 import java.util.*
 
@@ -33,7 +32,7 @@ class InventoryHistoryViewModel(
             FilterParams(s, e, c, o)
         }
     ) { movements, ingredients, params ->
-        if (movements.isEmpty()) return@combine emptyList<MovementWithIngredientName>()
+        if (movements.isEmpty()) return@combine emptyList()
 
         val ingredientMap = ingredients.associateBy({ it.firebaseId }, { it.name })
 

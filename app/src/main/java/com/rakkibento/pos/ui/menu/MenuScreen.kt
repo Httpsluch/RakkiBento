@@ -289,7 +289,7 @@ fun AddMenuDialog(
                             shape = RoundedCornerShape(20.dp),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)
                         ) {
-                            Text("Add Image", color = Color.White, fontSize = 16.sp, fontFamily = InterRegular,)
+                            Text("Add Image", color = Color.White, fontSize = 16.sp, fontFamily = InterRegular)
                         }
                     }
 
@@ -419,7 +419,7 @@ fun AddMenuDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                             shape = RoundedCornerShape(25.dp)
                         ) {
-                            Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold,)
+                            Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold)
                         }
                         Button(
                             onClick = {
@@ -448,14 +448,14 @@ fun AddMenuDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                             shape = RoundedCornerShape(25.dp)
                         ) {
-                            Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold,)
+                            Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold)
                         }
                     }
                 }
 
                 if (errorMsg.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = InterRegular,)
+                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = InterRegular)
                 }
             }
         }

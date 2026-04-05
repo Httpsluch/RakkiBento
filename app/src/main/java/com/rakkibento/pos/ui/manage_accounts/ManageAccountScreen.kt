@@ -987,7 +987,6 @@ fun Sidebar(
     onNavigateToSales: () -> Unit,
     onNavigateToDashboard: () -> Unit,
 ) {
-    val brandOrange = Color(0xFFFF751F)
     Column(
         modifier = modifier
             .fillMaxHeight()

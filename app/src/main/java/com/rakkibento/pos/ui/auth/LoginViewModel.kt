@@ -41,7 +41,7 @@ class LoginViewModel(
                 try {
                     auth.signInWithEmailAndPassword(email, password).await()
                     firebaseSuccess = true
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     // Firebase login failed (wrong password or no internet)
                 }
 

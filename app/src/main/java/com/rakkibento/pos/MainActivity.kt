@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                                         // Trigger sync after login to get latest data for the user
                                         try {
                                             syncManager.syncAll()
-                                        } catch (e: Exception) {
+                                        } catch (_: Exception) {
                                             // Ignore sync errors during offline login
                                         }
                                     }
@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
                                                         // Sync after logout to push session data
                                                         try {
                                                             syncManager.syncAll()
-                                                        } catch (e: Exception) {
+                                                        } catch (_: Exception) {
                                                             // Ignore sync errors during offline logout
                                                         }
                                                         showSettings = false

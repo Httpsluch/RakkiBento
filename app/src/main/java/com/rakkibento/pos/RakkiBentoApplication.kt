@@ -2,7 +2,6 @@ package com.rakkibento.pos
 
 import android.app.Application
 import com.cloudinary.android.MediaManager
-import com.rakkibento.pos.BuildConfig
 
 class RakkiBentoApplication : Application() {
     override fun onCreate() {

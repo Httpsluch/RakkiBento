@@ -9,10 +9,10 @@ import com.cloudinary.android.callback.ErrorInfo
 import com.cloudinary.android.callback.UploadCallback
 import com.rakkibento.pos.data.local.AppDatabase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.collections.get
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 class ImageUploadWorker(
     appContext: Context,
@@ -21,14 +21,14 @@ class ImageUploadWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val firebaseId = inputData.getString("firebase_id") ?: return@withContext Result.failure()
-        val database = AppDatabase.Companion.getDatabase(applicationContext)
+        val database = AppDatabase.getDatabase(applicationContext)
         val menuItem = database.menuItemDao().getMenuItemByFirebaseId(firebaseId)
             ?: return@withContext Result.failure()
 
         val localPath = menuItem.imagePath ?: return@withContext Result.success()
 
         try {
-            val resultUrl = suspendCoroutine<String?> { continuation ->
+            val resultUrl = suspendCancellableCoroutine { continuation ->
                 MediaManager.get().upload(localPath)
                     .option("public_id", "menu_items/$firebaseId")
                     .option("overwrite", true)
