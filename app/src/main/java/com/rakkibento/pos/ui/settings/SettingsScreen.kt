@@ -1,11 +1,7 @@
-@file:Suppress("SpellCheckingInspection")
-
 package com.rakkibento.pos.ui.settings
 
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,12 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,29 +34,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.credentials.ClearCredentialStateRequest
-import androidx.credentials.CredentialManager
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialException
-import androidx.credentials.exceptions.NoCredentialException
-import androidx.credentials.CustomCredential
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.common.api.Scope
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.api.services.drive.DriveScopes
 import com.rakkibento.pos.R
+import com.rakkibento.pos.ui.menu.Sidebar
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeoutOrNull
-
-private const val DRIVE_SERVER_CLIENT_ID = "917460644027-ssvltrjt9afppr2a30n6sciju31qujr2.apps.googleusercontent.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +62,7 @@ fun SettingsScreen(
     val syncState by viewModel.syncState.collectAsState()
     val managerPin by viewModel.managerPin.collectAsState()
     val isDriveConnected by viewModel.isGoogleDriveConnected.collectAsState()
+    val driveConnectionState by viewModel.driveConnectionState.collectAsState()
     
     val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
@@ -96,7 +70,6 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val credentialManager = CredentialManager.create(context)
 
     // Using rememberSaveable to ensure the pending email is preserved if the activity is recreated
     var pendingEmail by rememberSaveable { mutableStateOf<String?>(null) }
@@ -106,146 +79,30 @@ fun SettingsScreen(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            try {
-                val data = result.data ?: run {
-                    Log.e("SettingsScreen", "Authorization result data was null")
-                    Toast.makeText(context, "Authorization failed: empty response.", Toast.LENGTH_LONG).show()
-                    return@rememberLauncherForActivityResult
-                }
-
-                val authorizationResult = Identity.getAuthorizationClient(context)
-                    .getAuthorizationResultFromIntent(data)
-
-                val accessToken = authorizationResult.accessToken
-                Log.d("SettingsScreen", "Drive access token received: ${accessToken?.take(10)}…")
-
-                // Authorization succeeded! Save the connection
-                pendingEmail?.let { email ->
-                    viewModel.onGoogleDriveSignInSuccess(email, accessToken,userId)
-                    Toast.makeText(context, "Google Drive linked successfully as $email!", Toast.LENGTH_SHORT).show()
-                    pendingEmail = null
-                } ?: run {
-                    Log.e("SettingsScreen", "Pending email was null after authorization")
-                    Toast.makeText(context, "Error: Lost track of the account email.", Toast.LENGTH_LONG).show()
-                }
-            } catch (e: ApiException) {
-                Log.e("SettingsScreen", "Authorization failed", e)
-                Toast.makeText(context, "Drive authorization failed: ${e.message}", Toast.LENGTH_LONG).show()
-            }
+            pendingEmail?.let { email ->
+                viewModel.handleAuthorizationResult(context, result.data, email, userId)
+            } ?: Toast.makeText(context, "Error: Lost track of the account email.", Toast.LENGTH_LONG).show()
         } else {
-            Log.d("SettingsScreen", "Authorization cancelled or failed with code: ${result.resultCode}")
             Toast.makeText(context, "Authorization cancelled.", Toast.LENGTH_SHORT).show()
+            viewModel.resetDriveConnectionState()
         }
     }
 
-    suspend fun requestDriveAuthorization(email: String) {
-        val authorizationRequest = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_FILE)))
-            .build()
-
-        val authResult = withTimeoutOrNull(15_000L) {
-            Identity.getAuthorizationClient(context).authorize(authorizationRequest).await()
-        } ?: run {
-            Log.e("SettingsScreen", "Drive authorization timed out")
-            Toast.makeText(context, "Authorization timed out. Please try again.", Toast.LENGTH_LONG).show()
-            pendingEmail = null
-            return
-        }
-
-        if (authResult.hasResolution()) {
-            Log.d("SettingsScreen", "Launching Drive consent screen")
-            authorizationLauncher.launch(
-                IntentSenderRequest.Builder(authResult.pendingIntent!!.intentSender).build()
-            )
-        } else {
-            // Permission was already granted previously
-            val accessToken = authResult.accessToken
-            viewModel.onGoogleDriveSignInSuccess(email, accessToken, userId)
-            Toast.makeText(context, "Connected as $email", Toast.LENGTH_SHORT).show()
-            pendingEmail = null
-        }
-    }
-
-    fun parseGoogleCredential(credential: androidx.credentials.Credential): GoogleIdTokenCredential? {
-        return when (credential) {
-            is GoogleIdTokenCredential -> credential
-            is CustomCredential if credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL -> {
-                try {
-                    GoogleIdTokenCredential.createFrom(credential.data)
-                } catch (e: GoogleIdTokenParsingException) {
-                    Log.e("SettingsScreen", "Failed to parse Google ID token", e)
-                    null
-                }
+    LaunchedEffect(driveConnectionState) {
+        when (val state = driveConnectionState) {
+            is DriveConnectionState.RequiresConsent -> {
+                pendingEmail = state.email
+                authorizationLauncher.launch(state.intentSenderRequest)
             }
-
-            else -> {
-                Log.w("SettingsScreen", "Unrecognized credential type: ${credential.type}")
-                null
+            is DriveConnectionState.Success -> {
+                Toast.makeText(context, "Google Drive connected successfully!", Toast.LENGTH_SHORT).show()
+                viewModel.resetDriveConnectionState()
             }
-        }
-    }
-
-    suspend fun handleGoogleDriveConnection() {
-        if (!viewModel.isNetworkAvailable()) {
-            Toast.makeText(context, "No Internet Connection", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        // 1. Authentication: Pick the Google Account
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(false)
-            .setServerClientId(DRIVE_SERVER_CLIENT_ID)
-            .build()
-
-        try {
-            val result = credentialManager.getCredential(
-                context,
-                GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
-            )
-            val googleCredential = parseGoogleCredential(result.credential)
-
-            if (googleCredential != null) {
-                pendingEmail = googleCredential.id
-                Log.d("SettingsScreen", "[Strategy 1] Authenticated as: ${googleCredential.id}")
-                requestDriveAuthorization(googleCredential.id)
-                return
+            is DriveConnectionState.Error -> {
+                Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
+                viewModel.resetDriveConnectionState()
             }
-        } catch (_: NoCredentialException) {
-            // No previously known account — fall through to Strategy 2
-            Log.d("SettingsScreen", "GetGoogleIdOption: no credential found, falling back to sign-in sheet")
-        } catch (e: GetCredentialException) {
-            Log.e("SettingsScreen", "Credential Manager failed", e)
-            Toast.makeText(context, "Sign in failed: ${e.message}", Toast.LENGTH_LONG).show()
-        } catch (e: ApiException) {
-            Log.e("SettingsScreen", "Google API error [${e.statusCode}]: ${e.message}", e)
-            Toast.makeText(context, "Google error: ${e.message}", Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            Log.e("SettingsScreen", "Unexpected error: ${e.message}", e)
-            Toast.makeText(context, "Unexpected error: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-
-        Log.d("SettingsScreen", "[Strategy 2] Launching GetSignInWithGoogleOption bottom sheet")
-        val signInOption = GetSignInWithGoogleOption.Builder(DRIVE_SERVER_CLIENT_ID).build()
-
-        try {
-            val result = credentialManager.getCredential(
-                context,
-                GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
-            )
-            val googleCredential = parseGoogleCredential(result.credential)
-            if (googleCredential != null) {
-                pendingEmail = googleCredential.id
-                Log.d("SettingsScreen", "[Strategy 2] Authenticated as: ${googleCredential.id}")
-                requestDriveAuthorization(googleCredential.id)
-            } else {
-                Toast.makeText(context, "Could not retrieve Google credentials.", Toast.LENGTH_LONG).show()
-            }
-        } catch (e: GetCredentialException) {
-            Log.e("SettingsScreen", "Sign-in bottom sheet failed: ${e.type} — ${e.message}", e)
-            Toast.makeText(context, "Sign in failed: ${e.message}", Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            Log.e("SettingsScreen", "Unexpected error during Drive connection", e)
-            Toast.makeText(context, "Unexpected error: ${e.message}", Toast.LENGTH_LONG).show()
+            else -> {}
         }
     }
 
@@ -291,368 +148,310 @@ fun SettingsScreen(
         }
     }
 
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+
     Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val screenWidth = maxWidth
             val isCompact = screenWidth < 900.dp
             val isMobile = screenWidth < 600.dp
 
-            Column(modifier = Modifier.fillMaxSize()) {
-                Header(userName = userName)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.White)
-                ) {
-                    if (!isMobile) {
-                        Sidebar(
-                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                            onNavigateToSettings = onNavigateToSettings,
-                            onNavigateToMenu = onNavigateToMenu,
-                            onNavigateToInventory = onNavigateToInventory,
-                            onNavigateToOrders = onNavigateToOrders,
-                            onNavigateToSales = onNavigateToSales,
-                            onNavigateToDashboard = onNavigateToDashboard
-                        )
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = isMobile,
+                drawerContent = {
+                    if (isMobile) {
+                        ModalDrawerSheet(
+                            drawerContainerColor = Color.White,
+                            modifier = Modifier.width(280.dp)
+                        ) {
+                            Sidebar(
+                                modifier = Modifier.fillMaxWidth(),
+                                onNavigateToSettings = {
+                                    onNavigateToSettings()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToDashboard = {
+                                    onNavigateToDashboard()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToInventory = {
+                                    onNavigateToInventory()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToOrders = {
+                                    onNavigateToOrders()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToMenu = {
+                                    onNavigateToMenu()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToSales = {
+                                    onNavigateToSales()
+                                    scope.launch { drawerState.close() }
+                                }
+                            )
+                        }
                     }
+                }
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Header(
+                        userName = userName,
+                        onMenuClick = if (isMobile) {
+                            { scope.launch { drawerState.open() } }
+                        } else null
+                    )
 
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFFf3f4f0))
-                            .padding(horizontal = if (isMobile) 16.dp else 24.dp)
+                            .background(Color.White)
                     ) {
-                        Text(
-                            text = "SETTINGS",
-                            fontSize = 50.sp,
-                            fontFamily = InterBold,
-                            fontWeight = FontWeight.Black,
-                            color = Color.Black,
-                            modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
-                        )
+                        if (!isMobile) {
+                            Sidebar(
+                                modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                                onNavigateToSettings = onNavigateToSettings,
+                                onNavigateToMenu = onNavigateToMenu,
+                                onNavigateToInventory = onNavigateToInventory,
+                                onNavigateToOrders = onNavigateToOrders,
+                                onNavigateToSales = onNavigateToSales,
+                                onNavigateToDashboard = onNavigateToDashboard
+                            )
+                        }
 
-                        Card(
-                            modifier = Modifier.fillMaxSize(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFFf3f4f0))
+                                .padding(horizontal = if (isMobile) 16.dp else 24.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(24.dp)
-                                    .verticalScroll(rememberScrollState())
+                            Text(
+                                text = "SETTINGS",
+                                fontSize = if (isMobile) 32.sp else 50.sp,
+                                fontFamily = InterBold,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
+                            )
+
+                            Card(
+                                modifier = Modifier.fillMaxSize(),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                // Sync Section
-                                Text(
-                                    text = "Cloud Synchronization",
-                                    fontSize = 24.sp,
-                                    fontFamily = InterBold,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Sync your local data with Firebase Firestore to keep multiple devices updated.",
-                                    color = Color.Gray,
-                                    fontFamily = InterRegular,
-                                    fontSize = 18.sp
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
-                                    shape = RoundedCornerShape(12.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(if (isMobile) 16.dp else 24.dp)
+                                        .verticalScroll(rememberScrollState())
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .padding(16.dp)
-                                            .fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                "Manual Sync",
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black,
-                                                fontFamily = InterBold,
-                                                fontSize = 16.sp
-                                            )
-                                            val statusText = when (syncState) {
-                                                is SyncState.Syncing -> "Syncing data..."
-                                                is SyncState.Success -> "Sync complete!"
-                                                is SyncState.NoInternet -> "No internet connection"
-                                                else -> "Last synced: $lastSyncDate"
-                                            }
-                                            val statusColor = when (syncState) {
-                                                is SyncState.Success -> Color(0xFF4CAF50)
-                                                is SyncState.NoInternet -> Color.Red
-                                                else -> Color.Gray
-                                            }
-                                            Text(statusText, fontSize = 14.sp, color = statusColor, fontFamily = InterRegular)
-                                        }
-
-                                        Button(
-                                            onClick = { viewModel.syncNow(userId) },
-                                            enabled = syncState !is SyncState.Syncing,
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = Color(0xFFFF751F)
-                                            ),
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            if (syncState is SyncState.Syncing) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(20.dp),
-                                                    color = Color.White,
-                                                    strokeWidth = 2.dp
-                                                )
-                                            } else {
-                                                Icon(Icons.Default.Sync, contentDescription = null, tint = Color.White)
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text("Sync Now", color = Color.White, fontFamily = InterBold, fontSize = 16.sp)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (userIsAdminOrManager) {
-                                    Spacer(modifier = Modifier.height(32.dp))
-
-                                    // Online Backup Section
+                                    // Sync Section
                                     Text(
-                                        text = "Online Backup",
-                                        fontSize = 24.sp,
+                                        text = "Cloud Synchronization",
+                                        fontSize = if (isMobile) 20.sp else 24.sp,
+                                        fontFamily = InterBold,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.Black,
-                                        fontFamily = InterBold
+                                        color = Color.Black
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "Secure your sales reports by automatically backing them up to Google Drive.",
+                                        text = "Sync your local data with Firebase Firestore to keep multiple devices updated.",
                                         color = Color.Gray,
                                         fontFamily = InterRegular,
-                                        fontSize = 18.sp
+                                        fontSize = if (isMobile) 14.sp else 18.sp
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
 
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = Color(
+                                                0xFFF5F5F5
+                                            )
+                                        ),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(
-                                                        imageVector = if (isDriveConnected) Icons.Default.CloudDone else Icons.Default.CloudOff,
-                                                        contentDescription = null,
-                                                        tint = if (isDriveConnected) Color(0xFF4CAF50) else Color.Gray,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Text(
-                                                        "Google Drive Backup",
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color.Black,
-                                                        fontFamily = InterBold,
-                                                        fontSize = 16.sp
-                                                    )
+                                                Text(
+                                                    "Manual Sync",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black,
+                                                    fontFamily = InterBold,
+                                                    fontSize = if (isMobile) 14.sp else 16.sp
+                                                )
+                                                val statusText = when (syncState) {
+                                                    is SyncState.Syncing -> "Syncing data..."
+                                                    is SyncState.Success -> "Sync complete!"
+                                                    is SyncState.NoInternet -> "No internet connection"
+                                                    else -> "Last synced: $lastSyncDate"
+                                                }
+                                                val statusColor = when (syncState) {
+                                                    is SyncState.Success -> Color(0xFF4CAF50)
+                                                    is SyncState.NoInternet -> Color.Red
+                                                    else -> Color.Gray
                                                 }
                                                 Text(
-                                                    if (isDriveConnected) "Connected" else "Not connected",
-                                                    fontSize = 14.sp,
-                                                    color = Color.Gray,
+                                                    statusText,
+                                                    fontSize = if (isMobile) 12.sp else 14.sp,
+                                                    color = statusColor,
                                                     fontFamily = InterRegular
                                                 )
                                             }
 
                                             Button(
-                                                onClick = {
-                                                    if (isDriveConnected) {
-                                                        scope.launch {
-                                                            credentialManager.clearCredentialState(ClearCredentialStateRequest())
-                                                            viewModel.disconnectGoogleDrive(userId)
-                                                        }
-                                                    } else {
-                                                        scope.launch {
-                                                            handleGoogleDriveConnection()
-                                                        }
+                                                onClick = { viewModel.syncNow(userId) },
+                                                enabled = syncState !is SyncState.Syncing,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFFFF751F)
+                                                ),
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = if (isMobile) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else ButtonDefaults.ContentPadding
+                                            ) {
+                                                if (syncState is SyncState.Syncing) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(if (isMobile) 16.dp else 20.dp),
+                                                        color = Color.White,
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                } else {
+                                                    Icon(Icons.Default.Sync, contentDescription = null, tint = Color.White, modifier = Modifier.size(if (isMobile) 18.dp else 24.dp))
+                                                    if (!isMobile) {
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Text("Sync Now", color = Color.White, fontFamily = InterBold, fontSize = 16.sp)
                                                     }
-                                                },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (isDriveConnected) Color.LightGray else Color(0xFFFF751F)
-                                                ),
-                                                shape = RoundedCornerShape(8.dp)
-                                            ) {
-                                                Text(
-                                                    if (isDriveConnected) "Disconnect" else "Connect Account",
-                                                    color = if (isDriveConnected) Color.Black else Color.White,
-                                                    fontFamily = InterBold,
-                                                    fontSize = 16.sp
-                                                )
+                                                }
                                             }
                                         }
                                     }
 
-                                    Spacer(modifier = Modifier.height(32.dp))
+                                    if (userIsAdminOrManager) {
+                                        Spacer(modifier = Modifier.height(32.dp))
 
-                                    // PIN Section
-                                    Text(
-                                        text = "Security",
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black,
-                                        fontFamily = InterBold
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "Manage your security PIN for sensitive operations like order cancellation.",
-                                        color = Color.Gray,
-                                        fontFamily = InterRegular,
-                                        fontSize = 18.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
+                                        // Online Backup Section
+                                        Text(
+                                            text = "Online Backup",
+                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            fontFamily = InterBold
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Secure your sales reports by automatically backing them up to Google Drive.",
+                                            color = Color.Gray,
+                                            fontFamily = InterRegular,
+                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
 
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = Color(0xFFF5F5F5)
-                                        ),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(16.dp)
-                                                .fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = Color(
+                                                    0xFFF5F5F5
+                                                )
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "Manager PIN",
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.Black,
-                                                    fontFamily = InterBold,
-                                                    fontSize = 16.sp
-                                                )
-                                                Text(
-                                                    if (managerPin == null) "No PIN set up yet." else "A PIN is active for manager functions.",
-                                                    fontSize = 14.sp,
-                                                    color = Color.Gray,
-                                                    fontFamily = InterRegular
-                                                )
-                                            }
-
-                                            Button(
-                                                onClick = { 
-                                                    adminPasswordError = null
-                                                    showPasswordDialog = true 
-                                                },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFFFF751F)
-                                                ),
-                                                shape = RoundedCornerShape(8.dp)
+                                            Row(
+                                                modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text(
-                                                    if (managerPin == null) "Set up PIN" else "Change PIN",
-                                                    color = Color.White,
-                                                    fontSize = 16.sp,
-                                                    fontFamily = InterBold
-                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(
+                                                            imageVector = if (isDriveConnected) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                                                            contentDescription = null,
+                                                            tint = if (isDriveConnected) Color(
+                                                                0xFF4CAF50
+                                                            ) else Color.Gray,
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Text(
+                                                            "Google Drive Backup",
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.Black,
+                                                            fontFamily = InterBold,
+                                                            fontSize = if (isMobile) 14.sp else 16.sp
+                                                        )
+                                                    }
+                                                    Text(
+                                                        if (isDriveConnected) "Connected" else "Not connected",
+                                                        fontSize = if (isMobile) 12.sp else 14.sp,
+                                                        color = Color.Gray,
+                                                        fontFamily = InterRegular
+                                                    )
+                                                }
+
+                                                Button(
+                                                    onClick = {
+                                                        if (driveConnectionState is DriveConnectionState.Loading) return@Button
+                                                        if (isDriveConnected) {
+                                                            viewModel.disconnectGoogleDrive(
+                                                                context,
+                                                                userId
+                                                            )
+                                                        } else {
+                                                            viewModel.startGoogleDriveConnection(
+                                                                context,
+                                                                userId
+                                                            )
+                                                        }
+                                                    },
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = if (isDriveConnected) Color.LightGray else Color(
+                                                            0xFFFF751F
+                                                        )
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    if (driveConnectionState is DriveConnectionState.Loading) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(20.dp),
+                                                            color = Color.White,
+                                                            strokeWidth = 2.dp
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            if (isDriveConnected) "Disconnect" else "Connect Account",
+                                                            color = if (isDriveConnected) Color.Black else Color.White,
+                                                            fontFamily = InterBold,
+                                                            fontSize = if (isMobile) 12.sp else 16.sp
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
-                                    }
 
-                                    Spacer(modifier = Modifier.height(32.dp))
+                                        Spacer(modifier = Modifier.height(32.dp))
 
-                                    Text(
-                                        text = "Account Management",
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black,
-                                        fontFamily = InterBold
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "Create and manage employee accounts, roles, and access permissions.",
-                                        color = Color.Gray,
-                                        fontFamily = InterRegular,
-                                        fontSize = 18.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = Color(0xFFF5F5F5)
-                                        ),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(16.dp)
-                                                .fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "Manage Accounts",
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.Black,
-                                                    fontFamily = InterBold,
-                                                    fontSize = 16.sp
-                                                )
-                                                Text(
-                                                    "View and edit staff information.",
-                                                    fontSize = 14.sp,
-                                                    color = Color.Gray,
-                                                    fontFamily = InterRegular
-                                                )
-                                            }
-
-                                            Button(
-                                                onClick = onNavigateToManageAccounts,
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFFFF751F)
-                                                ),
-                                                shape = RoundedCornerShape(8.dp)
-                                            ) {
-                                                Text(
-                                                    "Manage Accounts",
-                                                    color = Color.White,
-                                                    fontSize = 16.sp,
-                                                    fontFamily = InterBold
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(32.dp))
-
-                                    Text(
-                                        text = "Audit Logs",
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black,
-                                        fontFamily = InterBold
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "Track all system activities, changes, and user actions for security auditing.",
-                                        color = Color.Gray,
-                                        fontFamily = InterRegular,
-                                        fontSize = 18.sp
-                                    )
-
-                                    if (userIsAdmin) {
+                                        // PIN Section
+                                        Text(
+                                            text = "Security",
+                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            fontFamily = InterBold
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Manage your security PIN for sensitive operations like order cancellation.",
+                                            color = Color.Gray,
+                                            fontFamily = InterRegular,
+                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                        )
                                         Spacer(modifier = Modifier.height(16.dp))
 
                                         Card(
@@ -671,31 +470,217 @@ fun SettingsScreen(
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        "System Activity",
+                                                        "Manager PIN",
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color.Black,
                                                         fontFamily = InterBold,
-                                                        fontSize = 16.sp
+                                                        fontSize = if (isMobile) 14.sp else 16.sp
                                                     )
                                                     Text(
-                                                        "Review detailed logs of all operations.",
-                                                        fontSize = 14.sp,
+                                                        if (managerPin == null) "No PIN set up yet." else "A PIN is active for manager functions.",
+                                                        fontSize = if (isMobile) 12.sp else 14.sp,
                                                         color = Color.Gray,
                                                         fontFamily = InterRegular
                                                     )
                                                 }
 
                                                 Button(
-                                                    onClick = onNavigateToAuditLog,
+                                                    onClick = {
+                                                        adminPasswordError = null
+                                                        showPasswordDialog = true
+                                                    },
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = Color(0xFFFF751F)
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = if (isMobile) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else ButtonDefaults.ContentPadding
+                                                ) {
+                                                    Text(
+                                                        if (managerPin == null) "Set up PIN" else "Change PIN",
+                                                        color = Color.White,
+                                                        fontSize = if (isMobile) 12.sp else 16.sp,
+                                                        fontFamily = InterBold
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(32.dp))
+
+                                        Text(
+                                            text = "Account Management",
+                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            fontFamily = InterBold
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Create and manage employee accounts, roles, and access permissions.",
+                                            color = Color.Gray,
+                                            fontFamily = InterRegular,
+                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = Color(0xFFF5F5F5)
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .padding(16.dp)
+                                                    .fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        "Manage Accounts",
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.Black,
+                                                        fontFamily = InterBold,
+                                                        fontSize = if (isMobile) 14.sp else 16.sp
+                                                    )
+                                                    Text(
+                                                        "View and edit staff information.",
+                                                        fontSize = if (isMobile) 12.sp else 14.sp,
+                                                        color = Color.Gray,
+                                                        fontFamily = InterRegular
+                                                    )
+                                                }
+
+                                                Button(
+                                                    onClick = onNavigateToManageAccounts,
                                                     colors = ButtonDefaults.buttonColors(
                                                         containerColor = Color(0xFFFF751F)
                                                     ),
                                                     shape = RoundedCornerShape(8.dp)
                                                 ) {
                                                     Text(
-                                                        "View Log",
+                                                        "Manage Accounts",
                                                         color = Color.White,
-                                                        fontSize = 16.sp,
+                                                        fontSize = if (isMobile) 12.sp else 16.sp,
+                                                        fontFamily = InterBold
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(32.dp))
+
+                                        Text(
+                                            text = "Audit Logs",
+                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            fontFamily = InterBold
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Track all system activities, changes, and user actions for security auditing.",
+                                            color = Color.Gray,
+                                            fontFamily = InterRegular,
+                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                        )
+
+                                        if (userIsAdmin) {
+                                            Spacer(modifier = Modifier.height(16.dp))
+
+                                            Card(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = Color(0xFFF5F5F5)
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .padding(16.dp)
+                                                        .fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            "System Activity",
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.Black,
+                                                            fontFamily = InterBold,
+                                                            fontSize = if (isMobile) 14.sp else 16.sp
+                                                        )
+                                                        Text(
+                                                            "Review detailed logs of all operations.",
+                                                            fontSize = if (isMobile) 12.sp else 14.sp,
+                                                            color = Color.Gray,
+                                                            fontFamily = InterRegular
+                                                        )
+                                                    }
+
+                                                    Button(
+                                                        onClick = onNavigateToAuditLog,
+                                                        colors = ButtonDefaults.buttonColors(
+                                                            containerColor = Color(0xFFFF751F)
+                                                        ),
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    ) {
+                                                        Text(
+                                                            "View Log",
+                                                            color = Color.White,
+                                                            fontSize = if (isMobile) 12.sp else 16.sp,
+                                                            fontFamily = InterBold
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.height(16.dp))
+
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = Color(0xFFF5F5F5)
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .padding(16.dp)
+                                                    .fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        "Inventory History",
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.Black,
+                                                        fontFamily = InterBold,
+                                                        fontSize = if (isMobile) 14.sp else 16.sp
+                                                    )
+                                                    Text(
+                                                        "Track stock changes and movement.",
+                                                        fontSize = if (isMobile) 12.sp else 14.sp,
+                                                        color = Color.Gray,
+                                                        fontFamily = InterRegular
+                                                    )
+                                                }
+
+                                                Button(
+                                                    onClick = onNavigateToInventoryHistory,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = Color(0xFFFF751F)
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Text(
+                                                        "View History",
+                                                        color = Color.White,
+                                                        fontSize = if (isMobile) 12.sp else 16.sp,
                                                         fontFamily = InterBold
                                                     )
                                                 }
@@ -703,130 +688,97 @@ fun SettingsScreen(
                                         }
                                     }
 
-                                    Spacer(modifier = Modifier.height(16.dp))
+                                    if (userIsAdmin) {
+                                        Spacer(modifier = Modifier.height(32.dp))
 
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = Color(0xFFF5F5F5)
-                                        ),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(16.dp)
-                                                .fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        Text(
+                                            text = "Database Management",
+                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            fontFamily = InterBold
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Perform database operations like exporting data local storage.",
+                                            color = Color.Gray,
+                                            fontFamily = InterRegular,
+                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = Color(0xFFF5F5F5)
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "Inventory History",
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.Black,
-                                                    fontFamily = InterBold,
-                                                    fontSize = 16.sp
-                                                )
-                                                Text(
-                                                    "Track stock changes and movement.",
-                                                    fontSize = 14.sp,
-                                                    color = Color.Gray,
-                                                    fontFamily = InterRegular
-                                                )
-                                            }
-
-                                            Button(
-                                                onClick = onNavigateToInventoryHistory,
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFFFF751F)
-                                                ),
-                                                shape = RoundedCornerShape(8.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .padding(16.dp)
+                                                    .fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text(
-                                                    "View History",
-                                                    color = Color.White,
-                                                    fontSize = 16.sp,
-                                                    fontFamily = InterBold
-                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        "Maintenance",
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.Black,
+                                                        fontFamily = InterBold,
+                                                        fontSize = if (isMobile) 14.sp else 16.sp
+                                                    )
+                                                    Text(
+                                                        "Export local database.",
+                                                        fontSize = if (isMobile) 12.sp else 14.sp,
+                                                        color = Color.Gray,
+                                                        fontFamily = InterRegular
+                                                    )
+                                                }
+
+                                                Button(
+                                                    onClick = { viewModel.exportDatabase(userId) },
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = Color(0xFFFF751F)
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Text(
+                                                        "Export",
+                                                        color = Color.White,
+                                                        fontSize = if (isMobile) 12.sp else 16.sp,
+                                                        fontFamily = InterBold
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                }
 
-                                if (userIsAdmin) {
                                     Spacer(modifier = Modifier.height(32.dp))
 
-                                    Text(
-                                        text = "Database Management",
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black,
-                                        fontFamily = InterBold
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "Perform database operations like exporting data local storage.",
-                                        color = Color.Gray,
-                                        fontFamily = InterRegular,
-                                        fontSize = 18.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = Color(0xFFF5F5F5)
+                                    Button(
+                                        onClick = { showLogoutDialog = true },
+                                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFE21A22)
                                         ),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(16.dp)
-                                                .fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "Maintenance",
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.Black,
-                                                    fontFamily = InterBold,
-                                                )
-                                                Text(
-                                                    "Export local database.",
-                                                    fontSize = 14.sp,
-                                                    color = Color.Gray,
-                                                    fontFamily = InterRegular
-                                                )
-                                            }
-
-                                            Button(
-                                                onClick = { viewModel.exportDatabase(userId) },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFFFF751F)
-                                                ),
-                                                shape = RoundedCornerShape(8.dp)
-                                            ) {
-                                                Text("Export", color = Color.White, fontSize = 16.sp, fontFamily = InterBold)
-                                            }
-                                        }
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Logout,
+                                            contentDescription = null,
+                                            tint = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            "Log out",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = if (isMobile) 16.sp else 18.sp,
+                                            color = Color.White,
+                                            fontFamily = InterBold
+                                        )
                                     }
-                                }
-
-                                Spacer(modifier = Modifier.height(32.dp))
-
-                                Button(
-                                    onClick = { showLogoutDialog = true },
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFE21A22)
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = Color.White)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Log out", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White, fontFamily = InterBold)
                                 }
                             }
                         }
@@ -1273,7 +1225,7 @@ fun NavigationItem(
 }
 
 @Composable
-fun Header(userName: String) {
+fun Header(userName: String, onMenuClick: (() -> Unit)? = null) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color.White
@@ -1285,6 +1237,17 @@ fun Header(userName: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (onMenuClick != null) {
+                IconButton(onClick = onMenuClick) {
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "Menu",
+                        tint = Color(0xFFFF751F),
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            }
+
             Text(
                 text = "RAKKI BENTO",
                 fontFamily = FredokaBold,
@@ -1301,13 +1264,15 @@ fun Header(userName: String) {
                 )
             )
 
-            Text(
-                text = userName,
-                fontFamily = DMSansBold,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
-            )
+            if (onMenuClick == null) {
+                Text(
+                    text = userName,
+                    fontFamily = DMSansBold,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 24.sp
+                )
+            }
         }
     }
     HorizontalDivider(

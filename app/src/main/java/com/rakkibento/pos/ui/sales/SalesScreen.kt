@@ -43,6 +43,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.text.DecimalFormat
 import java.math.RoundingMode
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +69,8 @@ fun SalesScreen(
     }
 
     var showDatePicker by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
@@ -150,249 +153,327 @@ fun SalesScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val isMobile = screenWidth < 600.dp
-        val isCompact = screenWidth < 1000.dp
+        val isCompact = screenWidth < 900.dp
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Header(userName = userName)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-            ) {
-                // 1. Sidebar
-                if (!isMobile) {
-                    Sidebar(
-                        modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                        onNavigateToSettings = onNavigateToSettings,
-                        onNavigateToDashboard = onNavigateToDashboard,
-                        onNavigateToInventory = onNavigateToInventory,
-                        onNavigateToMenu = onNavigateToMenu,
-                        onNavigateToOrders = onNavigateToOrders,
-                        onNavigateToSales = onNavigateToSales,
-                    )
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = isMobile,
+            drawerContent = {
+                if (isMobile) {
+                    ModalDrawerSheet(
+                        drawerContainerColor = Color.White,
+                        modifier = Modifier.width(280.dp)
+                    ) {
+                        Sidebar(
+                            modifier = Modifier.fillMaxWidth(),
+                            onNavigateToSettings = { 
+                                onNavigateToSettings()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToDashboard = { 
+                                onNavigateToDashboard()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToInventory = { 
+                                onNavigateToInventory()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToMenu = { 
+                                onNavigateToMenu()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToOrders = { 
+                                onNavigateToOrders()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToSales = { 
+                                onNavigateToSales()
+                                scope.launch { drawerState.close() }
+                            },
+                        )
+                    }
                 }
+            }
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Header(
+                    userName = userName,
+                    onMenuClick = if (isMobile) {
+                        { scope.launch { drawerState.open() } }
+                    } else null
+                )
 
-                // 2. Main Content
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFFf3f4f0))
-                        .padding(horizontal = if (isMobile) 16.dp else 24.dp)
-                        .padding(top = 16.dp)
+                        .background(Color.White)
                 ) {
-                    // Header Row: Title and Buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "SALES",
-                            fontFamily = InterBold,
-                            fontSize = 50.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.Black,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                    // 1. Sidebar
+                    if (!isMobile) {
+                        Sidebar(
+                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            onNavigateToSettings = onNavigateToSettings,
+                            onNavigateToDashboard = onNavigateToDashboard,
+                            onNavigateToInventory = onNavigateToInventory,
+                            onNavigateToMenu = onNavigateToMenu,
+                            onNavigateToOrders = onNavigateToOrders,
+                            onNavigateToSales = onNavigateToSales,
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    if (!isDriveConnected) {
-                                        Toast.makeText(
-                                            context,
-                                            "Connect a Google Drive account in Settings before exporting.",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    } else {
-                                        val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
-                                        WorkManager.getInstance(context).enqueue(request)
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFff751f)),
-                                shape = RoundedCornerShape(20.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.Upload,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                        tint = Color.White
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("EXPORT .PDF", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                }
-                            }
-
-                            Button(
-                                onClick = { },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFec1c24)),
-                                shape = RoundedCornerShape(20.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.Print,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                        tint = Color.White
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("PRINT REPORT", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                }
-                            }
-                        }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                    // 2. Main Content
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFf3f4f0))
+                            .padding(horizontal = if (isMobile) 16.dp else 24.dp)
+                            .padding(top = 16.dp)
                     ) {
-                        // Left Column: Summary Cards
-                        Column(
-                            modifier = Modifier.width(if (isCompact) 180.dp else 250.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        // Header Row: Title and Buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val totalSalesSelected = uiState.selectedSummaryType == SalesSummaryType.TOTAL_SALES
-                            SummaryCard(
-                                title = "Total Sales",
-                                value = formatValue(uiState.totalSalesAmount),
-                                subtext = "*Daily sales",
-                                containerColor = if (totalSalesSelected) Color.White else Color(0xFFFFBD59),
-                                contentColor = if (totalSalesSelected) Color.Black else Color.White,
-                                isSelected = totalSalesSelected,
-                                onClick = { viewModel.selectSummaryType(SalesSummaryType.TOTAL_SALES) }
+                            Text(
+                                text = "SALES",
+                                fontFamily = InterBold,
+                                fontSize = if (isMobile) 32.sp else 50.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                modifier = Modifier.padding(bottom = 8.dp)
                             )
-                            
-                            val totalOrdersSelected = uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS
-                            SummaryCard(
-                                title = "Total Orders",
-                                value = uiState.totalOrdersCount.toString(),
-                                subtext = "*Daily no. of orders",
-                                containerColor = if (totalOrdersSelected) Color.White else Color(0xFFFF751F),
-                                contentColor = if (totalOrdersSelected) Color.Black else Color.White,
-                                isSelected = totalOrdersSelected,
-                                onClick = { viewModel.selectSummaryType(SalesSummaryType.TOTAL_ORDERS) }
-                            )
-                            
-                            val itemsSoldSelected = uiState.selectedSummaryType == SalesSummaryType.ITEMS_SOLD
-                            SummaryCard(
-                                title = "Items Sold",
-                                value = uiState.totalItemsSold.toInt().toString(),
-                                subtext = "*Daily no. of items sold",
-                                containerColor = if (itemsSoldSelected) Color.White else Color(0xFFEC1C24),
-                                contentColor = if (itemsSoldSelected) Color.Black else Color.White,
-                                isSelected = itemsSoldSelected,
-                                onClick = { viewModel.selectSummaryType(SalesSummaryType.ITEMS_SOLD) }
-                            )
-                        }
-
-                        // Right Card: Sales Visualizations
-                        Card(
-                            modifier = Modifier.fillMaxHeight().padding(bottom = 24.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(16.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-                                // Date Selector
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.clickable { showDatePicker = true }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        if (!isDriveConnected) {
+                                            Toast.makeText(
+                                                context,
+                                                "Connect a Google Drive account in Settings before exporting.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
+                                            WorkManager.getInstance(context).enqueue(request)
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFff751f)),
+                                    shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = if (isMobile) 8.dp else 16.dp, vertical = 8.dp)
                                 ) {
-                                    Text(
-                                        uiState.selectedDate.format(DateTimeFormatter.ofPattern("MMMM dd, yyyy")),
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = InterBold,
-                                        color = Color.Black
-                                    )
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black, modifier = Modifier.size(32.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Upload,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(if (isMobile) 18.dp else 24.dp),
+                                            tint = Color.White
+                                        )
+                                        if (!isMobile) {
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("EXPORT .PDF", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        }
+                                    }
                                 }
 
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                if (uiState.selectedSummaryType == SalesSummaryType.ITEMS_SOLD) {
-                                    ItemsSoldVisualization(
-                                        popularItems = uiState.popularItems,
-                                        popularSauces = uiState.popularSauces,
-                                        itemsSoldDetails = uiState.itemsSoldDetails,
-                                        categoryFilter = uiState.categoryFilter,
-                                        availableCategories = uiState.availableCategories,
-                                        onCategoryFilterChange = viewModel::setCategoryFilter
-                                    )
-                                } else {
-                                    // Default Visualizations (Sales/Orders)
-                                    val upperLabel = if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) "Speed of Service" else "Sales by Peak Hours"
-                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                        Surface(
-                                            color = Color(0xFFf3f4f0),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            Text(upperLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 20.sp, fontFamily = DMSansBold, fontWeight = FontWeight.Bold, color = Color.Black)
+                                Button(
+                                    onClick = { },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFec1c24)),
+                                    shape = RoundedCornerShape(20.dp),
+                                    contentPadding = PaddingValues(horizontal = if (isMobile) 8.dp else 16.dp, vertical = 8.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Print,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(if (isMobile) 18.dp else 24.dp),
+                                            tint = Color.White
+                                        )
+                                        if (!isMobile) {
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("PRINT REPORT", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                         }
                                     }
-                                    
-                                    Spacer(modifier = Modifier.height(20.dp))
-                                    
-                                    if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
-                                        LineChart(
-                                            data = uiState.speedOfService,
-                                            modifier = Modifier.fillMaxWidth().height(250.dp)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().let { if (isMobile) it.verticalScroll(rememberScrollState()) else it },
+                            horizontalArrangement = Arrangement.spacedBy(if (isMobile) 8.dp else 18.dp)
+                        ) {
+                            // Left Column: Summary Cards
+                            val summaryWidth = if (isMobile) 140.dp else if (isCompact) 180.dp else 250.dp
+                            Column(
+                                modifier = Modifier.width(summaryWidth),
+                                verticalArrangement = Arrangement.spacedBy(if (isMobile) 8.dp else 12.dp)
+                            ) {
+                                val totalSalesSelected = uiState.selectedSummaryType == SalesSummaryType.TOTAL_SALES
+                                SummaryCard(
+                                    title = "Total Sales",
+                                    value = formatValue(uiState.totalSalesAmount),
+                                    subtext = "*Daily sales",
+                                    containerColor = if (totalSalesSelected) Color.White else Color(0xFFFFBD59),
+                                    contentColor = if (totalSalesSelected) Color.Black else Color.White,
+                                    isSelected = totalSalesSelected,
+                                    onClick = { viewModel.selectSummaryType(SalesSummaryType.TOTAL_SALES) },
+                                    isMobile = isMobile
+                                )
+                                
+                                val totalOrdersSelected = uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS
+                                SummaryCard(
+                                    title = "Total Orders",
+                                    value = uiState.totalOrdersCount.toString(),
+                                    subtext = "*Daily no. of orders",
+                                    containerColor = if (totalOrdersSelected) Color.White else Color(0xFFFF751F),
+                                    contentColor = if (totalOrdersSelected) Color.Black else Color.White,
+                                    isSelected = totalOrdersSelected,
+                                    onClick = { viewModel.selectSummaryType(SalesSummaryType.TOTAL_ORDERS) },
+                                    isMobile = isMobile
+                                )
+                                
+                                val itemsSoldSelected = uiState.selectedSummaryType == SalesSummaryType.ITEMS_SOLD
+                                SummaryCard(
+                                    title = "Items Sold",
+                                    value = uiState.totalItemsSold.toInt().toString(),
+                                    subtext = "*Daily no. of items sold",
+                                    containerColor = if (itemsSoldSelected) Color.White else Color(0xFFEC1C24),
+                                    contentColor = if (itemsSoldSelected) Color.Black else Color.White,
+                                    isSelected = itemsSoldSelected,
+                                    onClick = { viewModel.selectSummaryType(SalesSummaryType.ITEMS_SOLD) },
+                                    isMobile = isMobile
+                                )
+                            }
+
+                            // Right Card: Sales Visualizations
+                            Card(
+                                modifier = Modifier.fillMaxHeight().padding(bottom = 24.dp).weight(1f),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp).let { if (!isMobile) it.verticalScroll(rememberScrollState()) else it }) {
+                                    // Date Selector
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable { showDatePicker = true }
+                                    ) {
+                                        Text(
+                                            uiState.selectedDate.format(DateTimeFormatter.ofPattern("MMMM dd, yyyy")),
+                                            fontSize = if (isMobile) 18.sp else 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = InterBold,
+                                            color = Color.Black
+                                        )
+                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Black, modifier = Modifier.size(if (isMobile) 24.dp else 32.dp))
+                                    }
+
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    if (uiState.selectedSummaryType == SalesSummaryType.ITEMS_SOLD) {
+                                        ItemsSoldVisualization(
+                                            popularItems = uiState.popularItems,
+                                            popularSauces = uiState.popularSauces,
+                                            itemsSoldDetails = uiState.itemsSoldDetails,
+                                            categoryFilter = uiState.categoryFilter,
+                                            availableCategories = uiState.availableCategories,
+                                            onCategoryFilterChange = viewModel::setCategoryFilter,
+                                            isMobile = isMobile
                                         )
                                     } else {
-                                        BarChart(
-                                            data = uiState.hourlySales,
-                                            modifier = Modifier.fillMaxWidth().height(250.dp)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(20.dp))
-                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
-                                    Spacer(modifier = Modifier.height(20.dp))
-
-                                    // Lower Visualization: Donut & Table
-                                    val lowerLabel = if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) "Order Source" else "Payment Method Split"
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        // Donut Chart
-                                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Surface(
-                                                    color = Color(0xFFf3f4f0),
-                                                    shape = RoundedCornerShape(12.dp)
-                                                ) {
-                                                    Text(lowerLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontFamily = DMSansBold, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.height(30.dp))
-                                            
-                                            if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
-                                                OrderSourceDonut(
-                                                    stats = uiState.orderSourceStats,
-                                                    modifier = Modifier.size(240.dp)
-                                                )
-                                            } else {
-                                                PaymentMethodDonut(
-                                                    stats = uiState.paymentMethodStats,
-                                                    modifier = Modifier.size(240.dp)
-                                                )
+                                        // Default Visualizations (Sales/Orders)
+                                        val upperLabel = if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) "Speed of Service" else "Sales by Peak Hours"
+                                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            Surface(
+                                                color = Color(0xFFf3f4f0),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Text(upperLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
+                                        
+                                        Spacer(modifier = Modifier.height(20.dp))
+                                        
+                                        if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
+                                            LineChart(
+                                                data = uiState.speedOfService,
+                                                modifier = Modifier.fillMaxWidth().height(if (isMobile) 180.dp else 250.dp)
+                                            )
+                                        } else {
+                                            BarChart(
+                                                data = uiState.hourlySales,
+                                                modifier = Modifier.fillMaxWidth().height(if (isMobile) 180.dp else 250.dp)
+                                            )
+                                        }
 
-                                        Spacer(modifier = Modifier.width(48.dp))
+                                        Spacer(modifier = Modifier.height(20.dp))
+                                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
+                                        Spacer(modifier = Modifier.height(20.dp))
 
-                                        // Table
-                                        Column(modifier = Modifier.weight(1.5f)) {
-                                            if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
-                                                OrderSourceTable(stats = uiState.orderSourceStats)
-                                            } else {
-                                                PaymentMethodTable(stats = uiState.paymentMethodStats)
+                                        // Lower Visualization: Donut & Table
+                                        val lowerLabel = if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) "Order Source" else "Payment Method Split"
+                                        if (isMobile) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                                                    Surface(
+                                                        color = Color(0xFFf3f4f0),
+                                                        shape = RoundedCornerShape(12.dp)
+                                                    ) {
+                                                        Text(lowerLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontFamily = DMSansBold, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.height(16.dp))
+                                                if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
+                                                    OrderSourceDonut(stats = uiState.orderSourceStats, modifier = Modifier.size(180.dp).align(Alignment.CenterHorizontally))
+                                                    Spacer(modifier = Modifier.height(16.dp))
+                                                    OrderSourceTable(stats = uiState.orderSourceStats, isMobile = true)
+                                                } else {
+                                                    PaymentMethodDonut(stats = uiState.paymentMethodStats, modifier = Modifier.size(180.dp).align(Alignment.CenterHorizontally))
+                                                    Spacer(modifier = Modifier.height(16.dp))
+                                                    PaymentMethodTable(stats = uiState.paymentMethodStats, isMobile = true)
+                                                }
+                                            }
+                                        } else {
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                // Donut Chart
+                                                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Surface(
+                                                            color = Color(0xFFf3f4f0),
+                                                            shape = RoundedCornerShape(12.dp)
+                                                        ) {
+                                                            Text(lowerLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontFamily = DMSansBold, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                        }
+                                                    }
+                                                    Spacer(modifier = Modifier.height(30.dp))
+                                                    
+                                                    if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
+                                                        OrderSourceDonut(
+                                                            stats = uiState.orderSourceStats,
+                                                            modifier = Modifier.size(240.dp)
+                                                        )
+                                                    } else {
+                                                        PaymentMethodDonut(
+                                                            stats = uiState.paymentMethodStats,
+                                                            modifier = Modifier.size(240.dp)
+                                                        )
+                                                    }
+                                                }
+
+                                                Spacer(modifier = Modifier.width(48.dp))
+
+                                                // Table
+                                                Column(modifier = Modifier.weight(1.5f)) {
+                                                    if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
+                                                        OrderSourceTable(stats = uiState.orderSourceStats)
+                                                    } else {
+                                                        PaymentMethodTable(stats = uiState.paymentMethodStats)
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -413,25 +494,45 @@ fun ItemsSoldVisualization(
     itemsSoldDetails: List<ItemSoldDetail>,
     categoryFilter: String?,
     availableCategories: List<String>,
-    onCategoryFilterChange: (String?) -> Unit
+    onCategoryFilterChange: (String?) -> Unit,
+    isMobile: Boolean = false
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
+        if (isMobile) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 HorizontalBarChart(
                     title = "Popular Dishes",
                     labels = popularItems.map { it.name },
                     values = popularItems.map { it.count.toFloat() },
-                    modifier = Modifier.height(250.dp)
+                    modifier = Modifier.height(200.dp),
+                    isMobile = true
                 )
-            }
-            Column(modifier = Modifier.weight(1f)) {
                 HorizontalBarChart(
                     title = "Most Requested Sauces",
                     labels = popularSauces.map { it.name },
                     values = popularSauces.map { it.count.toFloat() },
-                    modifier = Modifier.height(250.dp)
+                    modifier = Modifier.height(200.dp),
+                    isMobile = true
                 )
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    HorizontalBarChart(
+                        title = "Popular Dishes",
+                        labels = popularItems.map { it.name },
+                        values = popularItems.map { it.count.toFloat() },
+                        modifier = Modifier.height(250.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    HorizontalBarChart(
+                        title = "Most Requested Sauces",
+                        labels = popularSauces.map { it.name },
+                        values = popularSauces.map { it.count.toFloat() },
+                        modifier = Modifier.height(250.dp)
+                    )
+                }
             }
         }
         
@@ -441,7 +542,8 @@ fun ItemsSoldVisualization(
             details = itemsSoldDetails,
             categoryFilter = categoryFilter,
             availableCategories = availableCategories,
-            onCategoryFilterChange = onCategoryFilterChange
+            onCategoryFilterChange = onCategoryFilterChange,
+            isMobile = isMobile
         )
     }
 }
@@ -451,19 +553,20 @@ fun HorizontalBarChart(
     title: String,
     labels: List<String>,
     values: List<Float>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isMobile: Boolean = false
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // Chart Body
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
             // Y-axis Labels
             Column(
-                modifier = Modifier.fillMaxHeight().width(100.dp),
+                modifier = Modifier.fillMaxHeight().width(if (isMobile) 80.dp else 100.dp),
                 verticalArrangement = Arrangement.SpaceAround,
                 horizontalAlignment = Alignment.End
             ) {
                 labels.forEach { label ->
-                    Text(label, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Black, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 12.sp)
+                    Text(label, fontFamily = DMSansRegular, fontSize = if (isMobile) 12.sp else 14.sp, color = Color.Black, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 12.sp)
                 }
                 if (labels.isEmpty()) {
                     repeat(5) { Spacer(modifier = Modifier.height(10.dp)) }
@@ -503,7 +606,7 @@ fun HorizontalBarChart(
                 // X-axis Labels
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     listOf(0, 5, 10, 15, 20).forEach { valLabel ->
-                        Text(valLabel.toString(), fontSize = 14.sp, color = Color.Gray)
+                        Text(valLabel.toString(), fontSize = if (isMobile) 12.sp else 14.sp, color = Color.Gray)
                     }
                 }
             }
@@ -515,7 +618,7 @@ fun HorizontalBarChart(
             color = Color(0xFFf3f4f0),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text(title, fontFamily = DMSansBold, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+            Text(title, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontWeight = FontWeight.Bold, color = Color.Black)
         }
     }
 }
@@ -525,17 +628,20 @@ fun ItemsSoldTable(
     details: List<ItemSoldDetail>,
     categoryFilter: String?,
     availableCategories: List<String>,
-    onCategoryFilterChange: (String?) -> Unit
+    onCategoryFilterChange: (String?) -> Unit,
+    isMobile: Boolean = false
 ) {
     var showFilterMenu by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFFBD59), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Item Name", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
-                Text("Category", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
-                Text("Quantity Sold", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
-                Text("Total Revenue", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (isMobile) "Item" else "Item Name", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
+                if (!isMobile) {
+                    Text("Category", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
+                }
+                Text(if (isMobile) "Qty" else "Quantity Sold", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text(if (isMobile) "Revenue" else "Total Revenue", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
                 
                 Box(modifier = Modifier.weight(0.15f)) {
                     Icon(
@@ -584,10 +690,12 @@ fun ItemsSoldTable(
             Box(modifier = Modifier.fillMaxWidth().height(364.dp)) {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(details) { detail ->
-                        Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(detail.itemName, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                            Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
-                            Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                        Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(detail.itemName, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 13.sp else 16.sp)
+                            if (!isMobile) {
+                                Text(detail.category, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp)
+                            }
+                            Text(detail.quantitySold.toString(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 13.sp else 16.sp)
                             // Safe navigation/handling
                             val revenue = detail.totalRevenue
                             val formattedRevenue = if (revenue.isFinite()) {
@@ -595,8 +703,8 @@ fun ItemsSoldTable(
                             } else {
                                 "0"
                             }
-                            Text("₱$formattedRevenue", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Spacer(modifier = Modifier.width(20.dp))
+                            Text("₱$formattedRevenue", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 13.sp else 16.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 20.dp))
                         }
                         HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                     }
@@ -625,7 +733,8 @@ fun SummaryCard(
     containerColor: Color,
     contentColor: Color,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isMobile: Boolean = false
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onClick() },
@@ -634,13 +743,13 @@ fun SummaryCard(
         elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 8.dp else 2.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().height(180.dp),
+            modifier = Modifier.fillMaxWidth().height(if (isMobile) 120.dp else 180.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(title, fontSize = 32.sp, fontFamily = DMSansBold, fontWeight = FontWeight.Bold, color = contentColor)
-            Text(value, fontSize = 72.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, color = contentColor)
-            Text(subtext, fontSize = 14.sp, fontFamily = DMSansBold, fontStyle = FontStyle.Italic, color = contentColor)
+            Text(title, fontSize = if (isMobile) 20.sp else 32.sp, fontFamily = DMSansBold, fontWeight = FontWeight.Bold, color = contentColor)
+            Text(value, fontSize = if (isMobile) 40.sp else 72.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, color = contentColor)
+            Text(subtext, fontSize = if (isMobile) 10.sp else 14.sp, fontFamily = DMSansBold, fontStyle = FontStyle.Italic, color = contentColor)
         }
     }
 }
@@ -686,7 +795,7 @@ fun BarChart(data: List<HourlySales>, modifier: Modifier = Modifier) {
                         hourly.hour > 12 -> "${hourly.hour - 12}:00"
                         else -> "${hourly.hour}:00"
                     }
-                    Text(text = hourText, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
+                    Text(text = hourText, fontFamily = DMSansRegular, fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -748,7 +857,7 @@ fun LineChart(data: List<SpeedOfService>, modifier: Modifier = Modifier) {
                         sos.hour > 12 -> "${sos.hour - 12}:00"
                         else -> "${sos.hour}:00"
                     }
-                    Text(text = hourText, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
+                    Text(text = hourText, fontFamily = DMSansRegular, fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -827,48 +936,48 @@ fun OrderSourceDonut(stats: List<OrderSourceStats>, modifier: Modifier = Modifie
 }
 
 @Composable
-fun PaymentMethodTable(stats: List<PaymentMethodStats>) {
+fun PaymentMethodTable(stats: List<PaymentMethodStats>, isMobile: Boolean = false) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFF751F), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Method", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 18.sp)
-                Text("Transaction Count", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
-                Text("Amount", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.White, fontSize = 18.sp)
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Method", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text(if (isMobile) "Count" else "Transaction Count", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text("Amount", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
         stats.forEach { stat ->
-            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stat.method, fontFamily = DMSansRegular, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
-                Text(stat.count.toString(), fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
-                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.amount)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stat.method, fontFamily = DMSansRegular, modifier = Modifier.weight(1f), color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text(stat.count.toString(), fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.amount)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
         }
-        Row(modifier = Modifier.padding(vertical = 20.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Total", fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
-            Text(stats.sumOf { it.count }.toString(), fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
-            Text("₱${String.format(Locale.getDefault(), "%,.0f", stats.sumOf { it.amount })}", fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = 18.sp)
+        Row(modifier = Modifier.padding(vertical = 20.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Total", fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
+            Text(stats.sumOf { it.count }.toString(), fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
+            Text("₱${String.format(Locale.getDefault(), "%,.0f", stats.sumOf { it.amount })}", fontFamily = DMSansRegular, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
         }
     }
 }
 
 @Composable
-fun OrderSourceTable(stats: List<OrderSourceStats>) {
+fun OrderSourceTable(stats: List<OrderSourceStats>, isMobile: Boolean = false) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface(color = Color(0xFFFF751F), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Source", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = 18.sp)
-                Text("Order Count", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = 18.sp)
-                Text("Avg. Order Value", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.White, fontSize = 18.sp)
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Source", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text("Count", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text("Avg Val", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
         stats.forEach { stat ->
-            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stat.source, fontFamily = DMSansRegular, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 18.sp)
-                Text(stat.count.toString(), fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp)
-                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.avgOrderValue)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stat.source, fontFamily = DMSansRegular, modifier = Modifier.weight(1f), color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text(stat.count.toString(), fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.avgOrderValue)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
         }
@@ -938,7 +1047,10 @@ fun NavigationItem(
 }
 
 @Composable
-fun Header(userName: String) {
+fun Header(
+    userName: String,
+    onMenuClick: (() -> Unit)? = null
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color.White
@@ -950,29 +1062,47 @@ fun Header(userName: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "RAKKI BENTO",
-                fontFamily = FredokaBold,
-                fontWeight = FontWeight.Black,
-                fontSize = 36.sp,
-                style = TextStyle(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFFD6709),
-                            Color(0xFFFF751F),
-                            Color(0xFFFFBD59)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFFF751F),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+                
+                Text(
+                    text = "RAKKI BENTO",
+                    fontFamily = FredokaBold,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 36.sp,
+                    style = TextStyle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFD6709),
+                                Color(0xFFFF751F),
+                                Color(0xFFFFBD59)
+                            )
                         )
                     )
                 )
-            )
+            }
 
-            Text(
-                text = userName,
-                fontFamily = DMSansBold,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
-            )
+            if (onMenuClick == null) {
+                Text(
+                    text = userName,
+                    fontFamily = DMSansBold,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 24.sp
+                )
+            }
         }
     }
     HorizontalDivider(

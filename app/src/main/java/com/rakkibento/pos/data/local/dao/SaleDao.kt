@@ -1,10 +1,27 @@
 package com.rakkibento.pos.data.local.dao
 
 import androidx.room.*
-import com.rakkibento.pos.data.local.entities.SaleEntity
-import com.rakkibento.pos.data.local.entities.SaleItemCustomizationEntity
-import com.rakkibento.pos.data.local.entities.SaleItemEntity
+import com.rakkibento.pos.data.local.entities.*
 import kotlinx.coroutines.flow.Flow
+
+data class SaleWithDetails(
+    @Embedded val sale: SaleEntity,
+    @Relation(
+        entity = SaleItemEntity::class,
+        parentColumn = "sale_id",
+        entityColumn = "sale_id"
+    )
+    val items: List<SaleItemWithCustomizations>
+)
+
+data class SaleItemWithCustomizations(
+    @Embedded val item: SaleItemEntity,
+    @Relation(
+        parentColumn = "sale_item_id",
+        entityColumn = "sale_item_id"
+    )
+    val customizations: List<SaleItemCustomizationEntity>
+)
 
 @Dao
 interface SaleDao {
@@ -13,6 +30,10 @@ interface SaleDao {
 
     @Query("SELECT * FROM sales ORDER BY created_at DESC")
     fun getAllSales(): Flow<List<SaleEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM sales WHERE created_at >= :startOfDay AND fulfillment_status = 'processing' ORDER BY order_number ASC")
+    fun getProcessingSalesWithDetails(startOfDay: Long): Flow<List<SaleWithDetails>>
 
     @Query("SELECT * FROM sales WHERE sale_id = :saleId")
     suspend fun getSaleById(saleId: String): SaleEntity?
@@ -49,4 +70,20 @@ interface SaleDao {
 
     @Query("SELECT SUM(quantity) FROM sale_items si JOIN sales s ON si.sale_id = s.sale_id WHERE s.created_at >= :startOfDay AND s.created_at <= :endOfDay AND LOWER(s.fulfillment_status) = 'completed'")
     fun getTotalItemsSoldForDay(startOfDay: Long, endOfDay: Long): Flow<Double?>
+
+    @Query("""
+        SELECT item_id as itemId, SUM(quantity) as totalQuantity 
+        FROM sale_items si 
+        JOIN sales s ON si.sale_id = s.sale_id 
+        WHERE s.created_at >= :startOfDay AND s.fulfillment_status != 'canceled'
+        GROUP BY item_id 
+        ORDER BY totalQuantity DESC 
+        LIMIT :limit
+    """)
+    fun getPopularItemIds(startOfDay: Long, limit: Int): Flow<List<ItemCount>>
 }
+
+data class ItemCount(
+    val itemId: String,
+    val totalQuantity: Double
+)

@@ -12,21 +12,27 @@ import kotlinx.coroutines.withContext
 
 class GoogleDriveHelper(private val context: android.content.Context) {
 
+    private var driveService: Drive? = null
+    private var lastAccessToken: String? = null
+    private val transport = NetHttpTransport()
+    private val jsonFactory = GsonFactory.getDefaultInstance()
+
+    // Cache the folder ID to avoid repeated lookups
+    private val folderIdCache = mutableMapOf<String, String>()
+
     /**
-     * Builds a Drive service using a raw OAuth2 access token.
-     * This works with the token obtained from Identity.getAuthorizationClient,
-     * unlike GoogleAccountCredential which relies on AccountManager and never
-     * sees the token from the new Credential Manager / Identity API.
+     * Builds or reuses a Drive service using a raw OAuth2 access token.
      */
     private fun getDriveService(accessToken: String): Drive {
+        if (driveService != null && lastAccessToken == accessToken) {
+            return driveService!!
+        }
         val credential = GoogleCredential().setAccessToken(accessToken)
-        return Drive.Builder(
-            NetHttpTransport(),
-            GsonFactory.getDefaultInstance(),
-            credential
-        )
+        driveService = Drive.Builder(transport, jsonFactory, credential)
             .setApplicationName("RakkiBento POS")
             .build()
+        lastAccessToken = accessToken
+        return driveService!!
     }
 
     /**
@@ -42,8 +48,9 @@ class GoogleDriveHelper(private val context: android.content.Context) {
         val service = getDriveService(accessToken)
 
         try {
-            // 1. Find or create folder
-            val folderId = findFolder(service, folderName) ?: createFolder(service, folderName)
+            // 1. Find or create folder with caching
+            val folderId = folderIdCache[folderName] ?: findFolder(service, folderName) ?: createFolder(service, folderName)
+            folderIdCache[folderName] = folderId
 
             // 2. Upload file
             val fileMetadata = File().apply {

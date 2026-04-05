@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +33,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import com.rakkibento.pos.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun DashboardScreen(
@@ -53,92 +56,146 @@ fun DashboardScreen(
     val managerPin by viewModel.managerPin.collectAsState()
     
     var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val isCompact = screenWidth < 900.dp
         val isMobile = screenWidth < 600.dp
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Header(userName = userName)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-            ) {
-                if (!isMobile) {
-                    Sidebar(
-                        modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                        onNavigateToSettings = onNavigateToSettings,
-                        onNavigateToMenu = onNavigateToMenu,
-                        onNavigateToInventory = onNavigateToInventory,
-                        onNavigateToOrders = onNavigateToOrders,
-                        onNavigateToSales = onNavigateToSales,
-                        onNavigateToDashboard = onNavigateToDashboard,
-                    )
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = isMobile,
+            drawerContent = {
+                if (isMobile) {
+                    ModalDrawerSheet(
+                        drawerContainerColor = Color.White,
+                        modifier = Modifier.width(280.dp)
+                    ) {
+                        Sidebar(
+                            modifier = Modifier.fillMaxWidth(),
+                            onNavigateToSettings = { 
+                                onNavigateToSettings()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToMenu = { 
+                                onNavigateToMenu()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToInventory = { 
+                                onNavigateToInventory()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToOrders = { 
+                                onNavigateToOrders()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToSales = { 
+                                onNavigateToSales()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToDashboard = { 
+                                onNavigateToDashboard()
+                                scope.launch { drawerState.close() }
+                            },
+                        )
+                    }
                 }
+            }
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Header(
+                    userName = userName,
+                    onMenuClick = if (isMobile) {
+                        { scope.launch { drawerState.open() } }
+                    } else null
+                )
 
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFFf3f4f0))
-                        .padding(horizontal = if (isMobile) 12.dp else 10.dp, vertical = 10.dp).padding(end = 12.dp)
+                        .background(Color.White)
                 ) {
+                    if (!isMobile) {
+                        Sidebar(
+                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            onNavigateToSettings = onNavigateToSettings,
+                            onNavigateToMenu = onNavigateToMenu,
+                            onNavigateToInventory = onNavigateToInventory,
+                            onNavigateToOrders = onNavigateToOrders,
+                            onNavigateToSales = onNavigateToSales,
+                            onNavigateToDashboard = onNavigateToDashboard,
+                        )
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .background(Color(0xFFf3f4f0))
+                            .padding(10.dp)
                     ) {
-                        SummaryCardsGrid(
-                            preparing = preparingCount,
-                            completed = completedCount,
-                            totalOrders = totalOrdersCount,
-                            isMobile = isMobile,
-                            onNavigateToAddOrder = onNavigateToAddOrder
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        if (isCompact) {
-                            CurrentOrdersSection(
-                                orders = processingOrders,
-                                onOrderClick = { selectedOrder = it },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(350.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            SummaryCardsGrid(
+                                preparing = preparingCount,
+                                completed = completedCount,
+                                totalOrders = totalOrdersCount,
+                                isMobile = isMobile,
+                                onNavigateToAddOrder = onNavigateToAddOrder
                             )
-                            Spacer(modifier = Modifier.height(24.dp))
-                            PopularDishesSection(
-                                popularDishes = popularDishes,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(300.dp)
-                            )
-                            Spacer(modifier = Modifier.height(24.dp))
-                            DateCard()
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(20.dp)
-                            ) {
-                                CurrentOrdersSection(
-                                    orders = processingOrders,
-                                    onOrderClick = { selectedOrder = it },
-                                    modifier = Modifier
-                                        .weight(3f)
-                                        .height(440.dp)
-                                )
 
-                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                    PopularDishesSection(
-                                        popularDishes = popularDishes,
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            if (isCompact) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    CurrentOrdersSection(
+                                        orders = processingOrders,
+                                        onOrderClick = { selectedOrder = it },
+                                        isMobile = isMobile,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(350.dp)
                                     )
-                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                    PopularDishesSection(
+                                        popularDishes = popularDishes,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(300.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(24.dp))
                                     DateCard()
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                                ) {
+                                    CurrentOrdersSection(
+                                        orders = processingOrders,
+                                        onOrderClick = { selectedOrder = it },
+                                        isMobile = isMobile,
+                                        modifier = Modifier
+                                            .weight(3f)
+                                            .height(440.dp)
+                                    )
+
+                                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                        PopularDishesSection(
+                                            popularDishes = popularDishes,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(350.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        DateCard()
+                                    }
                                 }
                             }
                         }
@@ -178,12 +235,12 @@ fun SummaryCardsGrid(
     if (isMobile) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, onClick = onNavigateToAddOrder)
-                SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false)
+                SummaryCard("Add Order", "+", Color.White, brandOrange, Modifier.weight(1f), true, onClick = onNavigateToAddOrder, isMobile = true)
+                SummaryCard("Preparing", preparing.toString(), Color(0xFFFFBD59), Color.White, Modifier.weight(1f), false, isMobile = true)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false)
-                SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false)
+                SummaryCard("Completed", completed.toString(), Color(0xFFFF751F), Color.White, Modifier.weight(1f), false, isMobile = true)
+                SummaryCard("Total Orders", totalOrders.toString(), Color(0xFFE21A22), Color.White, Modifier.weight(1f), false, isMobile = true)
             }
         }
     } else {
@@ -231,10 +288,11 @@ fun Sidebar(
 fun CurrentOrdersSection(
     orders: List<OrderDetails>,
     onOrderClick: (OrderDetails) -> Unit,
+    isMobile: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.padding(start = 12.dp, end = 0.dp),
+        modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -253,24 +311,61 @@ fun CurrentOrdersSection(
                     )
                 }
             } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp, horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Order no.", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
-                    Text("Order", fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
-                    Text("Price", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
-                    Text("Time", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
-                    Text("Status", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
+                if (!isMobile) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp, horizontal = 24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "Order no.",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            color = Color.Black,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            "Order",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(2f),
+                            color = Color.Black,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            "Price",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            color = Color.Black,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            "Time",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            color = Color.Black,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            "Status",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            color = Color.Black,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
                 }
-                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
 
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(orders) { order ->
-                        OrderRow(order) { onOrderClick(order) }
+                        OrderRow(order, isMobile) { onOrderClick(order) }
                         HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 2.dp)
                     }
                 }
@@ -358,7 +453,10 @@ fun NavigationItem(
 }
 
 @Composable
-fun Header(userName: String) {
+fun Header(
+    userName: String,
+    onMenuClick: (() -> Unit)? = null
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color.White
@@ -370,29 +468,47 @@ fun Header(userName: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "RAKKI BENTO",
-                fontFamily = FredokaBold,
-                fontWeight = FontWeight.Black,
-                fontSize = 36.sp,
-                style = TextStyle(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFFD6709),
-                            Color(0xFFFF751F),
-                            Color(0xFFFFBD59)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFFF751F),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+                
+                Text(
+                    text = "RAKKI BENTO",
+                    fontFamily = FredokaBold,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 36.sp,
+                    style = TextStyle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFD6709),
+                                Color(0xFFFF751F),
+                                Color(0xFFFFBD59)
+                            )
                         )
                     )
                 )
-            )
+            }
 
-            Text(
-                text = userName,
-                fontFamily = DMSansBold,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
-            )
+            if (onMenuClick == null) {
+                Text(
+                    text = userName,
+                    fontFamily = DMSansBold,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 24.sp
+                )
+            }
         }
     }
     HorizontalDivider(
@@ -409,14 +525,14 @@ fun SummaryCard(
     contentColor: Color,
     modifier: Modifier = Modifier,
     isAdd: Boolean = false,
-
     onClick: (() -> Unit)? = null,
     isPreparing:Boolean = false,
     isCompleted: Boolean = false,
     isTotalOrders: Boolean = false,
+    isMobile: Boolean = false
 ) {
     val cardModifier = Modifier
-        .height(180.dp)
+        .height( if (isMobile) 160.dp else 180.dp)
         .let { baseModifier ->
             if (onClick != null) {
                 baseModifier.clickable { onClick() }
@@ -434,20 +550,20 @@ fun SummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp).padding(start = if (isAdd) 0.dp else 20.dp),
+                .padding(16.dp).padding(start = if (isAdd) 0.dp else 12.dp),
             horizontalAlignment = if (isAdd) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(text = title, color = contentColor,fontFamily = InterBold, fontWeight = FontWeight.Black, fontSize = 24.sp, textAlign = TextAlign.Start)
+            Text(text = title, color = contentColor,fontFamily = InterBold, fontWeight = FontWeight.Black, fontSize = if (isMobile) 20.sp else 24.sp, textAlign = TextAlign.Start)
             if (isAdd){
                 Icon(
                     painter = painterResource(id = R.drawable.add_icon),
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(100.dp)
+                    modifier = Modifier.size(if (isMobile) 60.dp else 100.dp)
                 )
             } else {
-                Text(text = value, color = contentColor, fontSize = 68.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, textAlign = TextAlign.Start)
+                Text(text = value, color = contentColor, fontSize = if (isMobile) 60.sp else 68.sp, fontFamily = FredokaBold, fontWeight = FontWeight.Black, textAlign = TextAlign.Start)
                 Text(
                     text = if (isPreparing) {
                         "*Updates every new order"
@@ -470,72 +586,140 @@ fun SummaryCard(
 }
 
 @Composable
-fun OrderRow(order: OrderDetails, onClick: () -> Unit) {
+fun OrderRow(order: OrderDetails, isMobile: Boolean, onClick: () -> Unit) {
     val itemsByName = order.items.groupBy { it.menuItem?.name ?: "Unknown" }
     val orderSummary = itemsByName.entries.joinToString("\n") { (name, items) ->
         val totalQty = items.sumOf { it.item.quantity }.toInt()
         "$totalQty $name"
     }
-    val dateFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+    val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+    val dateTimeFormat = SimpleDateFormat("MMM dd, yyyy h:mm a", Locale.getDefault())
     val isPaid = order.sale.status.lowercase() == "paid"
+    val statusText = if (isPaid) "Paid" else "Unpaid"
+    val statusColor = if (isPaid) Color(0xFF4CAF50) else Color(0xFFE53935)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 12.dp, horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "#${order.sale.orderNumber.toString().padStart(2, '0')}",
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-            color = Color.Black,
-            fontFamily = DMSansBold,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = orderSummary,
-            modifier = Modifier.weight(2f),
-            color = Color.Black,
-            fontSize = 16.sp,
-            fontFamily = DMSansRegular,
-            lineHeight = 16.sp,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = "₱${order.sale.totalAmount.toInt()}",
-            modifier = Modifier.weight(1f),
-            color = Color.Black,
-            fontFamily = DMSansRegular,
-            textAlign = TextAlign.Center,
-            fontSize = 16.sp
-        )
-        Text(
-            text = dateFormat.format(Date(order.sale.createdAt)),
-            modifier = Modifier.weight(1f),
-            color = Color.Black,
-            fontFamily = DMSansRegular,
-            textAlign = TextAlign.Center,
-            fontSize = 16.sp
-        )
-
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Surface(
-                color = if (isPaid) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.width(80.dp)
+    if (isMobile) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .padding(vertical = 12.dp, horizontal = 4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isPaid) "Paid" else "Unpaid",
-                    color = if (isPaid) Color(0xFF4CAF50) else Color(0xFFE53935),
-                    textAlign = TextAlign.Center,
-                    fontFamily = InterRegular,
-                    fontSize = 14.sp,
+                    text = "#${order.sale.orderNumber.toString().padStart(2, '0')}",
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    fontFamily = InterRegular,
+                    fontSize = 16.sp,
+                    color = Color.Black
                 )
+                Surface(
+                    color = statusColor.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        text = statusText,
+                        color = statusColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        fontSize = 12.sp,
+                        fontFamily = InterRegular,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = orderSummary,
+                color = Color.DarkGray,
+                fontFamily = InterRegular,
+                fontSize = 15.sp,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = dateTimeFormat.format(Date(order.sale.createdAt)),
+                    fontSize = 12.sp,
+                    color = Color.Gray,
+                    fontFamily = InterRegular
+                )
+                Text(
+                    text = "₱${String.format(Locale.getDefault(), "%.2f", order.sale.totalAmount)}",
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = InterRegular,
+                    fontSize = 18.sp,
+                    color = Color(0xFFFF751F)
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .padding(vertical = 12.dp, horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "#${order.sale.orderNumber.toString().padStart(2, '0')}",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+                color = Color.Black,
+                fontFamily = DMSansBold,
+                fontSize = 16.sp,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = orderSummary,
+                modifier = Modifier.weight(2f),
+                color = Color.Black,
+                fontSize = 16.sp,
+                fontFamily = DMSansRegular,
+                lineHeight = 16.sp,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "₱${order.sale.totalAmount.toInt()}",
+                modifier = Modifier.weight(1f),
+                color = Color.Black,
+                fontFamily = DMSansRegular,
+                textAlign = TextAlign.Center,
+                fontSize = 16.sp
+            )
+            Text(
+                text = timeFormat.format(Date(order.sale.createdAt)),
+                modifier = Modifier.weight(1f),
+                color = Color.Black,
+                fontFamily = DMSansRegular,
+                textAlign = TextAlign.Center,
+                fontSize = 16.sp
+            )
+
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Surface(
+                    color = if (isPaid) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.width(80.dp)
+                ) {
+                    Text(
+                        text = if (isPaid) "Paid" else "Unpaid",
+                        color = if (isPaid) Color(0xFF4CAF50) else Color(0xFFE53935),
+                        textAlign = TextAlign.Center,
+                        fontFamily = InterRegular,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
             }
         }
     }

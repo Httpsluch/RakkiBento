@@ -28,6 +28,7 @@ import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -49,161 +50,215 @@ fun InventoryScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var selectedIngredientToUpdate by remember { mutableStateOf<IngredientEntity?>(null) }
+    
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val isMobile = screenWidth < 600.dp
         val isCompact = screenWidth < 900.dp
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Header(userName = userName)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-            ) {
-                // 1. Sidebar
-                if (!isMobile) {
-                    Sidebar(
-                        modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                        onNavigateToSettings = onNavigateToSettings,
-                        onNavigateToDashboard = onNavigateToDashboard,
-                        onNavigateToMenu = onNavigateToMenu,
-                        onNavigateToInventory = onNavigateToInventory,
-                        onNavigateToOrders = onNavigateToOrders,
-                        onNavigateToSales = onNavigateToSales,
-                    )
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = isMobile,
+            drawerContent = {
+                if (isMobile) {
+                    ModalDrawerSheet(
+                        drawerContainerColor = Color.White,
+                        modifier = Modifier.width(280.dp)
+                    ) {
+                        Sidebar(
+                            modifier = Modifier.fillMaxWidth(),
+                            onNavigateToSettings = { 
+                                onNavigateToSettings()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToDashboard = { 
+                                onNavigateToDashboard()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToInventory = { 
+                                onNavigateToInventory()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToMenu = { 
+                                onNavigateToMenu()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToOrders = { 
+                                onNavigateToOrders()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToSales = { 
+                                onNavigateToSales()
+                                scope.launch { drawerState.close() }
+                            },
+                        )
+                    }
                 }
+            }
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Header(
+                    userName = userName,
+                    onMenuClick = if (isMobile) {
+                        { scope.launch { drawerState.open() } }
+                    } else null
+                )
 
-                // 2. Main Content
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFFf3f4f0))
-                        .padding(horizontal = if (isMobile) 16.dp else 24.dp).padding(top = 12.dp)
+                        .background(Color.White)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "INVENTORY",
-                            fontFamily = InterBold,
-                            fontSize = 50.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.Black
+                    // 1. Sidebar
+                    if (!isMobile) {
+                        Sidebar(
+                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            onNavigateToSettings = onNavigateToSettings,
+                            onNavigateToDashboard = onNavigateToDashboard,
+                            onNavigateToMenu = onNavigateToMenu,
+                            onNavigateToInventory = onNavigateToInventory,
+                            onNavigateToOrders = onNavigateToOrders,
+                            onNavigateToSales = onNavigateToSales,
                         )
+                    }
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (userIsAdminOrManager) {
+                    // 2. Main Content
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFf3f4f0))
+                            .padding(horizontal = if (isMobile) 16.dp else 24.dp).padding(top = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "INVENTORY",
+                                fontFamily = InterBold,
+                                fontSize = if (isMobile) 32.sp else 50.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black
+                            )
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (userIsAdminOrManager) {
+                                    Button(
+                                        onClick = { showAddDialog = true },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                        shape = RoundedCornerShape(20.dp),
+                                        contentPadding = PaddingValues(horizontal = if (isMobile) 8.dp else 16.dp, vertical = 8.dp)
+                                    ){
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                Icons.Default.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(if (isMobile) 18.dp else 24.dp),
+                                                tint = Color.White
+                                            )
+                                            if (!isMobile) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Add", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 8.dp))
+
                                 Button(
-                                    onClick = { showAddDialog = true },
+                                    onClick = { showRestockDialog = true },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
                                     shape = RoundedCornerShape(20.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                                ){
+                                    contentPadding = PaddingValues(horizontal = if (isMobile) 8.dp else 16.dp, vertical = 8.dp)
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             Icons.Default.Add,
                                             contentDescription = null,
-                                            modifier = Modifier.size(24.dp),
-                                            tint = Color.White
+                                            modifier = Modifier.size(if (isMobile) 18.dp else 24.dp),
+                                            tint = Color.White,
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Add", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 8.dp))
+                                        Text(if (isMobile) "RESTOCK" else "RESTOCK", fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     }
                                 }
                             }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Button(
-                                onClick = { showRestockDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
-                                shape = RoundedCornerShape(20.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                        tint = Color.White,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("RESTOCK", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                }
-                            }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(24.dp))
 
-                    // Inventory Table
-                    Card(
-                        modifier = Modifier.fillMaxSize(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            // Table Header
-                            Surface(
-                                color = Color(0xFFf3f4f0),
-                                shape = RoundedCornerShape(24.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(
-                                        vertical = 12.dp,
-                                        horizontal = 24.dp
-                                    ),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                        // Inventory Table
+                        Card(
+                            modifier = Modifier.fillMaxSize(),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                // Table Header
+                                Surface(
+                                    color = Color(0xFFf3f4f0),
+                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        "Name",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Start),
-                                        color = Color.Black,
-                                        fontFamily = InterBold,
-                                        fontSize = 20.sp
-                                    )
-                                    Text(
-                                        "Quantity",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                                        color = Color.Black,
-                                        fontFamily = InterBold,
-                                        fontSize = 20.sp
-                                    )
-                                    Text(
-                                        "Modified",
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.weight(1f),
-                                        style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.End),
-                                        color = Color.Black,
-                                        fontFamily = InterBold,
-                                        fontSize = 20.sp
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            vertical = 12.dp,
+                                            horizontal = if (isMobile) 12.dp else 24.dp
+                                        ),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            "Name",
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1.5f),
+                                            style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Start),
+                                            color = Color.Black,
+                                            fontFamily = InterBold,
+                                            fontSize = if (isMobile) 16.sp else 20.sp
+                                        )
+                                        Text(
+                                            "Qty",
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1f),
+                                            style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                            color = Color.Black,
+                                            fontFamily = InterBold,
+                                            fontSize = if (isMobile) 16.sp else 20.sp
+                                        )
+                                        if (!isMobile) {
+                                            Text(
+                                                "Modified",
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1.5f),
+                                                style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.End),
+                                                color = Color.Black,
+                                                fontFamily = InterBold,
+                                                fontSize = 20.sp
+                                            )
+                                        }
+                                    }
                                 }
-                            }
 
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                items(ingredients) { ingredient ->
-                                    InventoryRow(
-                                        ingredient = ingredient,
-                                        onClick = if (userIsAdminOrManager) {
-                                            {
-                                                selectedIngredientToUpdate = ingredient
-                                                showUpdateDialog = true
-                                            }
-                                        } else null
-                                    )
-                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    items(ingredients) { ingredient ->
+                                        InventoryRow(
+                                            ingredient = ingredient,
+                                            isMobile = isMobile,
+                                            onClick = if (userIsAdminOrManager) {
+                                                {
+                                                    selectedIngredientToUpdate = ingredient
+                                                    showUpdateDialog = true
+                                                }
+                                            } else null
+                                        )
+                                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                    }
                                 }
                             }
                         }
@@ -258,6 +313,7 @@ fun InventoryScreen(
 @Composable
 fun InventoryRow(
     ingredient: IngredientEntity,
+    isMobile: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val sdf = SimpleDateFormat("MM/dd/yyyy h:mm a", Locale.getDefault())
@@ -272,29 +328,31 @@ fun InventoryRow(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .background(if (isInactive) Color.LightGray.copy(alpha = 0.1f) else Color.Transparent)
-            .padding(vertical = 16.dp, horizontal = 24.dp),
+            .padding(vertical = 16.dp, horizontal = if (isMobile) 12.dp else 24.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.weight(1.5f), verticalAlignment = Alignment.CenterVertically) {
             if (ingredient.isActive == 1 && (isLowStock || isNoStock)) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 8.dp))
                 Icon(
                     painter = painterResource(id = R.drawable.warning_icon),
                     contentDescription = null,
                     tint = if (isNoStock) Color.Red else Color(0xFFffbd59),
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(if (isMobile) 16.dp else 20.dp)
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(if (isMobile) 4.dp else 8.dp))
             Text(
                 ingredient.name,
                 color = if (isInactive) Color.Gray else Color.Black,
                 style = if (isInactive) TextStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else TextStyle.Default,
                 fontFamily = DMSansRegular,
-                fontSize = 20.sp
+                fontSize = if (isMobile) 16.sp else 20.sp,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
-            if (isInactive) {
+            if (isInactive && !isMobile) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("(Hidden)", color = Color.Gray, fontSize = 16.sp, fontFamily = DMSansRegular)
             }
@@ -305,16 +363,18 @@ fun InventoryRow(
             style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             color = if (isInactive) Color.Gray else if (isNoStock) Color.Red else if (isLowStock) Color(0xFFffbd59) else Color.Black,
             fontFamily = DMSansRegular,
-            fontSize = 20.sp
+            fontSize = if (isMobile) 16.sp else 20.sp
         )
-        Text(
-            modifiedDate, 
-            modifier = Modifier.weight(1f), 
-            style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.End),
-            color = Color.Black,
-            fontFamily = DMSansRegular,
-            fontSize = 20.sp
-        )
+        if (!isMobile) {
+            Text(
+                modifiedDate, 
+                modifier = Modifier.weight(1.5f), 
+                style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.End),
+                color = Color.Black,
+                fontFamily = DMSansRegular,
+                fontSize = 20.sp
+            )
+        }
     }
 }
 
@@ -458,6 +518,7 @@ fun AddIngredientDialog(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
+            @Suppress("UNUSED_EXPRESSION")
             Column(modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState())) {
                 Text("Add New Ingredient", fontWeight = FontWeight.Black, fontSize = 24.sp, color = Color.Black, fontFamily = InterBold)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -836,7 +897,10 @@ fun NavigationItem(
 }
 
 @Composable
-fun Header(userName: String) {
+fun Header(
+    userName: String,
+    onMenuClick: (() -> Unit)? = null
+) {
     Surface(
         modifier = Modifier
             .fillMaxWidth(),
@@ -849,29 +913,47 @@ fun Header(userName: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "RAKKI BENTO",
-                fontFamily = FredokaBold,
-                fontWeight = FontWeight.Black,
-                fontSize = 36.sp,
-                style = TextStyle(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFFD6709),
-                            Color(0xFFFF751F),
-                            Color(0xFFFFBD59)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFFF751F),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+                
+                Text(
+                    text = "RAKKI BENTO",
+                    fontFamily = FredokaBold,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 36.sp,
+                    style = TextStyle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFD6709),
+                                Color(0xFFFF751F),
+                                Color(0xFFFFBD59)
+                            )
                         )
                     )
                 )
-            )
+            }
 
-            Text(
-                text = userName,
-                fontFamily = DMSansBold,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
-            )
+            if (onMenuClick == null) {
+                Text(
+                    text = userName,
+                    fontFamily = DMSansBold,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 24.sp
+                )
+            }
         }
     }
     HorizontalDivider(

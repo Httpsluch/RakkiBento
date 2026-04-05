@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.TimeUnit
@@ -54,6 +55,8 @@ fun InventoryHistoryScreen(
 
     var showDatePicker by remember { mutableStateOf(false) }
     val localStartDate = remember { mutableStateOf<Long?>(null) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
     val capturedStart = localStartDate.value
     val selectableDates = remember(capturedStart) {
@@ -189,190 +192,244 @@ fun InventoryHistoryScreen(
             val isMobileDevice = maxWidth < 600.dp
             val isCompact = maxWidth < 900.dp
 
-            Column(modifier = Modifier.fillMaxSize()) {
-                Header(userName = userName)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.White)
-                ) {
-                    if (!isMobileDevice) {
-                        Sidebar(
-                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                            onNavigateToSettings = onNavigateToSettings,
-                            onNavigateToMenu = onNavigateToMenu,
-                            onNavigateToInventory = onNavigateToInventory,
-                            onNavigateToOrders = onNavigateToOrders,
-                            onNavigateToSales = onNavigateToSales,
-                            onNavigateToDashboard = onNavigateToDashboard,
-                        )
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = isMobileDevice,
+                drawerContent = {
+                    if (isMobileDevice) {
+                        ModalDrawerSheet(
+                            drawerContainerColor = Color.White,
+                            modifier = Modifier.width(280.dp)
+                        ) {
+                            Sidebar(
+                                modifier = Modifier.fillMaxWidth(),
+                                onNavigateToSettings = { 
+                                    onNavigateToSettings()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToDashboard = { 
+                                    onNavigateToDashboard()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToInventory = { 
+                                    onNavigateToInventory()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToMenu = { 
+                                    onNavigateToMenu()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToOrders = { 
+                                    onNavigateToOrders()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToSales = { 
+                                    onNavigateToSales()
+                                    scope.launch { drawerState.close() }
+                                },
+                            )
+                        }
                     }
+                }
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Header(
+                        userName = userName,
+                        onMenuClick = if (isMobileDevice) {
+                            { scope.launch { drawerState.open() } }
+                        } else null
+                    )
 
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFFf3f4f0))
-                            .padding(horizontal = if (isMobileDevice) 16.dp else 24.dp)
+                            .background(Color.White)
                     ) {
-                        Text(
-                            text = "SETTINGS",
-                            fontSize = 50.sp,
-                            fontFamily = InterBold,
-                            fontWeight = FontWeight.Black,
-                            color = Color.Black,
-                            modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
-                        )
+                        if (!isMobileDevice) {
+                            Sidebar(
+                                modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                                onNavigateToSettings = onNavigateToSettings,
+                                onNavigateToMenu = onNavigateToMenu,
+                                onNavigateToInventory = onNavigateToInventory,
+                                onNavigateToOrders = onNavigateToOrders,
+                                onNavigateToSales = onNavigateToSales,
+                                onNavigateToDashboard = onNavigateToDashboard,
+                            )
+                        }
 
-                        Card(
-                            modifier = Modifier.fillMaxSize(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFFf3f4f0))
+                                .padding(horizontal = if (isMobileDevice) 16.dp else 24.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(24.dp)
+                            Text(
+                                text = "SETTINGS",
+                                fontSize = if (isMobileDevice) 32.sp else 50.sp,
+                                fontFamily = InterBold,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
+                            )
+
+                            Card(
+                                modifier = Modifier.fillMaxSize(),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(if (isMobileDevice) 16.dp else 24.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = onBack) {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = "Back",
-                                                tint = Color.Black,
-                                                modifier = Modifier.size(32.dp),
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = onBack) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                                    contentDescription = "Back",
+                                                    tint = Color.Black,
+                                                    modifier = Modifier.size(if (isMobileDevice) 24.dp else 32.dp),
+                                                )
+                                            }
+                                            Text(
+                                                text = if (isMobileDevice) "HISTORY" else "INVENTORY HISTORY",
+                                                fontSize = if (isMobileDevice) 24.sp else 32.sp,
+                                                fontFamily = InterBold,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black
                                             )
                                         }
-                                        Text(
-                                            text = "INVENTORY HISTORY",
-                                            fontSize = 32.sp,
-                                            fontFamily = InterBold,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.Black
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .clickable { showDatePicker = true }
+                                                .border(2.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp)),
+                                            color = Color(0xFFF5F5F5),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.DateRange,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFFFF751F),
+                                                    modifier = Modifier.size(if (isMobileDevice) 20.dp else 24.dp)
+                                                )
+                                                if (!isMobileDevice) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+                                                    val dateText = if (startDate != null && endDate != null) {
+                                                        "${df.format(Date(startDate!!))} - ${df.format(Date(endDate!!))}"
+                                                    } else {
+                                                        "Select Date Range"
+                                                    }
+                                                    Text(
+                                                        text = dateText,
+                                                        color = Color.Black,
+                                                        fontSize = 18.sp,
+                                                        fontFamily = InterBold,
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                    if (startDate != null) {
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Icon(
+                                                            Icons.Default.Close,
+                                                            contentDescription = "Clear",
+                                                            tint = Color.Gray,
+                                                            modifier = Modifier.size(20.dp).clickable {
+                                                                viewModel.onDateRangeSelected(null, null)
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(24.dp))
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
+                                            .padding(vertical = 12.dp, horizontal = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        SortableHistoryHeader(
+                                            label = "ITEM",
+                                            column = InventoryHistoryViewModel.InventoryColumn.ITEM,
+                                            currentSort = sortColumn,
+                                            sortOrder = sortOrder,
+                                            onSortChange = viewModel::onSortChange,
+                                            modifier = Modifier.weight(1.5f),
+                                            isMobile = isMobileDevice
+                                        )
+                                        SortableHistoryHeader(
+                                            label = "TYPE",
+                                            column = InventoryHistoryViewModel.InventoryColumn.TYPE,
+                                            currentSort = sortColumn,
+                                            sortOrder = sortOrder,
+                                            onSortChange = viewModel::onSortChange,
+                                            modifier = Modifier.weight(1f),
+                                            isMobile = isMobileDevice
+                                        )
+                                        SortableHistoryHeader(
+                                            label = "QTY",
+                                            column = InventoryHistoryViewModel.InventoryColumn.QTY,
+                                            currentSort = sortColumn,
+                                            sortOrder = sortOrder,
+                                            onSortChange = viewModel::onSortChange,
+                                            modifier = Modifier.weight(0.8f),
+                                            isMobile = isMobileDevice
+                                        )
+                                        if (!isMobileDevice) {
+                                            SortableHistoryHeader(
+                                                label = "REASON",
+                                                column = InventoryHistoryViewModel.InventoryColumn.REASON,
+                                                currentSort = sortColumn,
+                                                sortOrder = sortOrder,
+                                                onSortChange = viewModel::onSortChange,
+                                                modifier = Modifier.weight(1.5f)
+                                            )
+                                        }
+                                        SortableHistoryHeader(
+                                            label = "DATE",
+                                            column = InventoryHistoryViewModel.InventoryColumn.DATE,
+                                            currentSort = sortColumn,
+                                            sortOrder = sortOrder,
+                                            onSortChange = viewModel::onSortChange,
+                                            modifier = Modifier.weight(1f),
+                                            isMobile = isMobileDevice
                                         )
                                     }
 
-                                    Surface(
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    Column(
                                         modifier = Modifier
-                                            .clickable { showDatePicker = true }
-                                            .border(2.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp)),
-                                        color = Color(0xFFF5F5F5),
-                                        shape = RoundedCornerShape(8.dp)
+                                            .fillMaxWidth()
+                                            .verticalScroll(rememberScrollState())
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                Icons.Default.DateRange,
-                                                contentDescription = null,
-                                                tint = Color(0xFFFF751F),
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-                                            val dateText = if (startDate != null && endDate != null) {
-                                                "${df.format(Date(startDate!!))} - ${df.format(Date(endDate!!))}"
-                                            } else {
-                                                "Select Date Range"
+                                        if (history.isEmpty()) {
+                                            Box(
+                                                modifier = Modifier.fillMaxWidth().padding(48.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("No movement history found.", color = Color.Gray, fontSize = 18.sp, fontFamily = DMSansRegular)
                                             }
-                                            Text(
-                                                text = dateText,
-                                                color = Color.Black,
-                                                fontSize = 18.sp,
-                                                fontFamily = InterBold,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            if (startDate != null) {
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Icon(
-                                                    Icons.Default.Close,
-                                                    contentDescription = "Clear",
-                                                    tint = Color.Gray,
-                                                    modifier = Modifier.size(20.dp).clickable {
-                                                        viewModel.onDateRangeSelected(null, null)
-                                                    }
-                                                )
+                                        } else {
+                                            history.forEach { item ->
+                                                InventoryHistoryItem(item = item, isMobile = isMobileDevice)
+                                                HorizontalDivider(color = Color.LightGray, thickness = 0.5.dp)
                                             }
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(24.dp))
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
-                                        .padding(vertical = 12.dp, horizontal = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    SortableHistoryHeader(
-                                        label = "ITEM",
-                                        column = InventoryHistoryViewModel.InventoryColumn.ITEM,
-                                        currentSort = sortColumn,
-                                        sortOrder = sortOrder,
-                                        onSortChange = viewModel::onSortChange,
-                                        modifier = Modifier.weight(1.5f)
-                                    )
-                                    SortableHistoryHeader(
-                                        label = "TYPE",
-                                        column = InventoryHistoryViewModel.InventoryColumn.TYPE,
-                                        currentSort = sortColumn,
-                                        sortOrder = sortOrder,
-                                        onSortChange = viewModel::onSortChange,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    SortableHistoryHeader(
-                                        label = "QTY",
-                                        column = InventoryHistoryViewModel.InventoryColumn.QTY,
-                                        currentSort = sortColumn,
-                                        sortOrder = sortOrder,
-                                        onSortChange = viewModel::onSortChange,
-                                        modifier = Modifier.weight(0.8f)
-                                    )
-                                    SortableHistoryHeader(
-                                        label = "REASON",
-                                        column = InventoryHistoryViewModel.InventoryColumn.REASON,
-                                        currentSort = sortColumn,
-                                        sortOrder = sortOrder,
-                                        onSortChange = viewModel::onSortChange,
-                                        modifier = Modifier.weight(1.5f)
-                                    )
-                                    SortableHistoryHeader(
-                                        label = "DATE",
-                                        column = InventoryHistoryViewModel.InventoryColumn.DATE,
-                                        currentSort = sortColumn,
-                                        sortOrder = sortOrder,
-                                        onSortChange = viewModel::onSortChange,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                ) {
-                                    if (history.isEmpty()) {
-                                        Box(
-                                            modifier = Modifier.fillMaxWidth().padding(48.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("No movement history found.", color = Color.Gray, fontSize = 18.sp, fontFamily = DMSansRegular)
-                                        }
-                                    } else {
-                                        history.forEach { item ->
-                                            InventoryHistoryItem(item = item)
-                                            HorizontalDivider(color = Color.LightGray, thickness = 0.5.dp)
                                         }
                                     }
                                 }
@@ -392,7 +449,8 @@ fun SortableHistoryHeader(
     currentSort: InventoryHistoryViewModel.InventoryColumn,
     sortOrder: InventoryHistoryViewModel.SortOrder,
     onSortChange: (InventoryHistoryViewModel.InventoryColumn) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isMobile: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -405,12 +463,12 @@ fun SortableHistoryHeader(
             label,
             fontWeight = FontWeight.Bold,
             color = Color.Black,
-            fontSize = 16.sp,
+            fontSize = if (isMobile) 14.sp else 16.sp,
             fontFamily = InterBold,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.width(4.dp))
-        if (label != "REASON" && label != "TYPE"){
+        if (!isMobile && label != "REASON" && label != "TYPE") {
+            Spacer(modifier = Modifier.width(4.dp))
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Default.ArrowDropUp,
@@ -436,9 +494,9 @@ fun SortableHistoryHeader(
 }
 
 @Composable
-fun InventoryHistoryItem(item: MovementWithIngredientName) {
+fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = false) {
     val movement = item.movement
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat(if (isMobile) "MM/dd HH:mm" else "MMM dd, yyyy HH:mm", Locale.getDefault()) }
     val formattedDate = dateFormat.format(Date(movement.createdAt))
 
     val typeColor = when (movement.movementType.lowercase()) {
@@ -451,7 +509,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp, horizontal = 16.dp),
+            .padding(vertical = 12.dp, horizontal = if (isMobile) 8.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -459,7 +517,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName) {
             modifier = Modifier.weight(1.5f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = 16.sp,
+            fontSize = if (isMobile) 13.sp else 16.sp,
             fontFamily = DMSansRegular,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -470,7 +528,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName) {
             textAlign = TextAlign.Center,
             color = typeColor,
             fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
+            fontSize = if (isMobile) 13.sp else 16.sp,
             fontFamily = DMSansRegular,
         )
         Text(
@@ -478,25 +536,27 @@ fun InventoryHistoryItem(item: MovementWithIngredientName) {
             modifier = Modifier.weight(0.8f),
             textAlign = TextAlign.Center,
             color = if (movement.quantity < 0 || movement.movementType == "sale") Color.Red else Color.Black,
-            fontSize = 16.sp,
+            fontSize = if (isMobile) 13.sp else 16.sp,
             fontFamily = DMSansRegular,
         )
-        Text(
-            text = movement.reason ?: "-",
-            modifier = Modifier.weight(1.5f),
-            textAlign = TextAlign.Center,
-            color = Color.Black,
-            fontSize = 16.sp,
-            fontFamily = DMSansRegular,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (!isMobile) {
+            Text(
+                text = movement.reason ?: "-",
+                modifier = Modifier.weight(1.5f),
+                textAlign = TextAlign.Center,
+                color = Color.Black,
+                fontSize = 16.sp,
+                fontFamily = DMSansRegular,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Text(
             text = formattedDate,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = 16.sp,
+            fontSize = if (isMobile) 13.sp else 16.sp,
             fontFamily = DMSansRegular,
         )
     }
@@ -565,7 +625,10 @@ fun NavigationItem(
 }
 
 @Composable
-fun Header(userName: String) {
+fun Header(
+    userName: String,
+    onMenuClick: (() -> Unit)? = null
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color.White
@@ -577,29 +640,47 @@ fun Header(userName: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "RAKKI BENTO",
-                fontFamily = FredokaBold,
-                fontWeight = FontWeight.Black,
-                fontSize = 36.sp,
-                style = TextStyle(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFFD6709),
-                            Color(0xFFFF751F),
-                            Color(0xFFFFBD59)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFFF751F),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+                
+                Text(
+                    text = "RAKKI BENTO",
+                    fontFamily = FredokaBold,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 36.sp,
+                    style = TextStyle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFD6709),
+                                Color(0xFFFF751F),
+                                Color(0xFFFFBD59)
+                            )
                         )
                     )
                 )
-            )
+            }
 
-            Text(
-                text = userName,
-                fontFamily = DMSansBold,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
-            )
+            if (onMenuClick == null) {
+                Text(
+                    text = userName,
+                    fontFamily = DMSansBold,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 24.sp
+                )
+            }
         }
     }
     HorizontalDivider(

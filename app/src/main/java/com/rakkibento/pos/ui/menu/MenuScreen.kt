@@ -3,9 +3,11 @@ package com.rakkibento.pos.ui.menu
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -36,7 +38,6 @@ import coil.compose.AsyncImage
 import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.IngredientEntity
-import com.rakkibento.pos.ui.add_order.CategoryChip
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,123 +79,180 @@ fun MenuScreen(
         )
     }
 
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val isMobile = screenWidth < 600.dp
         val isCompact = screenWidth < 900.dp
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Header(userName = userName)
-
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-            ) {
-                if (!isMobile) {
-                    Sidebar(
-                        modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                        onNavigateToSettings = onNavigateToSettings,
-                        onNavigateToDashboard = onNavigateToDashboard,
-                        onNavigateToInventory = onNavigateToInventory,
-                        onNavigateToOrders = onNavigateToOrders,
-                        onNavigateToMenu = onNavigateToMenu,
-                        onNavigateToSales = onNavigateToSales
-                    )
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = isMobile,
+            drawerContent = {
+                if (isMobile) {
+                    ModalDrawerSheet(
+                        drawerContainerColor = Color.White,
+                        modifier = Modifier.width(280.dp)
+                    ) {
+                        Sidebar(
+                            modifier = Modifier.fillMaxWidth(),
+                            onNavigateToSettings = { 
+                                onNavigateToSettings()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToDashboard = { 
+                                onNavigateToDashboard()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToInventory = { 
+                                onNavigateToInventory()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToOrders = { 
+                                onNavigateToOrders()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToMenu = { 
+                                onNavigateToMenu()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToSales = { 
+                                onNavigateToSales()
+                                scope.launch { drawerState.close() }
+                            }
+                        )
+                    }
                 }
+            }
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Header(
+                    userName = userName,
+                    onMenuClick = if (isMobile) {
+                        { scope.launch { drawerState.open() } }
+                    } else null
+                )
 
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFFf3f4f0))
-                        .padding(horizontal = if (isMobile) 16.dp else 24.dp)
+                        .background(Color.White)
                 ) {
-                    Text(
-                        text = "MENU",
-                        fontSize = 50.sp,
-                        fontFamily = InterBold,
-                        fontWeight = FontWeight.Black,
-                        color = Color.Black,
-                        modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            categories.forEach { category ->
-                                CategoryChip(
-                                    label = category.uppercase(),
-                                    isSelected = selectedCategory.equals(category, ignoreCase = true),
-                                    onClick = { selectedCategory = category }
-                                )
-                            }
-                        }
+                    if (!isMobile) {
+                        Sidebar(
+                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            onNavigateToSettings = onNavigateToSettings,
+                            onNavigateToDashboard = onNavigateToDashboard,
+                            onNavigateToInventory = onNavigateToInventory,
+                            onNavigateToOrders = onNavigateToOrders,
+                            onNavigateToMenu = onNavigateToMenu,
+                            onNavigateToSales = onNavigateToSales
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Card(
-                        modifier = Modifier.fillMaxSize(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFf3f4f0))
+                            .padding(horizontal = if (isMobile) 16.dp else 24.dp)
                     ) {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(if (isMobile) 2 else if (isCompact) 3 else 4),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(0.dp),
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        Text(
+                            text = "MENU",
+                            fontSize = if (isMobile) 32.sp else 50.sp,
+                            fontFamily = InterBold,
+                            fontWeight = FontWeight.Black,
+                            color = Color.Black,
+                            modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (isMobile) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+                            horizontalArrangement = if (isMobile) Arrangement.Start else Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-
-                            if (userIsAdminOrManager) {
-                                item(key = "add_menu_card") {
-                                    AddMenuItemCard(onClick = { showAddMenuDialog = true })
+                            Row(
+                                modifier = Modifier.padding(bottom = if (isMobile) 8.dp else 0.dp),
+                                horizontalArrangement = Arrangement.spacedBy(if (isMobile) 8.dp else 12.dp)
+                            ) {
+                                categories.forEach { category ->
+                                    CategoryChip(
+                                        label = category.uppercase(),
+                                        isSelected = selectedCategory.equals(category, ignoreCase = true),
+                                        onClick = { selectedCategory = category },
+                                        isMobile = isMobile
+                                    )
                                 }
                             }
+                        }
 
-                            items(filteredActiveItems, key = { it.firebaseId }) { item ->
-                                MenuGridItem(
-                                    item = item,
-                                    onClick = {
-                                        if (userIsAdminOrManager) {
-                                            onNavigateToEditMenu(item.firebaseId)
-                                        }
-                                    }
-                                )
-                            }
+                        Spacer(modifier = Modifier.height(if (isMobile) 8.dp else 12.dp))
 
-                            if (filteredInactiveItems.isNotEmpty()) {
-                                item(
-                                    span = { GridItemSpan(maxLineSpan) },
-                                    key = "inactive_header"
-                                ) {
-                                    Column {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(vertical = 16.dp),
-                                            thickness = 2.dp,
-                                            color = Color.LightGray
-                                        )
-                                        Text(
-                                            "INACTIVE ITEMS",
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.Gray,
-                                            fontSize = 14.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(16.dp))
+                        Card(
+                            modifier = Modifier.fillMaxSize(),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(if (isMobile) 2 else if (isCompact) 3 else 4),
+                                horizontalArrangement = Arrangement.spacedBy(if (isMobile) 12.dp else 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                                modifier = Modifier.fillMaxSize().padding(horizontal = if (isMobile) 12.dp else 16.dp),
+                            ) {
+
+                                if (userIsAdminOrManager) {
+                                    item(key = "add_menu_card") {
+                                        AddMenuItemCard(isMobile = isMobile, onClick = { showAddMenuDialog = true })
                                     }
                                 }
-                                items(filteredInactiveItems, key = { it.firebaseId }) { item ->
+
+                                items(filteredActiveItems, key = { it.firebaseId }) { item ->
                                     MenuGridItem(
                                         item = item,
+                                        isMobile = isMobile,
                                         onClick = {
                                             if (userIsAdminOrManager) {
                                                 onNavigateToEditMenu(item.firebaseId)
                                             }
                                         }
                                     )
+                                }
+
+                                if (filteredInactiveItems.isNotEmpty()) {
+                                    item(
+                                        span = { GridItemSpan(maxLineSpan) },
+                                        key = "inactive_header"
+                                    ) {
+                                        Column {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(vertical = if (isMobile) 8.dp else 16.dp),
+                                                thickness = 2.dp,
+                                                color = Color.LightGray
+                                            )
+                                            Text(
+                                                "INACTIVE ITEMS",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Gray,
+                                                fontSize = if (isMobile) 12.sp else 14.sp
+                                            )
+                                            Spacer(modifier = Modifier.height(if (isMobile) 8.dp else 16.dp))
+                                        }
+                                    }
+                                    items(filteredInactiveItems, key = { it.firebaseId }) { item ->
+                                        MenuGridItem(
+                                            item = item,
+                                            isMobile = isMobile,
+                                            onClick = {
+                                                if (userIsAdminOrManager) {
+                                                    onNavigateToEditMenu(item.firebaseId)
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -519,7 +577,7 @@ fun IngredientSelectionRow(
         OutlinedTextField(
             value = qty,
             onValueChange = { 
-                if (it.all { char -> char.isDigit() }) {
+                if (it.all { char -> char.isDigit() } ) {
                     val value = it.toDoubleOrNull() ?: 0.0
                     if (value <= 99) onUpdate(selectedIngId, it)
                 }
@@ -543,13 +601,13 @@ fun IngredientSelectionRow(
 }
 
 @Composable
-fun AddMenuItemCard(onClick: () -> Unit) {
+fun AddMenuItemCard(isMobile: Boolean = false, onClick: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFBD59)),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(296.dp)
+            .height(if (isMobile) 236.dp else 296.dp)
             .padding(vertical = 12.dp)
             .clickable { onClick() }
     ) {
@@ -558,10 +616,10 @@ fun AddMenuItemCard(onClick: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("ADD MENU", color = Color.White, fontFamily = InterBold, fontSize = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 32.sp)
+            Text("ADD MENU", color = Color.White, fontFamily = InterBold, fontSize = if (isMobile) 24.sp else 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = if (isMobile) 24.sp else 32.sp)
             Spacer(modifier = Modifier.height(12.dp))
-            Box(modifier = Modifier.size(60.dp).background(Color.White, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Add, null, modifier = Modifier.size(60.dp), tint = Color(0xFFFFBD59))
+            Box(modifier = Modifier.size(if (isMobile) 40.dp else 60.dp).background(Color.White, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Add, null, modifier = Modifier.size(if (isMobile) 50.dp else 60.dp), tint = Color(0xFFFFBD59))
             }
         }
     }
@@ -570,6 +628,7 @@ fun AddMenuItemCard(onClick: () -> Unit) {
 @Composable
 fun MenuGridItem(
     item: MenuItemEntity,
+    isMobile: Boolean = false,
     onClick: () -> Unit = {}
 ) {
     Card(
@@ -578,9 +637,9 @@ fun MenuGridItem(
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp, top = 12.dp).border(1.dp, Color.LightGray, shape = RoundedCornerShape(12.dp)).clickable { onClick() }
     ) {
         Box {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(if (isMobile) 8.dp else 12.dp)) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(200.dp).background(Color.White, RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxWidth().height(if (isMobile) 150.dp else 200.dp).background(Color.White, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     val imageSource = remember(item.imagePath, item.imageUrl) {
@@ -597,7 +656,7 @@ fun MenuGridItem(
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Row(modifier = Modifier.fillMaxWidth().height(if (isMobile) 32.dp else 36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     val displayName = remember(item.name) {
                         val words = item.name.trim().split("\\s+".toRegex())
                         if (words.size > 1) {
@@ -611,14 +670,14 @@ fun MenuGridItem(
                     Text(
                         text = displayName.uppercase(),
                         fontWeight = FontWeight.Bold, 
-                        fontSize = 16.sp,
+                        fontSize = if (isMobile) 14.sp else 16.sp,
                         fontFamily = DMSansBold,
                         color = if (item.isActive == 1) Color.Black else Color.Gray, 
                         modifier = Modifier.weight(1f),
-                        lineHeight = 16.sp,
+                        lineHeight = if (isMobile) 14.sp else 16.sp,
                         maxLines = 2
                     )
-                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
+                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 16.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }
             }
         }
@@ -661,32 +720,73 @@ fun NavigationItem(label: String, icon: Int, isActive: Boolean, onClick: () -> U
 }
 
 @Composable
-fun Header(userName: String) {
+fun Header(
+    userName: String,
+    onMenuClick: (() -> Unit)? = null
+) {
     Surface(modifier = Modifier.fillMaxWidth(), color = Color.White) {
         Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "RAKKI BENTO",
-                fontFamily = FredokaBold,
-                fontWeight = FontWeight.Black,
-                fontSize = 36.sp,
-                style = TextStyle(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFFD6709),
-                            Color(0xFFFF751F),
-                            Color(0xFFFFBD59)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFFF751F),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+                
+                Text(
+                    text = "RAKKI BENTO",
+                    fontFamily = FredokaBold,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 36.sp,
+                    style = TextStyle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFD6709),
+                                Color(0xFFFF751F),
+                                Color(0xFFFFBD59)
+                            )
                         )
                     )
                 )
-            )
-            Text(
-                text = userName,
-                fontFamily = DMSansBold,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
-            )
+            }
+            
+            if (onMenuClick == null) {
+                Text(
+                    text = userName,
+                    fontFamily = DMSansBold,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 24.sp
+                )
+            }
         }
     }
     HorizontalDivider(thickness = 2.dp, color = Color.LightGray)
+}
+
+@Composable
+fun CategoryChip(label: String, isSelected: Boolean, onClick: () -> Unit, isMobile: Boolean = false) {
+    Surface(
+        color = if (isSelected) Color(0xFFFF751F) else Color.White,
+        shape = RoundedCornerShape(24.dp),
+        border = if (!isSelected) BorderStroke(1.dp, Color.LightGray) else null,
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = label, 
+            modifier = Modifier.padding(horizontal = if (isMobile) 12.dp else 16.dp, vertical = 8.dp), 
+            fontFamily = DMSansBold, 
+            color = if (isSelected) Color.White else Color.Black, 
+            fontWeight = FontWeight.Bold, 
+            fontSize = if (isMobile) 14.sp else 16.sp
+        )
+    }
 }

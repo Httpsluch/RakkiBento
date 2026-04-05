@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,6 +56,9 @@ fun ManageAccountScreen(
     var showUserDialog by remember { mutableStateOf(false) }
     var showAddAccountDialog by remember { mutableStateOf(false) }
 
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
     // Filter staff list:
     // 1. Managers cannot see Admins.
     // 2. Only Admins can see Inactive accounts.
@@ -89,133 +93,183 @@ fun ManageAccountScreen(
             val isCompact = screenWidth < 900.dp
             val isMobileDevice = screenWidth < 600.dp
 
-            Column(modifier = Modifier.fillMaxSize()) {
-                Header(userName = userName)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.White)
-                ) {
-                    if (!isMobileDevice) {
-                        Sidebar(
-                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                            onNavigateToSettings = onNavigateToSettings,
-                            onNavigateToMenu = onNavigateToMenu,
-                            onNavigateToInventory = onNavigateToInventory,
-                            onNavigateToOrders = onNavigateToOrders,
-                            onNavigateToSales = onNavigateToSales,
-                            onNavigateToDashboard = onNavigateToDashboard,
-                        )
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = isMobileDevice,
+                drawerContent = {
+                    if (isMobileDevice) {
+                        ModalDrawerSheet(
+                            drawerContainerColor = Color.White,
+                            modifier = Modifier.width(280.dp)
+                        ) {
+                            Sidebar(
+                                modifier = Modifier.fillMaxWidth(),
+                                onNavigateToSettings = { 
+                                    onNavigateToSettings()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToDashboard = { 
+                                    onNavigateToDashboard()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToInventory = { 
+                                    onNavigateToInventory()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToMenu = { 
+                                    onNavigateToMenu()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToOrders = { 
+                                    onNavigateToOrders()
+                                    scope.launch { drawerState.close() }
+                                },
+                                onNavigateToSales = { 
+                                    onNavigateToSales()
+                                    scope.launch { drawerState.close() }
+                                },
+                            )
+                        }
                     }
+                }
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Header(
+                        userName = userName,
+                        onMenuClick = if (isMobileDevice) {
+                            { scope.launch { drawerState.open() } }
+                        } else null
+                    )
 
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFFf3f4f0))
-                            .padding(horizontal = if (isMobileDevice) 16.dp else 24.dp)
+                            .background(Color.White)
                     ) {
-                        Text(
-                            text = "SETTINGS",
-                            fontSize = 50.sp,
-                            fontFamily = InterBold,
-                            fontWeight = FontWeight.Black,
-                            color = Color.Black,
-                            modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
-                        )
+                        if (!isMobileDevice) {
+                            Sidebar(
+                                modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                                onNavigateToSettings = onNavigateToSettings,
+                                onNavigateToDashboard = onNavigateToDashboard,
+                                onNavigateToInventory = onNavigateToInventory,
+                                onNavigateToOrders = onNavigateToOrders,
+                                onNavigateToMenu = onNavigateToMenu,
+                                onNavigateToSales = onNavigateToSales,
+                            )
+                        }
 
-                        Card(
-                            modifier = Modifier.fillMaxSize(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFFf3f4f0))
+                                .padding(horizontal = if (isMobileDevice) 16.dp else 24.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(24.dp)
+                            Text(
+                                text = "SETTINGS",
+                                fontSize = if (isMobileDevice) 32.sp else 50.sp,
+                                fontFamily = InterBold,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
+                            )
+
+                            Card(
+                                modifier = Modifier.fillMaxSize(),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = onBack) {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = "Back",
-                                                tint = Color.Black,
-                                                modifier = Modifier.size(32.dp),
-                                            )
-                                        }
-                                        Text(
-                                            text = "MANAGE ACCOUNTS",
-                                            fontSize = 32.sp,
-                                            fontFamily = InterBold,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.Black
-                                        )
-                                    }
-
-                                    Button(
-                                        onClick = { showAddAccountDialog = true },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
-                                        shape = RoundedCornerShape(20.dp),
-                                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Default.Add,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(24.dp),
-                                                tint = Color.White
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Add Account", fontWeight = FontWeight.Bold, color = Color.White, fontFamily = InterBold, fontSize = 18.sp)
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(24.dp))
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
-                                        .padding(vertical = 12.dp, horizontal = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("Employee Name", modifier = Modifier.weight(1.5f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Role", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Username", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Status", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                    Text("Last Login", modifier = Modifier.weight(1.5f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                }
-
                                 Column(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
+                                        .fillMaxSize()
+                                        .padding(if (isMobileDevice) 16.dp else 24.dp)
                                 ) {
-                                    val activeStaff = displayedStaff.filter { it.isActive == 1 }
-                                    val inactiveStaff = displayedStaff.filter { it.isActive == 0 }
-
-                                    activeStaff.forEach { staff ->
-                                        StaffRow(staff) {
-                                            selectedUser = staff
-                                            showUserDialog = true
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = onBack) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                                    contentDescription = "Back",
+                                                    tint = Color.Black,
+                                                    modifier = Modifier.size(if (isMobileDevice) 24.dp else 32.dp),
+                                                )
+                                            }
+                                            Text(
+                                                text = if (isMobileDevice) "ACCOUNTS" else "MANAGE ACCOUNTS",
+                                                fontSize = if (isMobileDevice) 24.sp else 32.sp,
+                                                fontFamily = InterBold,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black
+                                            )
                                         }
-                                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+
+                                        Button(
+                                            onClick = { showAddAccountDialog = true },
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                            shape = RoundedCornerShape(20.dp),
+                                            contentPadding = PaddingValues(horizontal = if (isMobileDevice) 12.dp else 20.dp, vertical = 10.dp)
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(
+                                                    Icons.Default.Add,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(if (isMobileDevice) 18.dp else 24.dp),
+                                                    tint = Color.White
+                                                )
+                                                if (!isMobileDevice) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text("Add Account", fontWeight = FontWeight.Bold, color = Color.White, fontFamily = InterBold, fontSize = 18.sp)
+                                                }
+                                            }
+                                        }
                                     }
 
-                                    if (inactiveStaff.isNotEmpty()) {
-                                        inactiveStaff.forEach { staff ->
-                                            StaffRow(staff) {
+                                    Spacer(modifier = Modifier.height(24.dp))
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
+                                            .padding(vertical = 12.dp, horizontal = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Name", modifier = Modifier.weight(1.5f), fontSize = if (isMobileDevice) 14.sp else 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                        Text("Role", modifier = Modifier.weight(1f), fontSize = if (isMobileDevice) 14.sp else 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                        if (!isMobileDevice) {
+                                            Text("Username", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                            Text("Status", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                            Text("Last Login", modifier = Modifier.weight(1.5f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                        }
+                                    }
+
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .verticalScroll(rememberScrollState())
+                                    ) {
+                                        val activeStaff = displayedStaff.filter { it.isActive == 1 }
+                                        val inactiveStaff = displayedStaff.filter { it.isActive == 0 }
+
+                                        activeStaff.forEach { staff ->
+                                            StaffRow(staff, isMobileDevice) {
                                                 selectedUser = staff
                                                 showUserDialog = true
                                             }
                                             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                        }
+
+                                        if (inactiveStaff.isNotEmpty()) {
+                                            inactiveStaff.forEach { staff ->
+                                                StaffRow(staff, isMobileDevice) {
+                                                    selectedUser = staff
+                                                    showUserDialog = true
+                                                }
+                                                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                            }
                                         }
                                     }
                                 }
@@ -940,7 +994,7 @@ fun UserInformationDialog(
 }
 
 @Composable
-fun StaffRow(staff: UserEntity, onClick: () -> Unit) {
+fun StaffRow(staff: UserEntity, isMobile: Boolean = false, onClick: () -> Unit) {
     val dateFormatter = SimpleDateFormat("MM/dd/yyyy hh:mm a", Locale.getDefault())
     val lastLoginStr = staff.lastLogin?.let { dateFormatter.format(Date(it)) } ?: "Never"
     val isActive = staff.isActive == 1
@@ -949,31 +1003,34 @@ fun StaffRow(staff: UserEntity, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(vertical = 16.dp, horizontal = 16.dp),
+            .padding(vertical = 16.dp, horizontal = if (isMobile) 8.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // We use username as Employee Name for now
-        Text(staff.username, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
-        Text(staff.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
-        Text(staff.username, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
+        Text(staff.username, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp, textAlign = TextAlign.Center, color = Color.Black)
+        Text(staff.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp, textAlign = TextAlign.Center, color = Color.Black)
         
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Surface(
-                color = if (isActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text(
-                    text = if (isActive) "Active" else "Inactive",
-                    color = if (isActive) Color(0xFF4CAF50) else Color(0xFFE53935),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    fontSize = 16.sp,
-                    fontFamily = DMSansRegular,
-                    fontWeight = FontWeight.Medium
-                )
+        if (!isMobile) {
+            Text(staff.username, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
+            
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Surface(
+                    color = if (isActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        text = if (isActive) "Active" else "Inactive",
+                        color = if (isActive) Color(0xFF4CAF50) else Color(0xFFE53935),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        fontSize = 16.sp,
+                        fontFamily = DMSansRegular,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
+            
+            Text(lastLoginStr, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
         }
-        
-        Text(lastLoginStr, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
     }
 }
 
@@ -981,11 +1038,11 @@ fun StaffRow(staff: UserEntity, onClick: () -> Unit) {
 fun Sidebar(
     modifier: Modifier = Modifier,
     onNavigateToSettings: () -> Unit,
-    onNavigateToMenu: () -> Unit,
+    onNavigateToDashboard: () -> Unit,
     onNavigateToInventory: () -> Unit,
     onNavigateToOrders: () -> Unit,
+    onNavigateToMenu: () -> Unit,
     onNavigateToSales: () -> Unit,
-    onNavigateToDashboard: () -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -998,7 +1055,7 @@ fun Sidebar(
         NavigationItem("Menu", R.drawable.menu_icon, false, onClick = onNavigateToMenu)
         NavigationItem("Orders", R.drawable.order_icon, false, onClick = onNavigateToOrders)
         NavigationItem("Inventory", R.drawable.inventory_icon, false, onClick = onNavigateToInventory)
-        NavigationItem("Sales", R.drawable.sales_icon, false, onNavigateToSales)
+        NavigationItem("Sales", R.drawable.sales_icon, false, onClick = onNavigateToSales)
         NavigationItem("Settings", R.drawable.settings_icon, true, onClick = onNavigateToSettings)
 
         Spacer(modifier = Modifier.weight(1f))
@@ -1040,7 +1097,10 @@ fun NavigationItem(
 }
 
 @Composable
-fun Header(userName: String) {
+fun Header(
+    userName: String,
+    onMenuClick: (() -> Unit)? = null
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color.White
@@ -1052,29 +1112,47 @@ fun Header(userName: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "RAKKI BENTO",
-                fontFamily = FredokaBold,
-                fontWeight = FontWeight.Black,
-                fontSize = 36.sp,
-                style = TextStyle(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFFD6709),
-                            Color(0xFFFF751F),
-                            Color(0xFFFFBD59)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFFF751F),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = "RAKKI BENTO",
+                    fontFamily = FredokaBold,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 36.sp,
+                    style = TextStyle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFD6709),
+                                Color(0xFFFF751F),
+                                Color(0xFFFFBD59)
+                            )
                         )
                     )
                 )
-            )
+            }
 
-            Text(
-                text = userName,
-                fontFamily = DMSansBold,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFF751F),
-                fontSize = 24.sp
-            )
+            if (onMenuClick == null) {
+                Text(
+                    text = userName,
+                    fontFamily = DMSansBold,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFF751F),
+                    fontSize = 24.sp
+                )
+            }
         }
     }
     HorizontalDivider(

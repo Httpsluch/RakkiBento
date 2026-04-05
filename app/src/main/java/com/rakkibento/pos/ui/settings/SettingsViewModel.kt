@@ -2,11 +2,27 @@ package com.rakkibento.pos.ui.settings
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.activity.result.IntentSenderRequest
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.*
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import com.google.api.services.drive.DriveScopes
 import com.rakkibento.pos.data.local.dao.AuditLogDao
 import com.rakkibento.pos.data.local.dao.SettingDao
 import com.rakkibento.pos.data.local.dao.UserDao
@@ -20,8 +36,11 @@ import com.rakkibento.pos.utils.SalesPDFBackupWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.*
+
+private const val DRIVE_SERVER_CLIENT_ID = "917460644027-ssvltrjt9afppr2a30n6sciju31qujr2.apps.googleusercontent.com"
 
 sealed class SyncState {
     object Idle : SyncState()
@@ -29,6 +48,19 @@ sealed class SyncState {
     object Success : SyncState()
     object NoInternet : SyncState()
     data class Error(val message: String) : SyncState()
+}
+
+sealed class ExportResult {
+    object Success : ExportResult()
+    data class Error(val message: String) : ExportResult()
+}
+
+sealed class DriveConnectionState {
+    object Idle : DriveConnectionState()
+    object Loading : DriveConnectionState()
+    data class RequiresConsent(val intentSenderRequest: IntentSenderRequest, val email: String) : DriveConnectionState()
+    object Success : DriveConnectionState()
+    data class Error(val message: String) : DriveConnectionState()
 }
 
 class SettingsViewModel(
@@ -44,6 +76,9 @@ class SettingsViewModel(
 
     private val _exportResult = MutableSharedFlow<ExportResult>()
     val exportResult = _exportResult.asSharedFlow()
+
+    private val _driveConnectionState = MutableStateFlow<DriveConnectionState>(DriveConnectionState.Idle)
+    val driveConnectionState: StateFlow<DriveConnectionState> = _driveConnectionState.asStateFlow()
 
     val lastSyncDate: StateFlow<String?> = settingDao.observeSetting("database_synced")
         .map { setting ->
@@ -71,43 +106,121 @@ class SettingsViewModel(
             initialValue = false
         )
 
-    fun isNetworkAvailable(): Boolean {
-        val connectivityManager = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val activeNetwork = connectivityManager.activeNetwork ?: return false
-        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    fun resetDriveConnectionState() {
+        _driveConnectionState.value = DriveConnectionState.Idle
     }
 
-    fun onGoogleDriveSignInSuccess(account: String, accessToken: String?, userId: String) {
+    fun startGoogleDriveConnection(context: Context, userId: String) {
         viewModelScope.launch {
-            if (account != null) {
-                settingDao.saveSetting(SettingEntity("google_drive_connected", "true", System.currentTimeMillis()))
-                settingDao.saveSetting(SettingEntity("google_drive_email", account, System.currentTimeMillis()))
-                if (accessToken != null) {
-                    settingDao.saveSetting(SettingEntity("google_drive_access_token", accessToken, System.currentTimeMillis()))
+            if (!isNetworkAvailable()) {
+                _driveConnectionState.value = DriveConnectionState.Error("No Internet Connection")
+                return@launch
+            }
+
+            _driveConnectionState.value = DriveConnectionState.Loading
+            val credentialManager = CredentialManager.create(context)
+
+            var googleCredentialId: String? = null
+
+            val authorizedOnlyOption = GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(true)
+                .setServerClientId(DRIVE_SERVER_CLIENT_ID)
+                .build()
+
+            try {
+                // Strategy 1: Attempt standard credential retrieval
+                val request = GetCredentialRequest.Builder().addCredentialOption(authorizedOnlyOption).build()
+                val result = credentialManager.getCredential(context, request)
+                val googleCredential = parseGoogleCredential(result.credential)
+                if (googleCredential != null) googleCredentialId = googleCredential.id
+            } catch (e: NoCredentialException) {
+                // Strategy 2: Fallback to direct sign-in sheet if no known accounts
+                try {
+                    val signInOption = GetSignInWithGoogleOption.Builder(DRIVE_SERVER_CLIENT_ID).build()
+                    val fallbackRequest = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+                    val result = credentialManager.getCredential(context, fallbackRequest)
+                    val googleCredential = parseGoogleCredential(result.credential)
+                    if (googleCredential != null) googleCredentialId = googleCredential.id
+                } catch (ex: Exception) {
+                    _driveConnectionState.value = DriveConnectionState.Error(ex.message ?: "Sign-in sheet failed")
+                    return@launch
                 }
+            } catch (e: GetCredentialException) {
+                _driveConnectionState.value = DriveConnectionState.Error(e.message ?: "Credential Manager failed")
+                return@launch
+            } catch (e: Exception) {
+                _driveConnectionState.value = DriveConnectionState.Error(e.message ?: "Unexpected error")
+                return@launch
+            }
 
-                auditLogDao.insertOrUpdate(AuditLogEntity(
-                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
-                    userId = userId,
-                    action = "GOOGLE_DRIVE_CONNECTED",
-                    description = "Google Drive connected with account: $account",
-                    relatedTable = "settings",
-                    relatedId = "google_drive_connected",
-                    lastUpdated = System.currentTimeMillis()
-                ))
+            if (googleCredentialId == null) {
+                _driveConnectionState.value = DriveConnectionState.Error("Could not retrieve Google credentials.")
+                return@launch
+            }
 
-                // Trigger immediate backup worker for any unsynced reports
-                val backupRequest = OneTimeWorkRequestBuilder<SalesPDFBackupWorker>()
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                    .build()
-                WorkManager.getInstance(getApplication()).enqueue(backupRequest)
+            delay(1000)
+
+            val authorizationRequest = AuthorizationRequest.builder()
+                .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_FILE)))
+                .build()
+
+            try {
+                val authResult = Identity.getAuthorizationClient(context).authorize(authorizationRequest).await()
+
+                if (authResult.hasResolution()) {
+                    val intentSenderRequest = IntentSenderRequest.Builder(authResult.pendingIntent!!.intentSender).build()
+                    _driveConnectionState.value = DriveConnectionState.RequiresConsent(intentSenderRequest, googleCredentialId)
+                } else {
+                    val accessToken = authResult.accessToken
+                    onGoogleDriveSignInSuccess(googleCredentialId, accessToken, userId)
+                    _driveConnectionState.value = DriveConnectionState.Success
+                }
+            } catch (e: Exception) {
+                _driveConnectionState.value = DriveConnectionState.Error("Drive authorization failed: ${e.message}")
             }
         }
     }
 
-    fun disconnectGoogleDrive(userId: String) {
+    fun handleAuthorizationResult(context: Context, intentData: Intent?, email: String, userId: String) {
         viewModelScope.launch {
+            if (intentData == null) {
+                _driveConnectionState.value = DriveConnectionState.Error("Authorization failed: empty response.")
+                return@launch
+            }
+            try {
+                val authorizationResult = Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(intentData)
+                val accessToken = authorizationResult.accessToken
+                onGoogleDriveSignInSuccess(email, accessToken, userId)
+                _driveConnectionState.value = DriveConnectionState.Success
+            } catch (e: Exception) {
+                _driveConnectionState.value = DriveConnectionState.Error("Authorization failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun parseGoogleCredential(credential: androidx.credentials.Credential): GoogleIdTokenCredential? {
+        return when (credential) {
+            is GoogleIdTokenCredential -> credential
+            is CustomCredential -> {
+                if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    try {
+                        GoogleIdTokenCredential.createFrom(credential.data)
+                    } catch (e: GoogleIdTokenParsingException) { null }
+                } else null
+            }
+            else -> null
+        }
+    }
+
+
+    fun disconnectGoogleDrive(context: Context, userId: String) {
+        viewModelScope.launch {
+            try {
+                CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: Exception) {
+                // Ignore clear state errors
+            }
+
             settingDao.saveSetting(SettingEntity("google_drive_connected", "false", System.currentTimeMillis()))
             settingDao.saveSetting(SettingEntity("google_drive_email", null, System.currentTimeMillis()))
             settingDao.saveSetting(SettingEntity("google_drive_access_token", null, System.currentTimeMillis()))
@@ -121,6 +234,39 @@ class SettingsViewModel(
                 relatedId = "google_drive_connected",
                 lastUpdated = System.currentTimeMillis()
             ))
+        }
+    }
+
+    fun isNetworkAvailable(): Boolean {
+        val connectivityManager = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val activeNetwork = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    fun onGoogleDriveSignInSuccess(account: String, accessToken: String?, userId: String) {
+        viewModelScope.launch {
+            settingDao.saveSetting(SettingEntity("google_drive_connected", "true", System.currentTimeMillis()))
+            settingDao.saveSetting(SettingEntity("google_drive_email", account, System.currentTimeMillis()))
+            if (accessToken != null) {
+                settingDao.saveSetting(SettingEntity("google_drive_access_token", accessToken, System.currentTimeMillis()))
+            }
+
+            auditLogDao.insertOrUpdate(AuditLogEntity(
+                logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                userId = userId,
+                action = "GOOGLE_DRIVE_CONNECTED",
+                description = "Google Drive connected with account: $account",
+                relatedTable = "settings",
+                relatedId = "google_drive_connected",
+                lastUpdated = System.currentTimeMillis()
+            ))
+
+            // Trigger immediate backup worker for any unsynced reports
+            val backupRequest = OneTimeWorkRequestBuilder<SalesPDFBackupWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(getApplication()).enqueue(backupRequest)
         }
     }
 
@@ -258,9 +404,4 @@ class SettingsViewModel(
         val sdf = SimpleDateFormat("MMM dd, yyyy h:mm:ss a", Locale.getDefault())
         return sdf.format(Date(timestamp))
     }
-}
-
-sealed class ExportResult {
-    object Success : ExportResult()
-    data class Error(val message: String) : ExportResult()
 }
