@@ -554,7 +554,13 @@ fun SettingsScreen(
                                                 }
 
                                                 Button(
-                                                    onClick = onNavigateToManageAccounts,
+                                                    onClick = {
+                                                        if (viewModel.isNetworkAvailable()) {
+                                                            onNavigateToManageAccounts()
+                                                        } else {
+                                                            Toast.makeText(context, "access it when theres a connection", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    },
                                                     colors = ButtonDefaults.buttonColors(
                                                         containerColor = Color(0xFFFF751F)
                                                     ),

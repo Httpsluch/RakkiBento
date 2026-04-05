@@ -255,7 +255,9 @@ fun SalesScreen(
                                                 "Connect a Google Drive account in Settings before exporting.",
                                                 Toast.LENGTH_LONG
                                             ).show()
-                                        } else {
+                                        } else if (!viewModel.isNetworkAvailable()) {
+                                            Toast.makeText(context, "export it when theres a connection", Toast.LENGTH_SHORT).show()
+                                        }else {
                                             val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
                                             WorkManager.getInstance(context).enqueue(request)
                                         }

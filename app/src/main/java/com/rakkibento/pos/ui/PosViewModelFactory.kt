@@ -117,6 +117,7 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
             }
             modelClass.isAssignableFrom(SalesViewModel::class.java) -> {
                 SalesViewModel(
+                    context.applicationContext as Application,
                     appDatabase.saleDao(),
                     appDatabase.saleItemDao(),
                     appDatabase.saleItemCustomizationDao(),

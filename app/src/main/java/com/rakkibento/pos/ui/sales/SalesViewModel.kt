@@ -1,6 +1,10 @@
 package com.rakkibento.pos.ui.sales
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
@@ -43,13 +47,14 @@ data class SalesUiState(
 )
 
 class SalesViewModel(
+    application: Application,
     private val saleDao: SaleDao,
     private val saleItemDao: SaleItemDao,
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
     private val menuItemDao: MenuItemDao,
     private val ingredientDao: IngredientDao,
     private val settingDao: SettingDao
-): ViewModel() {
+): AndroidViewModel(application) {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
     val selectedDate: StateFlow<LocalDate> = _selectedDate.asStateFlow()
@@ -58,6 +63,13 @@ class SalesViewModel(
     val selectedSummaryType: StateFlow<SalesSummaryType> = _selectedSummaryType.asStateFlow()
 
     private val _categoryFilter = MutableStateFlow<String?>(null)
+
+    fun isNetworkAvailable(): Boolean {
+        val connectivityManager = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val activeNetwork = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
 
     val isDriveConnected: StateFlow<Boolean> = settingDao.observeSetting("google_drive_connected")
         .map { it?.value == "true" }
