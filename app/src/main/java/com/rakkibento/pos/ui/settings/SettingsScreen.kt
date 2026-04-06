@@ -457,7 +457,7 @@ fun SettingsScreen(
                                                     isMobile = isMobile,
                                                     title = "System Activity",
                                                     description = "Review detailed logs of all operations.",
-                                                    buttonText = "View Log",
+                                                    buttonText = "View Activity",
                                                     onClick = onNavigateToAuditLog
                                                 )
                                             }
