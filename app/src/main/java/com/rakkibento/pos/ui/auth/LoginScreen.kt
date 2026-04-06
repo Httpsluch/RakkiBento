@@ -141,10 +141,21 @@ fun LoginContent(
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = textFieldBackground,
                             unfocusedContainerColor = textFieldBackground,
+                            disabledContainerColor = textFieldBackground,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
                             focusedTextColor = Color.Black,
                             unfocusedTextColor = Color.Black,
+                            disabledTextColor = Color.Black,
+                            cursorColor = Color.Black,
+                            errorCursorColor = Color.Red,
+                            errorIndicatorColor = Color.Red,
+                            errorLabelColor = Color.Red,
+                            errorLeadingIconColor = Color.Red,
+                            errorTrailingIconColor = Color.Red,
+                            errorSupportingTextColor = Color.Red,
+                            errorTextColor = Color.Red
                         ),
                         shape = RoundedCornerShape(8.dp),
                         singleLine = true,
@@ -163,10 +174,21 @@ fun LoginContent(
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = textFieldBackground,
                             unfocusedContainerColor = textFieldBackground,
+                            disabledContainerColor = textFieldBackground,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
                             focusedTextColor = Color.Black,
                             unfocusedTextColor = Color.Black,
+                            disabledTextColor = Color.Black,
+                            cursorColor = Color.Black,
+                            errorCursorColor = Color.Red,
+                            errorIndicatorColor = Color.Red,
+                            errorLabelColor = Color.Red,
+                            errorLeadingIconColor = Color.Red,
+                            errorTrailingIconColor = Color.Red,
+                            errorSupportingTextColor = Color.Red,
+                            errorTextColor = Color.Red
                         ),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
@@ -180,7 +202,12 @@ fun LoginContent(
                         modifier = Modifier
                             .fillMaxWidth(0.7f)
                             .height(40.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = brandRed),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = brandRed,
+                            contentColor = Color.White,
+                            disabledContainerColor = brandRed,
+                            disabledContentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(20.dp),
                         enabled = loginState !is LoginState.Loading
                     ) {
