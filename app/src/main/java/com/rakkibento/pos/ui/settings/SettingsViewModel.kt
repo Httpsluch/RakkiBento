@@ -17,6 +17,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.*
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.Scope
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -133,7 +135,7 @@ class SettingsViewModel(
                 val result = credentialManager.getCredential(context, request)
                 val googleCredential = parseGoogleCredential(result.credential)
                 if (googleCredential != null) googleCredentialId = googleCredential.id
-            } catch (e: NoCredentialException) {
+            } catch (_: NoCredentialException) {
                 // Strategy 2: Fallback to direct sign-in sheet if no known accounts
                 try {
                     val signInOption = GetSignInWithGoogleOption.Builder(DRIVE_SERVER_CLIENT_ID).build()
@@ -205,19 +207,18 @@ class SettingsViewModel(
                 if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     try {
                         GoogleIdTokenCredential.createFrom(credential.data)
-                    } catch (e: GoogleIdTokenParsingException) { null }
+                    } catch (_: GoogleIdTokenParsingException) { null }
                 } else null
             }
             else -> null
         }
     }
 
-
     fun disconnectGoogleDrive(context: Context, userId: String) {
         viewModelScope.launch {
             try {
                 CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Ignore clear state errors
             }
 
@@ -234,6 +235,69 @@ class SettingsViewModel(
                 relatedId = "google_drive_connected",
                 lastUpdated = System.currentTimeMillis()
             ))
+        }
+    }
+
+    val connectedDriveEmail: StateFlow<String?> = settingDao.observeSetting("google_drive_email")
+        .map { it?.value }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    fun buildChangeAccountIntent(context: Context): Intent {
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+            .requestScopes(Scope(DriveScopes.DRIVE_FILE))
+            .build()
+        val client = GoogleSignIn.getClient(context, gso)
+        // Sign out first so the picker always shows, even if an account is cached
+        client.signOut()
+        return client.signInIntent
+    }
+
+    fun handleChangeAccountResult(context: Context, data: Intent?, userId: String) {
+        viewModelScope.launch {
+            if (data == null) {
+                _driveConnectionState.value = DriveConnectionState.Error("Account picker returned no data.")
+                return@launch
+            }
+
+            _driveConnectionState.value = DriveConnectionState.Loading
+
+            val account = try {
+                GoogleSignIn.getSignedInAccountFromIntent(data).await()
+            } catch (e: Exception) {
+                _driveConnectionState.value = DriveConnectionState.Error("Account selection failed: ${e.message}")
+                return@launch
+            }
+
+            val email = account.email
+            if (email == null) {
+                _driveConnectionState.value = DriveConnectionState.Error("Could not retrieve account email.")
+                return@launch
+            }
+
+            // Drive authorization — same path as startGoogleDriveConnection
+            val authorizationRequest = AuthorizationRequest.builder()
+                .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_FILE)))
+                .build()
+
+            try {
+                val authResult = Identity.getAuthorizationClient(context).authorize(authorizationRequest).await()
+
+                if (authResult.hasResolution()) {
+                    val intentSenderRequest = IntentSenderRequest.Builder(authResult.pendingIntent!!.intentSender).build()
+                    _driveConnectionState.value = DriveConnectionState.RequiresConsent(intentSenderRequest, email)
+                } else {
+                    val accessToken = authResult.accessToken
+                    onGoogleDriveSignInSuccess(email, accessToken, userId)
+                    _driveConnectionState.value = DriveConnectionState.Success
+                }
+            } catch (e: Exception) {
+                _driveConnectionState.value = DriveConnectionState.Error("Drive authorization failed: ${e.message}")
+            }
         }
     }
 
