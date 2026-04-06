@@ -104,71 +104,71 @@ fun EditMenuScreen(
         imageUri = uri
     }
 
-    if (showConfirmDialog) {
-        val isActive = pendingIsActive == 1
-        Dialog(onDismissRequest = { showConfirmDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color.White,
-                modifier = Modifier.width(400.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
+        val isMobile = screenWidth < 600.dp
+        val isCompact = screenWidth < 900.dp
+
+        if (showConfirmDialog) {
+            val isActive = pendingIsActive == 1
+            Dialog(onDismissRequest = { showConfirmDialog = false }) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.White,
+                    modifier = Modifier.width(400.dp)
                 ) {
-                    Text(
-                        text = if (isActive) "Hide Menu?" else "Show Menu?",
-                        color = Color.Black,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Text(
-                        text = if (isActive) "You can show it again anytime from\nthe Edit menu."
-                        else "This will make the menu item visible to customers again.",
-                        fontSize = 20.sp,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 28.sp,
-                        color = Color.Black
-                    )
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Button(
-                            onClick = { showConfirmDialog = false },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
-                            modifier = Modifier.weight(1f).height(50.dp).padding(horizontal = 8.dp),
-                            shape = RoundedCornerShape(25.dp)
+                        Text(
+                            text = if (isActive) "Hide Menu?" else "Show Menu?",
+                            color = Color.Black,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (isMobile) 20.sp else 24.sp,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Start
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = if (isActive) "You can show it again anytime from\nthe Edit menu."
+                            else "This will make the menu item visible to customers again.",
+                            fontSize = if (isMobile) 16.sp else 20.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = if (isMobile) 20.sp else 28.sp,
+                            color = Color.Black
+                        )
+                        Spacer(modifier = Modifier.height(32.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        }
-                        Button(
-                            onClick = {
-                                viewModel.togglePendingActive()
-                                showConfirmDialog = false
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
-                            modifier = Modifier.weight(1f).height(50.dp).padding(horizontal = 8.dp),
-                            shape = RoundedCornerShape(25.dp)
-                        ) {
-                            Text(if (isActive) "Hide" else "Show", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Button(
+                                onClick = { showConfirmDialog = false },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                                modifier = Modifier.weight(1f).height(50.dp).padding(horizontal = 8.dp),
+                                shape = RoundedCornerShape(25.dp)
+                            ) {
+                                Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 18.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    viewModel.togglePendingActive()
+                                    showConfirmDialog = false
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
+                                modifier = Modifier.weight(1f).height(50.dp).padding(horizontal = 8.dp),
+                                shape = RoundedCornerShape(25.dp)
+                            ) {
+                                Text(if (isActive) "Hide" else "Show", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 18.sp)
+                            }
                         }
                     }
                 }
             }
         }
-    }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val screenWidth = maxWidth
-        val isMobile = screenWidth < 600.dp
-        val isCompact = screenWidth < 900.dp
 
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -324,16 +324,16 @@ fun EditMenuScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Card(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxSize(),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Column(modifier = Modifier.padding(if (isMobile) 16.dp else 32.dp)) {
+                            Column(modifier = Modifier.padding(if (isMobile) 16.dp else 32.dp).verticalScroll(rememberScrollState())) {
                                 val contentModifier = if (isMobile) Modifier.fillMaxWidth() else Modifier.fillMaxWidth()
                                 
                                 if (isMobile) {
-                                    Column(modifier = contentModifier) {
+                                    Column(modifier = contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
                                         EditImageSection(
                                             imageUri = imageUri,
                                             menuItem = menuItem,
@@ -378,8 +378,8 @@ fun EditMenuScreen(
 
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f).padding(start = 8.dp, bottom = 8.dp), fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold)
-                                    Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(0.15f).padding(start = if (isMobile) 12.dp else 42.dp), fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold)
-                                    Spacer(modifier = Modifier.width(if (isMobile) 32.dp else 48.dp))
+                                    Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(if (isMobile) 0.3f else 0.15f).padding(start = if (isMobile) 0.dp else 42.dp), fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold)
+                                    Spacer(modifier = Modifier.width(if (isMobile) 64.dp else 48.dp))
                                 }
 
                                 selectedIngredients.forEachIndexed { index, pair ->
