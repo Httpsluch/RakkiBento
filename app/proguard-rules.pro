@@ -1,104 +1,109 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# RakkiBento POS — ProGuard Rules
+# RakkiBento POS — Optimized ProGuard Rules
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# ── Attributes (required by reflection-heavy libraries) ──────────────────────
--keepattributes Signature
--keepattributes *Annotation*
--keepattributes EnclosingMethod
--keepattributes InnerClasses
--keepattributes SourceFile,LineNumberTable   # readable crash logs in Firebase/Play
+# ── Global Attributes ─────────────────────────────────────────────────────────
+-keepattributes Signature, *Annotation*, EnclosingMethod, InnerClasses, SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# ── App data entities ─────────────────────────────────────────────────────────
-# Room and Firestore use reflection to map field names. Without this, all
-# @Entity and @Document classes will have their fields renamed and break.
+# ── Android & Jetpack Core ────────────────────────────────────────────────────
+# Ensure ViewModels, Enums, and Parcelables are not stripped or renamed
+-keep class * extends androidx.lifecycle.ViewModel { *; }
+
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final android.os.Parcelable$Creator CREATOR;
+}
+
+# ── App Data & Room ───────────────────────────────────────────────────────────
+# Room needs the Database and the generated _Impl classes
+-keep class * extends androidx.room.RoomDatabase
+-keep class com.rakkibento.pos.data.local.**_Impl { *; }
+
+# Keep data entities for Room and Firestore serialization
 -keep class com.rakkibento.pos.data.local.entities.** { *; }
 -keep class com.rakkibento.pos.data.** { *; }
--keepclasseswithmembernames class * { native <methods>; }
--keepclassmembers class * extends androidx.lifecycle.ViewModel { public <init>(...);}
 
-# ── Room ──────────────────────────────────────────────────────────────────────
-# Room usually handles its own rules, but these help prevent shrinking issues
--keep class * extends androidx.room.RoomDatabase
--keep @androidx.room.Dao interface *
--dontwarn androidx.room.paging.**
+# ── WorkManager ───────────────────────────────────────────────────────────────
+# WorkManager uses reflection to instantiate Workers
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+# Keep your specific worker classes
+-keep class com.rakkibento.pos.utils.*Worker { *; }
+-keep class com.rakkibento.pos.utils.SalesPDFExportWorker { *; }
+-keep class com.rakkibento.pos.utils.SalesPDFBackupWorker { *; }
+-dontwarn androidx.work.**
 
-# ── Firebase ──────────────────────────────────────────────────────────────────
-# Firestore uses reflection to serialize/deserialize your objects.
--keep class com.google.firebase.firestore.** { *; }
--keep class com.google.android.gms.** { *; }
--keepnames class com.google.firebase.firestore.FieldValue
--dontwarn com.google.firebase.**
--dontwarn com.google.android.gms.**
-
-# ── Firebase Auth / Google Sign-In ───────────────────────────────────────────
--keep class com.google.android.libraries.identity.googleid.** { *; }
--keep class androidx.credentials.** { *; }
--dontwarn androidx.credentials.**
-
-# ── Google Drive API ─────────────────────────────────────────────────────────
-# The Google API client uses reflection heavily for JSON serialisation.
+# ── Google API, Drive & Auth ──────────────────────────────────────────────────
 -keep class com.google.api.** { *; }
 -keep class com.google.apis.** { *; }
 -keep class com.google.api.services.drive.** { *; }
 -keep class com.google.api.client.** { *; }
--keep class com.google.api.client.googleapis.** { *; }
--keep class com.google.api.client.json.** { *; }
--keep class com.google.api.client.http.** { *; }
+
+# Keep fields annotated with @Key (used for JSON mapping in Google Client)
+-keepclassmembers class * {
+  @com.google.api.client.util.Key <fields>;
+}
+
 -keepclassmembers class * extends com.google.api.client.json.GenericJson { *** *; }
 -keepclassmembers class * extends com.google.api.client.util.GenericData { *** *; }
--keep class com.google.api.client.json.gson.** { *; }
--dontwarn com.google.api.**
--dontwarn com.google.apis.**
-# Required by google-api-client-android to suppress legacy Apache HTTP warnings
--dontwarn org.apache.http.**
--dontwarn android.net.http.**
 
-# ── gRPC (Firestore transport) ────────────────────────────────────────────────
--keep class io.grpc.** { *; }
+-dontwarn com.google.api.client.extensions.android.**
+-dontwarn com.google.api.client.googleapis.extensions.android.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn org.checkerframework.**
+
+# ── Credential Manager & Google ID ───────────────────────────────────────────
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn androidx.credentials.**
+
+# ── Firebase & Firestore ─────────────────────────────────────────────────────
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
+# gRPC warnings (Firestore dependency)
 -dontwarn io.grpc.**
--keep class io.perfmark.** { *; }
--dontwarn io.perfmark.**
+-dontwarn com.google.common.util.concurrent.**
 
-# ── WorkManager ───────────────────────────────────────────────────────────────
-# WorkManager discovers Worker classes by name at runtime.
--keep class * extends androidx.work.Worker
--keep class * extends androidx.work.CoroutineWorker
--keep class * extends androidx.work.ListenableWorker {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
-}
--keep class androidx.work.** { *; }
--dontwarn androidx.work.**
-
-# ── jBCrypt (local password hashing) ─────────────────────────────────────────
-# Prevents the hashing logic from being optimized away or broken
--keep class org.mindrot.jbcrypt.** { *; }
-
-# ── BouncyCastle (Firebase scrypt offline verification) ───────────────────────
+# ── BouncyCastle & jBCrypt ────────────────────────────────────────────────────
 -keep class org.bouncycastle.** { *; }
 -dontwarn org.bouncycastle.**
+-keep class org.mindrot.jbcrypt.** { *; }
 
-# 6. Cloudinary and Coil
-# These libraries generally have their own rules, but adding these ensures
-# that your image loading works after the app is signed.
+# ── Thermal Printer (ESCPOS) ──────────────────────────────────────────────────
+-keep class com.github.DantSu.** { *; }
+-dontwarn com.github.DantSu.**
+
+# ── Cloudinary & Coil ─────────────────────────────────────────────────────────
 -keep class com.cloudinary.** { *; }
--dontwarn com.cloudinary.**
 -keep class io.coil.** { *; }
+-dontwarn io.coil.**
 
-# ── Kotlin coroutines ─────────────────────────────────────────────────────────
+# ── Coroutines & Networking ───────────────────────────────────────────────────
 -keep class kotlinx.coroutines.** { *; }
 -dontwarn kotlinx.coroutines.**
 -dontwarn kotlin.reflect.**
 
-# ── Gson (used by Google API client) ─────────────────────────────────────────
 -keep class com.google.gson.** { *; }
 -keepnames class * implements com.google.gson.TypeAdapterFactory
 -keepnames class * implements com.google.gson.JsonSerializer
 -keepnames class * implements com.google.gson.JsonDeserializer
--dontwarn com.google.gson.**
 
-# ── Miscellaneous suppressions ────────────────────────────────────────────────
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn retrofit2.**
+-dontwarn org.conscrypt.**
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+
+# ── Miscellaneous Suppressions ───────────────────────────────────────────────
 -dontwarn javax.annotation.**
 -dontwarn sun.misc.**
 -dontwarn java.lang.invoke.**
+-dontwarn org.apache.http.**
+-dontwarn android.net.http.**
+-keepclasseswithmembernames class * { native <methods>; }
