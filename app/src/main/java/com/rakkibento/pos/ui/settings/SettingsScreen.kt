@@ -279,11 +279,7 @@ fun SettingsScreen(
 
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = Color(
-                                                0xFFF5F5F5
-                                            )
-                                        ),
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Row(
@@ -323,9 +319,7 @@ fun SettingsScreen(
                                             Button(
                                                 onClick = { viewModel.syncNow(userId) },
                                                 enabled = syncState !is SyncState.Syncing,
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFFFF751F)
-                                                ),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                 shape = RoundedCornerShape(8.dp),
                                                 contentPadding = if (isMobile) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else ButtonDefaults.ContentPadding
                                             ) {
@@ -368,11 +362,7 @@ fun SettingsScreen(
 
                                         Card(
                                             modifier = Modifier.fillMaxWidth(),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = Color(
-                                                    0xFFF5F5F5
-                                                )
-                                            ),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             if (isMobile) {
@@ -386,9 +376,7 @@ fun SettingsScreen(
                                                         Icon(
                                                             imageVector = if (isDriveConnected) Icons.Default.CloudDone else Icons.Default.CloudOff,
                                                             contentDescription = null,
-                                                            tint = if (isDriveConnected) Color(
-                                                                0xFF4CAF50
-                                                            ) else Color.Gray,
+                                                            tint = if (isDriveConnected) Color(0xFF4CAF50) else Color.Gray,
                                                             modifier = Modifier.size(20.dp)
                                                         )
                                                         Spacer(modifier = Modifier.width(8.dp))
@@ -425,11 +413,7 @@ fun SettingsScreen(
                                                                     }
                                                                 },
                                                                 modifier = Modifier.weight(1f),
-                                                                colors = ButtonDefaults.buttonColors(
-                                                                    containerColor = Color(
-                                                                        0xFF1565C0
-                                                                    )
-                                                                ),
+                                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                                 shape = RoundedCornerShape(8.dp),
                                                                 contentPadding = PaddingValues(
                                                                     horizontal = 8.dp,
@@ -455,16 +439,11 @@ fun SettingsScreen(
                                                             Button(
                                                                 onClick = {
                                                                     if (driveConnectionState !is DriveConnectionState.Loading) {
-                                                                        viewModel.disconnectGoogleDrive(
-                                                                            context,
-                                                                            userId
-                                                                        )
+                                                                        viewModel.disconnectGoogleDrive(context, userId)
                                                                     }
                                                                 },
                                                                 modifier = Modifier.weight(1f),
-                                                                colors = ButtonDefaults.buttonColors(
-                                                                    containerColor = Color.LightGray
-                                                                ),
+                                                                colors = ButtonDefaults.buttonColors(containerColor = Color.LightGray),
                                                                 shape = RoundedCornerShape(8.dp),
                                                                 contentPadding = PaddingValues(
                                                                     horizontal = 8.dp,
@@ -484,16 +463,11 @@ fun SettingsScreen(
                                                         Button(
                                                             onClick = {
                                                                 if (driveConnectionState !is DriveConnectionState.Loading) {
-                                                                    viewModel.startGoogleDriveConnection(
-                                                                        context,
-                                                                        userId
-                                                                    )
+                                                                    viewModel.startGoogleDriveConnection(context, userId)
                                                                 }
                                                             },
                                                             modifier = Modifier.fillMaxWidth(),
-                                                            colors = ButtonDefaults.buttonColors(
-                                                                containerColor = Color(0xFFFF751F)
-                                                            ),
+                                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                             shape = RoundedCornerShape(8.dp),
                                                             contentPadding = PaddingValues(
                                                                 horizontal = 8.dp,
@@ -502,9 +476,7 @@ fun SettingsScreen(
                                                         ) {
                                                             if (driveConnectionState is DriveConnectionState.Loading) {
                                                                 CircularProgressIndicator(
-                                                                    modifier = Modifier.size(
-                                                                        16.dp
-                                                                    ),
+                                                                    modifier = Modifier.size(16.dp),
                                                                     color = Color.White,
                                                                     strokeWidth = 2.dp
                                                                 )
@@ -543,9 +515,7 @@ fun SettingsScreen(
 
                                         Card(
                                             modifier = Modifier.fillMaxWidth(),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = Color(0xFFF5F5F5)
-                                            ),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Row(
@@ -576,9 +546,7 @@ fun SettingsScreen(
                                                         adminPasswordError = null
                                                         showPasswordDialog = true
                                                     },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = Color(0xFFFF751F)
-                                                    ),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                     shape = RoundedCornerShape(8.dp),
                                                     contentPadding = if (isMobile) PaddingValues(horizontal = 8.dp, vertical = 4.dp) else ButtonDefaults.ContentPadding
                                                 ) {
@@ -612,9 +580,7 @@ fun SettingsScreen(
 
                                         Card(
                                             modifier = Modifier.fillMaxWidth(),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = Color(0xFFF5F5F5)
-                                            ),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Row(
@@ -648,9 +614,7 @@ fun SettingsScreen(
                                                             Toast.makeText(context, "No Internet Access", Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = Color(0xFFFF751F)
-                                                    ),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                     shape = RoundedCornerShape(8.dp)
                                                 ) {
                                                     Text(
@@ -685,9 +649,7 @@ fun SettingsScreen(
 
                                             Card(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = Color(0xFFF5F5F5)
-                                                ),
+                                                colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                                 shape = RoundedCornerShape(12.dp)
                                             ) {
                                                 Row(
@@ -715,9 +677,7 @@ fun SettingsScreen(
 
                                                     Button(
                                                         onClick = onNavigateToAuditLog,
-                                                        colors = ButtonDefaults.buttonColors(
-                                                            containerColor = Color(0xFFFF751F)
-                                                        ),
+                                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                         shape = RoundedCornerShape(8.dp)
                                                     ) {
                                                         Text(
@@ -735,9 +695,7 @@ fun SettingsScreen(
 
                                         Card(
                                             modifier = Modifier.fillMaxWidth(),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = Color(0xFFF5F5F5)
-                                            ),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Row(
@@ -765,9 +723,7 @@ fun SettingsScreen(
 
                                                 Button(
                                                     onClick = onNavigateToInventoryHistory,
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = Color(0xFFFF751F)
-                                                    ),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                     shape = RoundedCornerShape(8.dp)
                                                 ) {
                                                     Text(
@@ -802,9 +758,7 @@ fun SettingsScreen(
 
                                         Card(
                                             modifier = Modifier.fillMaxWidth(),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = Color(0xFFF5F5F5)
-                                            ),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Row(
@@ -832,9 +786,7 @@ fun SettingsScreen(
 
                                                 Button(
                                                     onClick = { viewModel.exportDatabase(userId) },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = Color(0xFFFF751F)
-                                                    ),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                                     shape = RoundedCornerShape(8.dp)
                                                 ) {
                                                     Text(
@@ -853,9 +805,7 @@ fun SettingsScreen(
                                     Button(
                                         onClick = { showLogoutDialog = true },
                                         modifier = Modifier.fillMaxWidth().height(50.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFFE21A22)
-                                        ),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Icon(
