@@ -187,13 +187,15 @@ fun InventoryScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            Icons.Default.Add,
+                                            Icons.Default.Repeat,
                                             contentDescription = null,
                                             modifier = Modifier.size(if (isMobile) 18.dp else 24.dp),
                                             tint = Color.White,
                                         )
-                                        Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 8.dp))
-                                        Text(if (isMobile) "RESTOCK" else "RESTOCK", fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        if (!isMobile) {
+                                            Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 8.dp))
+                                            Text("RESTOCK", fontFamily = InterBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        }
                                     }
                                 }
                             }
@@ -275,47 +277,52 @@ fun InventoryScreen(
                 }
             }
         }
-    }
 
-    if (showRestockDialog) {
-        RestockDialog(
-            ingredients = ingredients.filter { it.isActive == 1 },
-            onDismiss = { showRestockDialog = false },
-            onRestock = { id, qty ->
-                viewModel.restockIngredient(id, qty)
-                showRestockDialog = false
-            }
-        )
-    }
 
-    if (showAddDialog) {
-        AddIngredientDialog(
-            onDismiss = { showAddDialog = false },
-            onAdd = { name, qty, reorder, extraPrice ->
-                viewModel.addIngredient(name, qty, reorder, extraPrice)
-                showAddDialog = false
-            }
-        )
-    }
+        if (showRestockDialog) {
+            RestockDialog(
+                ingredients = ingredients.filter { it.isActive == 1 },
+                isMobile = isMobile,
+                onDismiss = { showRestockDialog = false },
+                onRestock = { id, qty ->
+                    viewModel.restockIngredient(id, qty)
+                    showRestockDialog = false
+                }
+            )
+        }
 
-    if (showUpdateDialog && selectedIngredientToUpdate != null) {
-        UpdateIngredientDialog(
-            ingredient = selectedIngredientToUpdate!!,
-            onDismiss = {
-                showUpdateDialog = false
-                selectedIngredientToUpdate = null
-            },
-            onUpdate = { id, name, unit, reorder, extraPrice ->
-                viewModel.updateIngredient(id, name, unit, reorder, extraPrice)
-                showUpdateDialog = false
-                selectedIngredientToUpdate = null
-            },
-            onToggleStatus = { id ->
-                viewModel.toggleIngredientStatus(id)
-                showUpdateDialog = false
-                selectedIngredientToUpdate = null
-            }
-        )
+        if (showAddDialog) {
+            AddIngredientDialog(
+                isMobile = isMobile,
+                onDismiss = { showAddDialog = false },
+                onAdd = { name, qty, reorder, extraPrice ->
+                    viewModel.addIngredient(name, qty, reorder, extraPrice)
+                    showAddDialog = false
+                }
+            )
+        }
+
+        if (showUpdateDialog && selectedIngredientToUpdate != null) {
+            UpdateIngredientDialog(
+                ingredient = selectedIngredientToUpdate!!,
+                isMobile = isMobile,
+                onDismiss = {
+                    showUpdateDialog = false
+                    selectedIngredientToUpdate = null
+                },
+                onUpdate = { id, name, unit, reorder, extraPrice ->
+                    viewModel.updateIngredient(id, name, unit, reorder, extraPrice)
+                    showUpdateDialog = false
+                    selectedIngredientToUpdate = null
+                },
+                onToggleStatus = { id ->
+                    viewModel.toggleIngredientStatus(id)
+                    showUpdateDialog = false
+                    selectedIngredientToUpdate = null
+                }
+            )
+        }
+
     }
 }
 
@@ -391,6 +398,7 @@ fun InventoryRow(
 @Composable
 fun RestockDialog(
     ingredients: List<IngredientEntity>,
+    isMobile: Boolean = false,
     onDismiss: () -> Unit,
     onRestock: (String, Double) -> Unit
 ) {
@@ -405,14 +413,27 @@ fun RestockDialog(
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                Text("Restock Item", fontWeight = FontWeight.Black, fontSize = 24.sp, color = Color.Black, fontFamily = InterBold)
+                Text(
+                    "Restock Item",
+                    fontWeight = FontWeight.Black,
+                    fontSize = if (isMobile) 20.sp else 24.sp,
+                    color = Color.Black,
+                    fontFamily = InterBold
+                )
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Item", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    "Item",
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                    fontSize = if (isMobile) 16.sp else 20.sp,
+                    fontFamily = DMSansBold,
+                    modifier = Modifier.padding(start = 8.dp))
                 Spacer(modifier = Modifier.height(8.dp))
                 ExposedDropdownMenuBox(
                     expanded = expanded,
                     onExpandedChange = { expanded = !expanded },
-                    modifier = Modifier.background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp))
+                    modifier = Modifier.background(Color(0xFFf3f4f0),
+                        shape = RoundedCornerShape(12.dp))
                 ) {
                     OutlinedTextField(
                         value = selectedIngredient?.name ?: "",
@@ -421,7 +442,7 @@ fun RestockDialog(
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                         placeholder = { Text("Select Ingredient") },
-                        textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                        textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                         singleLine = true,
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                             focusedTextColor = Color.Black,
@@ -439,7 +460,7 @@ fun RestockDialog(
                     ) {
                         ingredients.forEach { ingredient ->
                             DropdownMenuItem(
-                                text = { Text(ingredient.name, color = Color.Black, fontSize = 18.sp, fontFamily = DMSansRegular) },
+                                text = { Text(ingredient.name, color = Color.Black, fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular) },
                                 onClick = {
                                     selectedIngredient = ingredient
                                     expanded = false
@@ -451,7 +472,13 @@ fun RestockDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    "Quantity",
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                    fontSize = if (isMobile) 16.sp else 20.sp,
+                    fontFamily = DMSansBold,
+                    modifier = Modifier.padding(start = 8.dp))
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = quantityText,
@@ -459,7 +486,7 @@ fun RestockDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     placeholder = { Text("Enter quantity")},
-                    textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                    textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
@@ -481,7 +508,7 @@ fun RestockDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color.LightGray),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 18.sp, fontFamily = InterBold)
+                        Text("Cancel", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                     Button(
                         onClick = {
@@ -494,7 +521,7 @@ fun RestockDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Text("Restock", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 18.sp, fontFamily = InterBold)
+                        Text("Restock", fontWeight = FontWeight.Bold, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                 }
             }
@@ -505,6 +532,7 @@ fun RestockDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddIngredientDialog(
+    isMobile: Boolean = false,
     onDismiss: () -> Unit,
     onAdd: (String, Double, Double, Double) -> Unit
 ) {
@@ -528,17 +556,30 @@ fun AddIngredientDialog(
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
             @Suppress("UNUSED_EXPRESSION")
-            Column(modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState())) {
-                Text("Add New Ingredient", fontWeight = FontWeight.Black, fontSize = 24.sp, color = Color.Black, fontFamily = InterBold)
+            Column(modifier = Modifier.padding(if (isMobile) 16.dp else 24.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "Add New Ingredient",
+                    fontWeight = FontWeight.Black,
+                    fontSize = if (isMobile) 20.sp else 24.sp,
+                    color = Color.Black,
+                    fontFamily = InterBold
+                )
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Ingredient Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    "Ingredient Name",
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                    fontSize = if (isMobile) 16.sp else 20.sp,
+                    fontFamily = DMSansBold,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = nameText,
                     onValueChange = { if (it.length <= 30) nameText = it },
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     placeholder = { Text("Enter ingredient name")},
-                    textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                    textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -553,7 +594,7 @@ fun AddIngredientDialog(
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                        Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         OutlinedTextField(
                             value = quantityText,
                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) quantityText = it },
@@ -572,14 +613,14 @@ fun AddIngredientDialog(
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                        Text(if (isMobile) "Level" else "Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         OutlinedTextField(
                             value = reorderText,
                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) reorderText = it },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                             placeholder = { Text("0")},
-                            textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                            textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -594,7 +635,7 @@ fun AddIngredientDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text("Extra Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                Text("Extra Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = extraPriceText,
@@ -607,7 +648,7 @@ fun AddIngredientDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     placeholder = { Text("0.00")},
-                    textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                    textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -627,7 +668,7 @@ fun AddIngredientDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color.LightGray),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 18.sp, fontFamily = InterBold)
+                        Text("Cancel", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                     Button(
                         onClick = {
@@ -644,7 +685,7 @@ fun AddIngredientDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Text("Add Ingredient", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 18.sp, fontFamily = InterBold)
+                        Text(if (isMobile) "Add" else "Add Ingredient", fontWeight = FontWeight.Bold, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                 }
 
@@ -660,6 +701,7 @@ fun AddIngredientDialog(
 @Composable
 fun UpdateIngredientDialog(
     ingredient: IngredientEntity,
+    isMobile: Boolean = false,
     onDismiss: () -> Unit,
     onUpdate: (String, String, String, Double, Double) -> Unit,
     onToggleStatus: (String) -> Unit
@@ -686,15 +728,15 @@ fun UpdateIngredientDialog(
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         ) {
             Column(modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState())) {
-                Text("Update Ingredient", fontWeight = FontWeight.Black, fontSize = 24.sp, color = Color.Black, fontFamily = InterBold)
+                Text("Update Ingredient", fontWeight = FontWeight.Black, fontSize = if (isMobile) 20.sp else 24.sp, color = Color.Black, fontFamily = InterBold)
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Ingredient Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                Text("Ingredient Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = nameText,
                     onValueChange = { if (it.length <= 30) nameText = it },
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
-                    textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                    textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -708,7 +750,7 @@ fun UpdateIngredientDialog(
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Unit", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                        Text("Unit", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         Spacer(modifier = Modifier.height(8.dp))
                         ExposedDropdownMenuBox(
                             expanded = expanded,
@@ -721,7 +763,7 @@ fun UpdateIngredientDialog(
                                 readOnly = true,
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                                 modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                                textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                                 singleLine = true,
                                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                                     focusedTextColor = Color.Black,
@@ -739,7 +781,7 @@ fun UpdateIngredientDialog(
                             ) {
                                 units.forEach { unit ->
                                     DropdownMenuItem(
-                                        text = { Text(unit, color = Color.Black, fontSize = 18.sp, fontFamily = DMSansRegular) },
+                                        text = { Text(unit, color = Color.Black, fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular) },
                                         onClick = {
                                             selectedUnit = unit
                                             expanded = false
@@ -750,14 +792,14 @@ fun UpdateIngredientDialog(
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                        Text(if (isMobile) "Reorder" else "Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = reorderText,
                             onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) reorderText = it },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
-                            textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                            textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -772,7 +814,7 @@ fun UpdateIngredientDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text("Extra Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                Text("Extra Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = extraPriceText,
@@ -784,7 +826,7 @@ fun UpdateIngredientDialog(
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
-                    textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
+                    textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -803,7 +845,7 @@ fun UpdateIngredientDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = if (ingredient.isActive == 1) Color(0xFFE21A22) else Color(0xFF4CAF50)),
                     shape = RoundedCornerShape(24.dp)
                 ) {
-                    Text(if (ingredient.isActive == 1) "Hide" else "Show", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 18.sp, fontFamily = InterBold)
+                    Text(if (ingredient.isActive == 1) "Hide" else "Show", fontWeight = FontWeight.Bold, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -815,7 +857,7 @@ fun UpdateIngredientDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color.LightGray),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = 18.sp, fontFamily = InterBold)
+                        Text("Cancel", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                     Button(
                         onClick = {
@@ -831,7 +873,7 @@ fun UpdateIngredientDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Text("Update", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 18.sp, fontFamily = InterBold)
+                        Text("Update", fontWeight = FontWeight.Bold, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                 }
 

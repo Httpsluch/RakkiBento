@@ -2,9 +2,11 @@ package com.rakkibento.pos.ui.inventory_log
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.*
 import com.rakkibento.pos.data.local.dao.InventoryMovementDao
 import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import java.util.*
 
@@ -25,51 +27,52 @@ class InventoryHistoryViewModel(
     private val _sortOrder = MutableStateFlow(SortOrder.DESC)
     val sortOrder = _sortOrder.asStateFlow()
 
-    val inventoryHistory: StateFlow<List<MovementWithIngredientName>> = combine(
-        inventoryMovementDao.getAllMovements(),
-        ingredientDao.getAllIngredientsFlow(),
-        combine(_startDate, _endDate, _sortColumn, _sortOrder) { s, e, c, o ->
-            FilterParams(s, e, c, o)
+    private val allIngredients = ingredientDao.getAllIngredientsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val inventoryHistory: Flow<PagingData<MovementWithIngredientName>> = combine(
+        _startDate, _endDate, _sortColumn, _sortOrder
+    ) { s, e, c, o ->
+        FilterParams(s, e, c, o)
+    }.flatMapLatest { params ->
+        val endOfDay = params.endDate?.let {
+            Calendar.getInstance().apply {
+                timeInMillis = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+        } ?: params.startDate?.let {
+            Calendar.getInstance().apply {
+                timeInMillis = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
         }
-    ) { movements, ingredients, params ->
-        if (movements.isEmpty()) return@combine emptyList()
 
-        val ingredientMap = ingredients.associateBy({ it.firebaseId }, { it.name })
-
-        var filtered = movements.map { mov ->
-            MovementWithIngredientName(
-                movement = mov,
-                ingredientName = ingredientMap[mov.ingredientId] ?: "Unknown Item"
-            )
-        }
-
-        if (params.startDate != null) {
-            filtered = filtered.filter { it.movement.createdAt >= params.startDate }
-            if (params.endDate != null) {
-                val endOfDay = Calendar.getInstance().apply {
-                    timeInMillis = params.endDate
-                    set(Calendar.HOUR_OF_DAY, 23)
-                    set(Calendar.MINUTE, 59)
-                    set(Calendar.SECOND, 59)
-                    set(Calendar.MILLISECOND, 999)
-                }.timeInMillis
-                filtered = filtered.filter { it.movement.createdAt <= endOfDay }
+        Pager(
+            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+            pagingSourceFactory = {
+                inventoryMovementDao.getFilteredMovements(
+                    startDate = params.startDate,
+                    endDate = endOfDay,
+                    sortColumn = params.sortColumn.name,
+                    isDesc = if (params.sortOrder == SortOrder.DESC) 1 else 0
+                )
+            }
+        ).flow.map { pagingData ->
+            val ingredientMap = allIngredients.value.associateBy({ it.firebaseId }, { it.name })
+            pagingData.map { mov ->
+                MovementWithIngredientName(
+                    movement = mov,
+                    ingredientName = ingredientMap[mov.ingredientId] ?: "Unknown Item"
+                )
             }
         }
-
-        if (params.sortOrder == SortOrder.NONE) {
-            return@combine filtered.sortedByDescending { it.movement.createdAt }
-        }
-
-        val desc = params.sortOrder == SortOrder.DESC
-        when (params.sortColumn) {
-            InventoryColumn.ITEM -> if (desc) filtered.sortedByDescending { it.ingredientName } else filtered.sortedBy { it.ingredientName }
-            InventoryColumn.TYPE -> if (desc) filtered.sortedByDescending { it.movement.movementType } else filtered.sortedBy { it.movement.movementType }
-            InventoryColumn.QTY -> if (desc) filtered.sortedByDescending { it.movement.quantity } else filtered.sortedBy { it.movement.quantity }
-            InventoryColumn.REASON -> if (desc) filtered.sortedByDescending { it.movement.reason ?: "" } else filtered.sortedBy { it.movement.reason ?: "" }
-            InventoryColumn.DATE -> if (desc) filtered.sortedByDescending { it.movement.createdAt } else filtered.sortedBy { it.movement.createdAt }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.cachedIn(viewModelScope)
 
     fun onDateRangeSelected(start: Long?, end: Long?) {
         _startDate.value = start

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +24,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
 import java.text.SimpleDateFormat
@@ -43,7 +47,7 @@ fun AuditLogScreen(
     onNavigateToDashboard: () -> Unit,
     onNavigateToSales: () -> Unit
 ) {
-    val auditLogs by viewModel.auditLogs.collectAsState()
+    val auditLogs = viewModel.auditLogs.collectAsLazyPagingItems()
     val sortColumn by viewModel.sortColumn.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
     val startDate by viewModel.startDate.collectAsState()
@@ -420,22 +424,53 @@ fun AuditLogScreen(
 
                                     Spacer(modifier = Modifier.height(8.dp))
 
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .verticalScroll(rememberScrollState())
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        if (auditLogs.isEmpty()) {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth().padding(48.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text("No logs found for this period.", color = Color.Gray, fontSize = 18.sp, fontFamily = DMSansRegular)
-                                            }
-                                        } else {
-                                            auditLogs.forEach { log ->
+                                        items(
+                                            count = auditLogs.itemCount,
+                                            key = auditLogs.itemKey { it.log.logId }
+                                        ) { index ->
+                                            auditLogs[index]?.let { log ->
                                                 AuditLogItem(log = log, isMobile = isMobileDevice)
                                                 HorizontalDivider(color = Color.LightGray, thickness = 0.5.dp)
+                                            }
+                                        }
+
+                                        when (val loadState = auditLogs.loadState.refresh) {
+                                            is LoadState.Loading -> {
+                                                item {
+                                                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                                        CircularProgressIndicator(color = Color(0xFFFF751F))
+                                                    }
+                                                }
+                                            }
+                                            is LoadState.Error -> {
+                                                item {
+                                                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                                        Text("Error loading logs", color = Color.Red)
+                                                    }
+                                                }
+                                            }
+                                            is LoadState.NotLoading -> {
+                                                if (auditLogs.itemCount == 0) {
+                                                    item {
+                                                        Box(
+                                                            modifier = Modifier.fillMaxWidth().padding(48.dp),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text("No logs found for this period.", color = Color.Gray, fontSize = 18.sp, fontFamily = DMSansRegular)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (auditLogs.loadState.append is LoadState.Loading) {
+                                            item {
+                                                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                                    CircularProgressIndicator(color = Color(0xFFFF751F))
+                                                }
                                             }
                                         }
                                     }

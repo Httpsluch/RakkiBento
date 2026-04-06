@@ -2,9 +2,11 @@ package com.rakkibento.pos.ui.audit_log
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.*
 import com.rakkibento.pos.data.local.dao.AuditLogDao
 import com.rakkibento.pos.data.local.dao.UserDao
 import com.rakkibento.pos.data.local.entities.AuditLogEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import java.util.*
 
@@ -25,63 +27,52 @@ class AuditLogViewModel (
     private val _sortOrder = MutableStateFlow(SortOrder.DESC)
     val sortOrder = _sortOrder.asStateFlow()
 
-    private val allStaff = userDao.getAllStaff()
+    private val allStaff = userDao.getAllStaff().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val auditLogs: StateFlow<List<AuditLogWithUsername>> = combine(
-        auditLogDao.getAllLogs(),
-        allStaff,
-        combine(_startDate, _endDate, _sortColumn, _sortOrder) { s, e, c, o ->
-            FilterParams(s,e,c,o)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val auditLogs: Flow<PagingData<AuditLogWithUsername>> = combine(
+        _startDate, _endDate, _sortColumn, _sortOrder
+    ) { s, e, c, o ->
+        FilterParams(s, e, c, o)
+    }.flatMapLatest { params ->
+        val endOfDay = params.endDate?.let {
+            Calendar.getInstance().apply {
+                timeInMillis = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+        } ?: params.startDate?.let {
+            Calendar.getInstance().apply {
+                timeInMillis = it
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
         }
-    ) { logs, users, params ->
-        if (logs.isEmpty()) return@combine emptyList()
 
-        val userMap = users.associateBy({ it.firebaseUid }, { it.username })
-
-        var filteredLogs = logs.map { log ->
-            AuditLogWithUsername(
-                log = log,
-                username = userMap[log.userId] ?: log.userId
-            )
-        }
-
-        if (params.startDate != null) {
-            filteredLogs = filteredLogs.filter { it.log.createdAt >= params.startDate }
-
-            if (params.endDate != null) {
-                val endOfDay = Calendar.getInstance().apply {
-                    timeInMillis = params.endDate
-                    set(Calendar.HOUR_OF_DAY, 23)
-                    set(Calendar.MINUTE, 59)
-                    set(Calendar.SECOND, 59)
-                    set(Calendar.MILLISECOND, 999)
-                }.timeInMillis
-                filteredLogs = filteredLogs.filter { it.log.createdAt <= endOfDay }
-            } else {
-                val endOfStartDay = Calendar.getInstance().apply {
-                    timeInMillis = params.startDate
-                    set(Calendar.HOUR_OF_DAY, 23)
-                    set(Calendar.MINUTE, 59)
-                    set(Calendar.SECOND, 59)
-                    set(Calendar.MILLISECOND, 999)
-                }.timeInMillis
-                filteredLogs = filteredLogs.filter { it.log.createdAt <= endOfStartDay }
+        Pager(
+            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+            pagingSourceFactory = { 
+                auditLogDao.getFilteredLogs(
+                    startDate = params.startDate,
+                    endDate = endOfDay,
+                    sortColumn = params.sortColumn.name,
+                    isDesc = if (params.sortOrder == SortOrder.DESC) 1 else 0
+                )
+            }
+        ).flow.map { pagingData ->
+            val userMap = allStaff.value.associateBy({ it.firebaseUid }, { it.username })
+            pagingData.map { log ->
+                AuditLogWithUsername(
+                    log = log,
+                    username = userMap[log.userId] ?: log.userId
+                )
             }
         }
-
-        if (filteredLogs.isEmpty()) return@combine emptyList()
-
-        if (params.sortOrder == SortOrder.NONE) return@combine filteredLogs.sortedByDescending { it.log.createdAt }
-
-        val desc = params.sortOrder == SortOrder.DESC
-        when (params.sortColumn) {
-            AuditLogColumn.MODULE      -> if (desc) filteredLogs.sortedByDescending { it.log.relatedTable ?: "" } else filteredLogs.sortedBy { it.log.relatedTable ?: "" }
-            AuditLogColumn.PERSON      -> if (desc) filteredLogs.sortedByDescending { it.username } else filteredLogs.sortedBy { it.username }
-            AuditLogColumn.DESCRIPTION -> if (desc) filteredLogs.sortedByDescending { it.log.description ?: "" } else filteredLogs.sortedBy { it.log.description ?: "" }
-            AuditLogColumn.ACTION      -> if (desc) filteredLogs.sortedByDescending { it.log.action } else filteredLogs.sortedBy { it.log.action }
-            AuditLogColumn.DATE        -> if (desc) filteredLogs.sortedByDescending { it.log.createdAt } else filteredLogs.sortedBy { it.log.createdAt }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.cachedIn(viewModelScope)
 
     fun onDateRangeSelected(start: Long?, end: Long?) {
         _startDate.value = start

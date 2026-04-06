@@ -72,13 +72,6 @@ fun MenuScreen(
         menuItems.filter { it.category?.equals(selectedCategory, ignoreCase = true) == true && it.isActive == 0 }
     }
 
-    if (showAddMenuDialog) {
-        AddMenuDialog(
-            viewModel = viewModel,
-            onDismiss = { showAddMenuDialog = false }
-        )
-    }
-
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -269,12 +262,21 @@ fun MenuScreen(
                 }
             }
         }
+
+        if (showAddMenuDialog) {
+            AddMenuDialog(
+                isMobile = isMobile,
+                viewModel = viewModel,
+                onDismiss = { showAddMenuDialog = false }
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddMenuDialog(
+    isMobile: Boolean = false,
     viewModel: MenuViewModel,
     onDismiss: () -> Unit
 ) {
@@ -319,7 +321,7 @@ fun AddMenuDialog(
                     text = "Add Menu",
                     fontWeight = FontWeight.Bold,
                     fontFamily = InterBold,
-                    fontSize = 24.sp,
+                    fontSize = if (isMobile) 20.sp else 24.sp,
                     color = Color.Black,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
@@ -362,7 +364,7 @@ fun AddMenuDialog(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text("Product", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Product", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     OutlinedTextField(
                         value = name,
                         onValueChange = { if (it.length <= 30) name = it },
@@ -376,12 +378,12 @@ fun AddMenuDialog(
                         ),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
+                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Text("Price", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Price", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     OutlinedTextField(
                         value = price,
                         onValueChange = { 
@@ -400,12 +402,12 @@ fun AddMenuDialog(
                         ),
                         shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
+                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Text("Category", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("Category", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                     var catExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
                         expanded = catExpanded,
@@ -426,7 +428,7 @@ fun AddMenuDialog(
                             ),
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true,
-                            textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = 16.sp)
+                            textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
                         )
                         ExposedDropdownMenu(
                             expanded = catExpanded,
@@ -436,7 +438,7 @@ fun AddMenuDialog(
                         ) {
                             categories.forEach { cat ->
                                 DropdownMenuItem(
-                                    text = { Text(cat, color = Color.Black, fontFamily = DMSansRegular, fontSize = 16.sp)},
+                                    text = { Text(cat, color = Color.Black, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)},
                                     onClick = { selectedCategory = cat; catExpanded = false },
                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
                                 )
@@ -447,8 +449,8 @@ fun AddMenuDialog(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Ingredient", fontFamily = DMSansBold, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("Qty", fontFamily = DMSansBold, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(end = 100.dp))
+                        Text("Ingredient", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                        Text("Qty", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(end = if (isMobile) 90.dp else 100.dp))
                     }
 
                     selectedIngredients.forEachIndexed { index, pair ->
@@ -467,7 +469,7 @@ fun AddMenuDialog(
                     ) {
                         Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add ingredient", color = Color.Red, fontWeight = FontWeight.Bold)
+                        Text("Add ingredient", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 16.sp, fontFamily = InterRegular)
                     }
                 }
 
@@ -486,7 +488,7 @@ fun AddMenuDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                             shape = RoundedCornerShape(25.dp)
                         ) {
-                            Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold)
+                            Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                         }
                         Button(
                             onClick = {
@@ -515,7 +517,7 @@ fun AddMenuDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                             shape = RoundedCornerShape(25.dp)
                         ) {
-                            Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = InterBold)
+                            Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                         }
                     }
                 }
