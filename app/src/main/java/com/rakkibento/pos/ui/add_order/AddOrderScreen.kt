@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.add_order
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -38,12 +40,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.work.WorkManager
 import coil.compose.AsyncImage
 import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.SaleEntity
 import com.rakkibento.pos.data.local.entities.StockStatus
 import com.rakkibento.pos.ui.theme.*
+import com.rakkibento.pos.utils.PrintOrderTicketWorker
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,6 +69,9 @@ fun AddOrderScreen(
     val extraMenuItems by viewModel.extraMenuItems.collectAsState()
     val allIngredientOptions by viewModel.ingredientUiModels.collectAsState()
     val itemCanAddMore by viewModel.itemCanAddMore.collectAsState()
+    val isPrinterConfigured by viewModel.isPrinterConfigured.collectAsState()
+
+    val context = LocalContext.current
 
     LaunchedEffect(userId) {
         viewModel.setUserId(userId)
@@ -98,21 +105,35 @@ fun AddOrderScreen(
     }
 
     if (orderState.isOrderConfirmed && orderState.lastOrderResult != null) {
-        if (orderState.lastOrderResult!!.paymentMethod == PaymentMethod.PAY_LATER.name.lowercase()) {
+        val onDone = {
+            viewModel.clearOrder()
+            onBack()
+        }
+
+        val onPrint = {
+            if (isPrinterConfigured) {
+                WorkManager.getInstance(context).enqueue(
+                    PrintOrderTicketWorker.buildRequest(orderState.lastOrderResult!!.saleId)
+                )
+            } else {
+                Toast.makeText(
+                    context,
+                    "No connected printer. Cannot print, but proceeding with the transaction.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            onDone()
+        }
+
+        if (orderState.lastOrderResult!!.paymentMethod == PaymentMethod.PAY_LATER.name.lowercase(Locale.getDefault())) {
             PaymentPendingDialog(
                 sale = orderState.lastOrderResult!!,
-                onDone = {
-                    viewModel.clearOrder()
-                    onBack()
-                }
+                onPrint = onPrint
             )
         } else {
             PaymentSuccessDialog(
                 sale = orderState.lastOrderResult!!,
-                onDone = {
-                    viewModel.clearOrder()
-                    onBack()
-                }
+                onPrint = onPrint
             )
         }
     }
@@ -260,7 +281,7 @@ fun AddOrderScreen(
                                     .padding(bottom = 80.dp) // space for FAB
                             ) {
                                 items(filteredItems) { itemModel ->
-                                    val isCustomizable = itemModel.entity.category?.lowercase() !in listOf("sauces", "extra", "drinks")
+                                    val isCustomizable = itemModel.entity.category?.lowercase(Locale.getDefault()) !in listOf("sauces", "extra", "drinks")
                                     MenuItemCard(
                                         item = itemModel.entity,
                                         stockStatus = itemModel.stockStatus,
@@ -389,7 +410,7 @@ fun AddOrderScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             categories.forEach { category ->
                                 CategoryChip(
-                                    label = category.uppercase(),
+                                    label = category.uppercase(Locale.getDefault()),
                                     isSelected = selectedCategory.equals(
                                         category,
                                         ignoreCase = true
@@ -409,7 +430,7 @@ fun AddOrderScreen(
                         ) {
                             items(filteredItems) { itemModel ->
                                 val isCustomizable =
-                                    itemModel.entity.category?.lowercase() !in listOf(
+                                    itemModel.entity.category?.lowercase(Locale.getDefault()) !in listOf(
                                         "sauces",
                                         "extra",
                                         "drinks"
@@ -460,7 +481,7 @@ fun AddOrderScreen(
 @Composable
 fun PaymentSuccessDialog(
     sale: SaleEntity,
-    onDone: () -> Unit
+    onPrint: () -> Unit
 ) {
     Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
         BoxWithConstraints {
@@ -518,7 +539,7 @@ fun PaymentSuccessDialog(
                     Spacer(modifier = Modifier.height(32.dp))
 
                     Button(
-                        onClick = onDone,
+                        onClick = onPrint,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
@@ -550,7 +571,7 @@ fun PaymentSuccessDialog(
 @Composable
 fun PaymentPendingDialog(
     sale: SaleEntity,
-    onDone: () -> Unit
+    onPrint: () -> Unit
 ) {
     Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
         BoxWithConstraints {
@@ -604,7 +625,7 @@ fun PaymentPendingDialog(
                     Spacer(modifier = Modifier.height(32.dp))
 
                     Button(
-                        onClick = onDone,
+                        onClick = onPrint,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
@@ -675,8 +696,8 @@ fun CustomizationDialog(
         val relevantIngredients = allIngredientOptions.filter { it.entity.firebaseId in itemIngredientIds }
 
         (extraMenuItems + relevantIngredients)
-            .filter { it.entity.firebaseId != itemModel.entity.firebaseId && !it.entity.name.lowercase().contains("rice") }
-            .distinctBy { it.entity.name.lowercase().trim() }
+            .filter { it.entity.firebaseId != itemModel.entity.firebaseId && !it.entity.name.lowercase(Locale.getDefault()).contains("rice") }
+            .distinctBy { it.entity.name.lowercase(Locale.getDefault()).trim() }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -1825,6 +1846,7 @@ fun Header (userName: String, isMobile: Boolean = false){
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            @Suppress("DEPRECATION")
             Text(
                 text = "RAKKI BENTO",
                 fontFamily = FredokaBold,

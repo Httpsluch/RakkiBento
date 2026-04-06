@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,10 +55,13 @@ fun DashboardScreen(
     val processingOrders by viewModel.processingOrders.collectAsState()
     val popularDishes by viewModel.popularDishes.collectAsState()
     val managerPin by viewModel.managerPin.collectAsState()
+    val isPrinterConfigured by viewModel.isPrinterConfigured.collectAsState()
     
     var selectedOrder by remember { mutableStateOf<OrderDetails?>(null) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    
+    var showPrinterWarning by remember { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
@@ -154,7 +158,13 @@ fun DashboardScreen(
                                 completed = completedCount,
                                 totalOrders = totalOrdersCount,
                                 isMobile = isMobile,
-                                onNavigateToAddOrder = onNavigateToAddOrder
+                                onNavigateToAddOrder = {
+                                    if (isPrinterConfigured) {
+                                        onNavigateToAddOrder()
+                                    } else {
+                                        showPrinterWarning = true
+                                    }
+                                }
                             )
 
                             Spacer(modifier = Modifier.height(16.dp))
@@ -212,6 +222,33 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+
+    if (showPrinterWarning) {
+        AlertDialog(
+            onDismissRequest = { showPrinterWarning = false },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE21A22)) },
+            title = { Text("No Printer Connected", fontFamily = InterBold, fontWeight = FontWeight.Bold, color = Color.Black) },
+            text = { Text("A printer has not been configured yet. Do you want to proceed to Add Order anyway?", fontFamily = DMSansRegular, color = Color.Black) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPrinterWarning = false
+                        onNavigateToAddOrder()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F))
+                ) {
+                    Text("Proceed", color = Color.White, fontFamily = DMSansBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPrinterWarning = false }) {
+                    Text("Cancel", color = Color.Gray, fontFamily = DMSansBold)
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(16.dp)
+        )
     }
 
     if (selectedOrder != null) {

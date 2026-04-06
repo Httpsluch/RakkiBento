@@ -56,6 +56,14 @@ class DashboardViewModel(
             initialValue = null
         )
 
+    val isPrinterConfigured: StateFlow<Boolean> = settingDao.observeSetting("printer_address")
+        .map { it?.value != null }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
     val preparingCount = allSales.map { list ->
         val startOfToday = getStartOfToday()
         list.count { it.fulfillmentStatus == "processing" && it.createdAt >= startOfToday }

@@ -75,7 +75,8 @@ class AddOrderViewModel(
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
     private val inventoryMovementDao: InventoryMovementDao,
     private val userSessionDao: UserSessionDao,
-    private val auditLogDao: AuditLogDao
+    private val auditLogDao: AuditLogDao,
+    private val settingDao: SettingDao
 ) : ViewModel() {
 
     private val _orderUiState = MutableStateFlow(OrderUiState())
@@ -87,6 +88,14 @@ class AddOrderViewModel(
     private val allRecipesFlow = menuRecipeDao.getAllRecipes()
         .map { it.distinctBy { r -> "${r.itemId}_${r.ingredientId}" } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val isPrinterConfigured: StateFlow<Boolean> = settingDao.observeSetting("printer_address")
+        .map { it?.value != null }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
 
     init {
         loadNextOrderNumber()
