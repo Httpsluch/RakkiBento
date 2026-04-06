@@ -1,6 +1,9 @@
 package com.rakkibento.pos.ui.settings
 
 import android.app.Application
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -107,6 +110,54 @@ class SettingsViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = false
         )
+
+    // --- Printer Settings ---
+    val printerType: StateFlow<String> = settingDao.observeSetting("printer_type")
+        .map { it?.value ?: "58mm" }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = "58mm"
+        )
+
+    val selectedPrinterName: StateFlow<String?> = settingDao.observeSetting("printer_name")
+        .map { it?.value }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    val selectedPrinterAddress: StateFlow<String?> = settingDao.observeSetting("printer_address")
+        .map { it?.value }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    fun updatePrinterType(type: String) {
+        viewModelScope.launch {
+            settingDao.saveSetting(SettingEntity("printer_type", type, System.currentTimeMillis()))
+        }
+    }
+
+    fun updateSelectedPrinter(name: String, address: String) {
+        viewModelScope.launch {
+            settingDao.saveSetting(SettingEntity("printer_name", name, System.currentTimeMillis()))
+            settingDao.saveSetting(SettingEntity("printer_address", address, System.currentTimeMillis()))
+        }
+    }
+
+    fun getPairedBluetoothDevices(): List<Pair<String, String>> {
+        val bluetoothManager = getApplication<Application>().getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        val adapter = bluetoothManager.adapter ?: return emptyList()
+        return try {
+            adapter.bondedDevices.map { it.name to it.address }
+        } catch (e: SecurityException) {
+            emptyList()
+        }
+    }
 
     fun resetDriveConnectionState() {
         _driveConnectionState.value = DriveConnectionState.Idle

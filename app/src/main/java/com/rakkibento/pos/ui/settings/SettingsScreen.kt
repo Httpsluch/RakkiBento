@@ -1,5 +1,8 @@
 package com.rakkibento.pos.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
@@ -63,7 +67,11 @@ fun SettingsScreen(
     val isDriveConnected by viewModel.isGoogleDriveConnected.collectAsState()
     val driveConnectionState by viewModel.driveConnectionState.collectAsState()
     val connectedDriveEmail by viewModel.connectedDriveEmail.collectAsState()
-    
+
+    val printerType by viewModel.printerType.collectAsState()
+    val selectedPrinterName by viewModel.selectedPrinterName.collectAsState()
+    val selectedPrinterAddress by viewModel.selectedPrinterAddress.collectAsState()
+
     val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
 
@@ -121,10 +129,22 @@ fun SettingsScreen(
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var showPinConfirmDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showPrinterDialog by remember { mutableStateOf(false) }
     var pendingPin by remember { mutableStateOf("") }
 
     var adminPasswordError by remember { mutableStateOf<String?>(null) }
     var pinSetupError by remember { mutableStateOf<String?>(null) }
+
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions.entries.all { it.value }
+        if (granted) {
+            showPrinterDialog = true
+        } else {
+            Toast.makeText(context, "Bluetooth permissions are required to configure printer.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.exportResult.collect { result ->
@@ -345,6 +365,58 @@ fun SettingsScreen(
                                                     viewModel.disconnectGoogleDrive(context, userId)
                                                 },
                                                 driveConnectionState = driveConnectionState
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(32.dp))
+
+                                        // Printer Section
+                                        Text(
+                                            text = "Printer Configuration",
+                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            fontFamily = InterBold
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Configure your Bluetooth thermal printer and paper size.",
+                                            color = Color.Gray,
+                                            fontFamily = InterRegular,
+                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            ResponsiveSettingsCard(
+                                                isMobile = isMobile,
+                                                title = "Thermal Printer",
+                                                description = if (selectedPrinterAddress == null)
+                                                    "No printer configured."
+                                                else
+                                                    "$selectedPrinterName ($printerType)",
+                                                buttonText = "Configure",
+                                                onClick = {
+                                                    val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                                        arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+                                                    } else {
+                                                        arrayOf(Manifest.permission.BLUETOOTH, Manifest.permission.BLUETOOTH_ADMIN)
+                                                    }
+
+                                                    val missing = permissions.filter {
+                                                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+                                                    }
+
+                                                    if (missing.isEmpty()) {
+                                                        showPrinterDialog = true
+                                                    } else {
+                                                        bluetoothPermissionLauncher.launch(permissions)
+                                                    }
+                                                }
                                             )
                                         }
 
@@ -608,10 +680,155 @@ fun SettingsScreen(
             )
         }
 
+        if (showPrinterDialog) {
+            PrinterConfigDialog(
+                currentType = printerType,
+                selectedAddress = selectedPrinterAddress,
+                onDismiss = { showPrinterDialog = false },
+                onSave = { name, address, type ->
+                    viewModel.updateSelectedPrinter(name, address)
+                    viewModel.updatePrinterType(type)
+                    showPrinterDialog = false
+                },
+                pairedDevices = viewModel.getPairedBluetoothDevices()
+            )
+        }
+
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
         )
+    }
+}
+
+@Composable
+fun PrinterConfigDialog(
+    currentType: String,
+    selectedAddress: String?,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit,
+    pairedDevices: List<Pair<String, String>>
+) {
+    var selectedType by remember { mutableStateOf(currentType) }
+    var selectedDevice by remember { mutableStateOf<Pair<String, String>?>(pairedDevices.find { it.second == selectedAddress }) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Configure Printer",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    color = Color.Black,
+                    fontFamily = InterBold
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    "Paper Size",
+                    modifier = Modifier.fillMaxWidth(),
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = DMSansBold,
+                    color = Color.Black,
+                    fontSize = 16.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    listOf("58mm", "80mm").forEach { type ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = selectedType == type,
+                                onClick = { selectedType = type },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = Color(0xFFFF751F),
+                                    unselectedColor = Color.Black,
+                                    disabledSelectedColor = Color(0xFFFF751F),
+                                    disabledUnselectedColor = Color.Black,
+                                )
+                            )
+                            Text(type, modifier = Modifier.clickable { selectedType = type }, color = Color.Black, fontFamily = DMSansRegular, fontSize = 14.sp)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    "Paired Devices",
+                    modifier = Modifier.fillMaxWidth(),
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = DMSansBold,
+                    color = Color.Black,
+                    fontSize = 16.sp
+                )
+                
+                if (pairedDevices.isEmpty()) {
+                    Text("No paired devices found.", color = Color.Gray, modifier = Modifier.padding(vertical = 8.dp), fontFamily = DMSansRegular, fontSize = 12.sp)
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        pairedDevices.forEach { device ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedDevice = device }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedDevice?.second == device.second,
+                                    onClick = { selectedDevice = device }
+                                )
+                                Column {
+                                    Text(device.first, fontWeight = FontWeight.SemiBold, fontFamily = DMSansRegular, color = Color.Black)
+                                    Text(device.second, fontSize = 12.sp, color = Color.Gray, fontFamily = DMSansRegular)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9), contentColor = Color.Black)
+                    ) {
+                        Text("Cancel", fontFamily = InterBold, fontSize = 18.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = { selectedDevice?.let { onSave(it.first, it.second, selectedType) } },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        enabled = selectedDevice != null,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFF751F),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFFEFB899),
+                            disabledContentColor = Color.White
+                        )
+                    ) {
+                        Text("Save", fontFamily = InterBold, fontSize = 18.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }
 

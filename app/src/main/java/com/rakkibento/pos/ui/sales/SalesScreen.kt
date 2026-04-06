@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkManager
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
+import com.rakkibento.pos.utils.PrintSalesWorker
 import com.rakkibento.pos.utils.SalesPDFExportWorker
 import java.time.Instant
 import java.time.ZoneId
@@ -60,6 +61,7 @@ fun SalesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isDriveConnected by viewModel.isDriveConnected.collectAsState()
+    val printerAddress by viewModel.printerAddress.collectAsState()
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
     val context = LocalContext.current
     
@@ -290,7 +292,15 @@ fun SalesScreen(
                                 }
 
                                 Button(
-                                    onClick = { },
+                                    onClick = { 
+                                        if (printerAddress == null) {
+                                            Toast.makeText(context, "Printer not configured in Settings", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            val request = PrintSalesWorker.buildRequest(uiState.selectedDate)
+                                            WorkManager.getInstance(context).enqueue(request)
+                                            Toast.makeText(context, "Printing sales report...", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFec1c24)),
                                     shape = RoundedCornerShape(20.dp),
                                     contentPadding = PaddingValues(horizontal = if (isMobile) 8.dp else 16.dp, vertical = 8.dp)

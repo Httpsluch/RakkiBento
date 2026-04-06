@@ -79,6 +79,14 @@ class SalesViewModel(
             initialValue = false
         )
 
+    val printerAddress: StateFlow<String?> = settingDao.observeSetting("printer_address")
+        .map { it?.value }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<SalesUiState> = combine(
         _selectedDate,
