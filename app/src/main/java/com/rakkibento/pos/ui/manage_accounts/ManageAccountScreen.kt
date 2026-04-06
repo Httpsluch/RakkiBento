@@ -59,10 +59,6 @@ fun ManageAccountScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
-    // Filter staff list:
-    // 1. Managers cannot see Admins.
-    // 2. Only Admins can see Inactive accounts.
-    // 3. Inactive accounts are sorted to the bottom.
     val displayedStaff = remember(staffList, userRole) {
         staffList.filter { staff ->
             val roleOk = if (userRole.equals("manager", ignoreCase = true)) {
@@ -193,43 +189,60 @@ fun ManageAccountScreen(
                                         .fillMaxSize()
                                         .padding(if (isMobileDevice) 16.dp else 24.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = onBack) {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                                    contentDescription = "Back",
-                                                    tint = Color.Black,
-                                                    modifier = Modifier.size(if (isMobileDevice) 24.dp else 32.dp),
+                                    if (isMobileDevice) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(onClick = onBack) {
+                                                    Icon(
+                                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                                        contentDescription = "Back",
+                                                        tint = Color.Black,
+                                                        modifier = Modifier.size(24.dp),
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "ACCOUNTS",
+                                                    fontSize = 24.sp,
+                                                    fontFamily = InterBold,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.Black
                                                 )
                                             }
-                                            Text(
-                                                text = if (isMobileDevice) "ACCOUNTS" else "MANAGE ACCOUNTS",
-                                                fontSize = if (isMobileDevice) 24.sp else 32.sp,
-                                                fontFamily = InterBold,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black
-                                            )
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Button(
+                                                onClick = { showAddAccountDialog = true },
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                                shape = RoundedCornerShape(20.dp),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                contentPadding = PaddingValues(vertical = 12.dp)
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text("Add Account", fontWeight = FontWeight.Bold, color = Color.White, fontFamily = InterBold, fontSize = 16.sp)
+                                                }
+                                            }
                                         }
-
-                                        Button(
-                                            onClick = { showAddAccountDialog = true },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
-                                            shape = RoundedCornerShape(20.dp),
-                                            contentPadding = PaddingValues(horizontal = if (isMobileDevice) 12.dp else 20.dp, vertical = 10.dp)
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(
-                                                    Icons.Default.Add,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(if (isMobileDevice) 18.dp else 24.dp),
-                                                    tint = Color.White
-                                                )
-                                                if (!isMobileDevice) {
+                                                IconButton(onClick = onBack) {
+                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(32.dp))
+                                                }
+                                                Text("MANAGE ACCOUNTS", fontSize = 32.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, color = Color.Black)
+                                            }
+                                            Button(
+                                                onClick = { showAddAccountDialog = true },
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                                shape = RoundedCornerShape(20.dp),
+                                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp), tint = Color.White)
                                                     Spacer(modifier = Modifier.width(8.dp))
                                                     Text("Add Account", fontWeight = FontWeight.Bold, color = Color.White, fontFamily = InterBold, fontSize = 18.sp)
                                                 }
@@ -239,16 +252,16 @@ fun ManageAccountScreen(
 
                                     Spacer(modifier = Modifier.height(24.dp))
 
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
-                                            .padding(vertical = 12.dp, horizontal = 16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("Name", modifier = Modifier.weight(1.5f), fontSize = if (isMobileDevice) 14.sp else 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                        Text("Role", modifier = Modifier.weight(1f), fontSize = if (isMobileDevice) 14.sp else 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
-                                        if (!isMobileDevice) {
+                                    if (!isMobileDevice) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
+                                                .padding(vertical = 12.dp, horizontal = 16.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Name", modifier = Modifier.weight(1.5f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
+                                            Text("Role", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
                                             Text("Username", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
                                             Text("Status", modifier = Modifier.weight(1f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
                                             Text("Last Login", modifier = Modifier.weight(1.5f), fontSize = 16.sp, fontFamily = InterBold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Color.Black)
@@ -1008,36 +1021,54 @@ fun StaffRow(staff: UserEntity, isMobile: Boolean = false, onClick: () -> Unit) 
     val lastLoginStr = staff.lastLogin?.let { dateFormatter.format(Date(it)) } ?: "Never"
     val isActive = staff.isActive == 1
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 16.dp, horizontal = if (isMobile) 8.dp else 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // We use username as Employee Name for now
-        Text(staff.username, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp, textAlign = TextAlign.Center, color = Color.Black)
-        Text(staff.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp, textAlign = TextAlign.Center, color = Color.Black)
-        
-        if (!isMobile) {
+    if (isMobile) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = staff.username, fontFamily = DMSansBold, fontSize = 16.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = staff.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Gray)
+            }
+
+            Surface(
+                color = if (isActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = if (isActive) "Active" else "Inactive",
+                    color = if (isActive) Color(0xFF4CAF50) else Color(0xFFE53935),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    fontSize = 12.sp,
+                    fontFamily = DMSansBold,
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .padding(vertical = 16.dp, horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(staff.username, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
+            Text(staff.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
             Text(staff.username, modifier = Modifier.weight(1f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
-            
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Surface(
-                    color = if (isActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
+                Surface(color = if (isActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE), shape = RoundedCornerShape(16.dp)) {
                     Text(
                         text = if (isActive) "Active" else "Inactive",
                         color = if (isActive) Color(0xFF4CAF50) else Color(0xFFE53935),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        fontSize = 16.sp,
-                        fontFamily = DMSansRegular,
-                        fontWeight = FontWeight.Medium
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), fontSize = 16.sp, fontFamily = DMSansRegular, fontWeight = FontWeight.Medium
                     )
                 }
             }
-            
             Text(lastLoginStr, modifier = Modifier.weight(1.5f), fontFamily = DMSansRegular, fontSize = 16.sp, textAlign = TextAlign.Center, color = Color.Black)
         }
     }

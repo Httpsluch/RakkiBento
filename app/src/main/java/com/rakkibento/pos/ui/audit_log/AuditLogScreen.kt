@@ -298,74 +298,48 @@ fun AuditLogScreen(
                                         .fillMaxSize()
                                         .padding(if (isMobileDevice) 12.dp else 24.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = onBack) {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                                    contentDescription = "Back",
-                                                    tint = Color.Black,
-                                                    modifier = Modifier.size(if (isMobileDevice) 24.dp else 32.dp),
-                                                )
-                                            }
-                                            Text(
-                                                text = "AUDIT LOG",
-                                                fontSize = if (isMobileDevice) 20.sp else 32.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black
-                                            )
-                                        }
-
-                                        // Custom Date Picker Button
-                                        Surface(
-                                            modifier = Modifier
-                                                .clickable { showDatePicker = true }
-                                                .border(2.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp)),
-                                            color = Color(0xFFF5F5F5),
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
+                                    if (isMobileDevice) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = if (isMobileDevice) 8.dp else 12.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Icon(
-                                                    Icons.Default.DateRange,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFFFF751F),
-                                                    modifier = Modifier.size(if (isMobileDevice) 18.dp else 24.dp)
-                                                )
-                                                if (!isMobileDevice) {
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-                                                    val dateText = if (startDate != null && endDate != null) {
-                                                        "${df.format(Date(startDate!!))} - ${df.format(Date(endDate!!))}"
-                                                    } else {
-                                                        "Select Date Range"
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    IconButton(onClick = onBack) {
+                                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
                                                     }
-                                                    Text(
-                                                        text = dateText,
-                                                        color = Color.Black,
-                                                        fontSize = 18.sp,
-                                                        fontFamily = InterBold,
-                                                        fontWeight = FontWeight.Medium
-                                                    )
+                                                    Text("AUDIT LOG", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                                 }
-                                                if (startDate != null) {
-                                                    Spacer(modifier = Modifier.width(if (isMobileDevice) 4.dp else 8.dp))
-                                                    Icon(
-                                                        Icons.Default.Close,
-                                                        contentDescription = "Clear",
-                                                        tint = Color.Gray,
-                                                        modifier = Modifier.size(20.dp).clickable {
-                                                            viewModel.onDateRangeSelected(null, null)
-                                                        }
-                                                    )
-                                                }
+                                                // Date picker stays at top right on mobile
+                                                DatePickerTrigger(
+                                                    isMobile = true,
+                                                    startDate = startDate,
+                                                    endDate = endDate,
+                                                    onClick = { showDatePicker = true },
+                                                    onClear = { viewModel.onDateRangeSelected(null, null) }
+                                                )
                                             }
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(onClick = onBack) {
+                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(32.dp))
+                                                }
+                                                Text("AUDIT LOG", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                            }
+                                            DatePickerTrigger(
+                                                isMobile = false,
+                                                startDate = startDate,
+                                                endDate = endDate,
+                                                onClick = { showDatePicker = true },
+                                                onClear = { viewModel.onDateRangeSelected(null, null) }
+                                            )
                                         }
                                     }
 
@@ -375,7 +349,7 @@ fun AuditLogScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
-                                            .padding(vertical = 12.dp, horizontal = if (isMobileDevice) 8.dp else 16.dp),
+                                            .padding(vertical = 12.dp, horizontal = if (isMobileDevice) 4.dp else 16.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         SortableHeader(
@@ -387,7 +361,7 @@ fun AuditLogScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                         SortableHeader(
-                                            label = if (isMobileDevice) "USER" else "PERSON",
+                                            label = if (isMobileDevice) "USR" else "PERSON",
                                             column = AuditLogViewModel.AuditLogColumn.PERSON,
                                             currentSort = sortColumn,
                                             sortOrder = sortOrder,
@@ -410,7 +384,7 @@ fun AuditLogScreen(
                                             currentSort = sortColumn,
                                             sortOrder = sortOrder,
                                             onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(0.8f)
                                         )
                                         SortableHeader(
                                             label = "DATE",
@@ -479,6 +453,54 @@ fun AuditLogScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun DatePickerTrigger(
+    isMobile: Boolean,
+    startDate: Long?,
+    endDate: Long?,
+    onClick: () -> Unit,
+    onClear: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clickable { onClick() }
+            .border(2.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp)),
+        color = Color(0xFFF5F5F5),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = if (isMobile) 8.dp else 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.DateRange,
+                contentDescription = null,
+                tint = Color(0xFFFF751F),
+                modifier = Modifier.size(if (isMobile) 18.dp else 24.dp)
+            )
+            if (!isMobile) {
+                Spacer(modifier = Modifier.width(8.dp))
+                val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+                val dateText = if (startDate != null && endDate != null) {
+                    "${df.format(Date(startDate))} - ${df.format(Date(endDate))}"
+                } else {
+                    "Select Date Range"
+                }
+                Text(text = dateText, color = Color.Black, fontSize = 16.sp, fontFamily = InterBold)
+            }
+            if (startDate != null) {
+                Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 8.dp))
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Clear",
+                    tint = Color.Gray,
+                    modifier = Modifier.size(18.dp).clickable { onClear() }
+                )
             }
         }
     }

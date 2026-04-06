@@ -296,74 +296,43 @@ fun InventoryHistoryScreen(
                                         .fillMaxSize()
                                         .padding(if (isMobileDevice) 16.dp else 24.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = onBack) {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                                    contentDescription = "Back",
-                                                    tint = Color.Black,
-                                                    modifier = Modifier.size(if (isMobileDevice) 24.dp else 32.dp),
-                                                )
+                                    if (isMobileDevice) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(onClick = onBack) {
+                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
+                                                }
+                                                Text("HISTORY", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
-                                            Text(
-                                                text = if (isMobileDevice) "HISTORY" else "INVENTORY HISTORY",
-                                                fontSize = if (isMobileDevice) 24.sp else 32.sp,
-                                                fontFamily = InterBold,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black
+                                            DatePickerTriggerCompact(
+                                                startDate = startDate,
+                                                endDate = endDate,
+                                                onClick = { showDatePicker = true },
+                                                onClear = { viewModel.onDateRangeSelected(null, null) }
                                             )
                                         }
-
-                                        Surface(
-                                            modifier = Modifier
-                                                .clickable { showDatePicker = true }
-                                                .border(2.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp)),
-                                            color = Color(0xFFF5F5F5),
-                                            shape = RoundedCornerShape(8.dp)
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.DateRange,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFFFF751F),
-                                                    modifier = Modifier.size(if (isMobileDevice) 20.dp else 24.dp)
-                                                )
-                                                if (!isMobileDevice) {
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-                                                    val dateText = if (startDate != null && endDate != null) {
-                                                        "${df.format(Date(startDate!!))} - ${df.format(Date(endDate!!))}"
-                                                    } else {
-                                                        "Select Date Range"
-                                                    }
-                                                    Text(
-                                                        text = dateText,
-                                                        color = Color.Black,
-                                                        fontSize = 18.sp,
-                                                        fontFamily = InterBold,
-                                                        fontWeight = FontWeight.Medium
-                                                    )
-                                                    if (startDate != null) {
-                                                        Spacer(modifier = Modifier.width(8.dp))
-                                                        Icon(
-                                                            Icons.Default.Close,
-                                                            contentDescription = "Clear",
-                                                            tint = Color.Gray,
-                                                            modifier = Modifier.size(20.dp).clickable {
-                                                                viewModel.onDateRangeSelected(null, null)
-                                                            }
-                                                        )
-                                                    }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(onClick = onBack) {
+                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(32.dp))
                                                 }
+                                                Text("INVENTORY HISTORY", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
+                                            DatePickerTriggerFull(
+                                                startDate = startDate,
+                                                endDate = endDate,
+                                                onClick = { showDatePicker = true },
+                                                onClear = { viewModel.onDateRangeSelected(null, null) }
+                                            )
                                         }
                                     }
 
@@ -373,11 +342,11 @@ fun InventoryHistoryScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
-                                            .padding(vertical = 12.dp, horizontal = 16.dp),
+                                            .padding(vertical = 12.dp, horizontal = if (isMobileDevice) 4.dp else 16.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         SortableHistoryHeader(
-                                            label = "ITEM",
+                                            label = if (isMobileDevice) "ITEM" else "ITEM NAME",
                                             column = InventoryHistoryViewModel.InventoryColumn.ITEM,
                                             currentSort = sortColumn,
                                             sortOrder = sortOrder,
@@ -386,12 +355,12 @@ fun InventoryHistoryScreen(
                                             isMobile = isMobileDevice
                                         )
                                         SortableHistoryHeader(
-                                            label = "TYPE",
+                                            label = if (isMobileDevice) "TYP" else "TYPE",
                                             column = InventoryHistoryViewModel.InventoryColumn.TYPE,
                                             currentSort = sortColumn,
                                             sortOrder = sortOrder,
                                             onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(0.8f),
                                             isMobile = isMobileDevice
                                         )
                                         SortableHistoryHeader(
@@ -400,7 +369,7 @@ fun InventoryHistoryScreen(
                                             currentSort = sortColumn,
                                             sortOrder = sortOrder,
                                             onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(0.8f),
+                                            modifier = Modifier.weight(0.7f),
                                             isMobile = isMobileDevice
                                         )
                                         if (!isMobileDevice) {
@@ -419,7 +388,7 @@ fun InventoryHistoryScreen(
                                             currentSort = sortColumn,
                                             sortOrder = sortOrder,
                                             onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1.1f),
                                             isMobile = isMobileDevice
                                         )
                                     }
@@ -481,6 +450,44 @@ fun InventoryHistoryScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun DatePickerTriggerCompact(startDate: Long?, endDate: Long?, onClick: () -> Unit, onClear: () -> Unit) {
+    Surface(
+        modifier = Modifier.clickable { onClick() }.border(1.5.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp)),
+        color = Color(0xFFF5F5F5),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.DateRange, contentDescription = null, tint = Color(0xFFFF751F), modifier = Modifier.size(20.dp))
+            if (startDate != null) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.Gray, modifier = Modifier.size(16.dp).clickable { onClear() })
+            }
+        }
+    }
+}
+
+@Composable
+fun DatePickerTriggerFull(startDate: Long?, endDate: Long?, onClick: () -> Unit, onClear: () -> Unit) {
+    Surface(
+        modifier = Modifier.clickable { onClick() }.border(2.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp)),
+        color = Color(0xFFF5F5F5),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.DateRange, contentDescription = null, tint = Color(0xFFFF751F), modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+            val dateText = if (startDate != null && endDate != null) "${df.format(Date(startDate))} - ${df.format(Date(endDate))}" else "Select Date Range"
+            Text(text = dateText, color = Color.Black, fontSize = 16.sp, fontFamily = InterBold)
+            if (startDate != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.Gray, modifier = Modifier.size(20.dp).clickable { onClear() })
             }
         }
     }
