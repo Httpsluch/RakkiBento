@@ -102,6 +102,15 @@ fun ManageAccountScreen(
                             drawerContainerColor = Color.White,
                             modifier = Modifier.width(280.dp)
                         ) {
+                            Text(
+                                text = userName,
+                                fontFamily = DMSansBold,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFF751F),
+                                fontSize = 24.sp,
+                                modifier = Modifier.padding(horizontal = 24.dp)
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
                             Sidebar(
                                 modifier = Modifier.fillMaxWidth(),
                                 onNavigateToSettings = { 

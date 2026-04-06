@@ -63,6 +63,7 @@ fun SettingsScreen(
     val managerPin by viewModel.managerPin.collectAsState()
     val isDriveConnected by viewModel.isGoogleDriveConnected.collectAsState()
     val driveConnectionState by viewModel.driveConnectionState.collectAsState()
+    val connectedDriveEmail by viewModel.connectedDriveEmail.collectAsState()
     
     val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
@@ -84,6 +85,17 @@ fun SettingsScreen(
             } ?: Toast.makeText(context, "Error: Lost track of the account email.", Toast.LENGTH_LONG).show()
         } else {
             Toast.makeText(context, "Authorization cancelled.", Toast.LENGTH_SHORT).show()
+            viewModel.resetDriveConnectionState()
+        }
+    }
+
+    val changeAccountLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            viewModel.handleChangeAccountResult(context, result.data, userId)
+        } else {
+            Toast.makeText(context, "Account selection cancelled.", Toast.LENGTH_SHORT).show()
             viewModel.resetDriveConnectionState()
         }
     }
@@ -363,12 +375,13 @@ fun SettingsScreen(
                                             ),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
+                                            if (isMobile) {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .padding(16.dp)
+                                                        .fillMaxWidth()
+                                                ) {
+                                                    // ── Drive info ────────────────────────────
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                                         Icon(
                                                             imageVector = if (isDriveConnected) Icons.Default.CloudDone else Icons.Default.CloudOff,
@@ -384,52 +397,126 @@ fun SettingsScreen(
                                                             fontWeight = FontWeight.Bold,
                                                             color = Color.Black,
                                                             fontFamily = InterBold,
-                                                            fontSize = if (isMobile) 14.sp else 16.sp
+                                                            fontSize = 14.sp
                                                         )
                                                     }
                                                     Text(
-                                                        if (isDriveConnected) "Connected" else "Not connected",
-                                                        fontSize = if (isMobile) 12.sp else 14.sp,
+                                                        if (isDriveConnected) "Connected to Drive: ${if (connectedDriveEmail != null) ": $connectedDriveEmail" else ""}" else "Not connected",
+                                                        fontSize = 12.sp,
                                                         color = Color.Gray,
                                                         fontFamily = InterRegular
                                                     )
-                                                }
 
-                                                Button(
-                                                    onClick = {
-                                                        if (driveConnectionState is DriveConnectionState.Loading) return@Button
-                                                        if (isDriveConnected) {
-                                                            viewModel.disconnectGoogleDrive(
-                                                                context,
-                                                                userId
+                                                    if (isDriveConnected) {
+                                                        Spacer(modifier = Modifier.height(12.dp))
+                                                        // ── Buttons stacked below on mobile ───
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(
+                                                                8.dp
                                                             )
-                                                        } else {
-                                                            viewModel.startGoogleDriveConnection(
-                                                                context,
-                                                                userId
-                                                            )
+                                                        ) {
+                                                            // Change Account
+                                                            Button(
+                                                                onClick = {
+                                                                    if (driveConnectionState !is DriveConnectionState.Loading) {
+                                                                        val intent = viewModel.buildChangeAccountIntent(context)
+                                                                        changeAccountLauncher.launch(intent)
+                                                                    }
+                                                                },
+                                                                modifier = Modifier.weight(1f),
+                                                                colors = ButtonDefaults.buttonColors(
+                                                                    containerColor = Color(
+                                                                        0xFF1565C0
+                                                                    )
+                                                                ),
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                contentPadding = PaddingValues(
+                                                                    horizontal = 8.dp,
+                                                                    vertical = 4.dp
+                                                                )
+                                                            ) {
+                                                                if (driveConnectionState is DriveConnectionState.Loading) {
+                                                                    CircularProgressIndicator(
+                                                                        modifier = Modifier.size(16.dp),
+                                                                        color = Color.White,
+                                                                        strokeWidth = 2.dp
+                                                                    )
+                                                                } else {
+                                                                    Text(
+                                                                        "Change Account",
+                                                                        color = Color.White,
+                                                                        fontFamily = InterBold,
+                                                                        fontSize = 12.sp
+                                                                    )
+                                                                }
+                                                            }
+                                                            // Disconnect
+                                                            Button(
+                                                                onClick = {
+                                                                    if (driveConnectionState !is DriveConnectionState.Loading) {
+                                                                        viewModel.disconnectGoogleDrive(
+                                                                            context,
+                                                                            userId
+                                                                        )
+                                                                    }
+                                                                },
+                                                                modifier = Modifier.weight(1f),
+                                                                colors = ButtonDefaults.buttonColors(
+                                                                    containerColor = Color.LightGray
+                                                                ),
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                contentPadding = PaddingValues(
+                                                                    horizontal = 8.dp,
+                                                                    vertical = 4.dp
+                                                                )
+                                                            ) {
+                                                                Text(
+                                                                    "Disconnect",
+                                                                    color = Color.Black,
+                                                                    fontFamily = InterBold,
+                                                                    fontSize = 12.sp
+                                                                )
+                                                            }
                                                         }
-                                                    },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = if (isDriveConnected) Color.LightGray else Color(
-                                                            0xFFFF751F
-                                                        )
-                                                    ),
-                                                    shape = RoundedCornerShape(8.dp)
-                                                ) {
-                                                    if (driveConnectionState is DriveConnectionState.Loading) {
-                                                        CircularProgressIndicator(
-                                                            modifier = Modifier.size(20.dp),
-                                                            color = Color.White,
-                                                            strokeWidth = 2.dp
-                                                        )
                                                     } else {
-                                                        Text(
-                                                            if (isDriveConnected) "Disconnect" else "Connect Account",
-                                                            color = if (isDriveConnected) Color.Black else Color.White,
-                                                            fontFamily = InterBold,
-                                                            fontSize = if (isMobile) 12.sp else 16.sp
-                                                        )
+                                                        Spacer(modifier = Modifier.height(12.dp))
+                                                        Button(
+                                                            onClick = {
+                                                                if (driveConnectionState !is DriveConnectionState.Loading) {
+                                                                    viewModel.startGoogleDriveConnection(
+                                                                        context,
+                                                                        userId
+                                                                    )
+                                                                }
+                                                            },
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            colors = ButtonDefaults.buttonColors(
+                                                                containerColor = Color(0xFFFF751F)
+                                                            ),
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            contentPadding = PaddingValues(
+                                                                horizontal = 8.dp,
+                                                                vertical = 4.dp
+                                                            )
+                                                        ) {
+                                                            if (driveConnectionState is DriveConnectionState.Loading) {
+                                                                CircularProgressIndicator(
+                                                                    modifier = Modifier.size(
+                                                                        16.dp
+                                                                    ),
+                                                                    color = Color.White,
+                                                                    strokeWidth = 2.dp
+                                                                )
+                                                            } else {
+                                                                Text(
+                                                                    "Connect Account",
+                                                                    color = Color.White,
+                                                                    fontFamily = InterBold,
+                                                                    fontSize = 12.sp
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -558,7 +645,7 @@ fun SettingsScreen(
                                                         if (viewModel.isNetworkAvailable()) {
                                                             onNavigateToManageAccounts()
                                                         } else {
-                                                            Toast.makeText(context, "access it when theres a connection", Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(context, "No Internet Access", Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
                                                     colors = ButtonDefaults.buttonColors(
@@ -1243,32 +1330,37 @@ fun Header(userName: String, onMenuClick: (() -> Unit)? = null) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onMenuClick != null) {
-                IconButton(onClick = onMenuClick) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = "Menu",
-                        tint = Color(0xFFFF751F),
-                        modifier = Modifier.size(32.dp)
-                    )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onMenuClick != null) {
+                    IconButton(onClick = onMenuClick) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = Color(0xFFFF751F),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
-            }
 
-            Text(
-                text = "RAKKI BENTO",
-                fontFamily = FredokaBold,
-                fontWeight = FontWeight.Black,
-                fontSize = 36.sp,
-                style = TextStyle(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFFD6709),
-                            Color(0xFFFF751F),
-                            Color(0xFFFFBD59)
+                Text(
+                    text = "RAKKI BENTO",
+                    fontFamily = FredokaBold,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 36.sp,
+                    style = TextStyle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFD6709),
+                                Color(0xFFFF751F),
+                                Color(0xFFFFBD59)
+                            )
                         )
                     )
                 )
-            )
+            }
 
             if (onMenuClick == null) {
                 Text(

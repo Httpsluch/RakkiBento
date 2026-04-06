@@ -164,6 +164,15 @@ fun SalesScreen(
                         drawerContainerColor = Color.White,
                         modifier = Modifier.width(280.dp)
                     ) {
+                        Text(
+                            text = userName,
+                            fontFamily = DMSansBold,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFF751F),
+                            fontSize = 24.sp,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
                         Sidebar(
                             modifier = Modifier.fillMaxWidth(),
                             onNavigateToSettings = { 
@@ -256,7 +265,7 @@ fun SalesScreen(
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         } else if (!viewModel.isNetworkAvailable()) {
-                                            Toast.makeText(context, "export it when theres a connection", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "No Internet Connection", Toast.LENGTH_SHORT).show()
                                         }else {
                                             val request = SalesPDFExportWorker.buildRequest(uiState.selectedDate)
                                             WorkManager.getInstance(context).enqueue(request)
