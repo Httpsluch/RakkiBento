@@ -13,8 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -484,13 +483,22 @@ fun OrderDetailsDialog(
                                         shape = RoundedCornerShape(25.dp),
                                         enabled = true
                                     ) {
-                                        Text(
-                                            "Cancel",
-                                            fontFamily = InterBold,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = if (isMobile) 12.sp else 18.sp,
-                                            color = Color.White
-                                        )
+                                        if (isMobile) {
+                                            Icon(
+                                                Icons.Default.Cancel,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                "Cancel",
+                                                fontFamily = InterBold,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 18.sp,
+                                                color = Color.White
+                                            )
+                                        }
                                     }
                                     Button(
                                         onClick = {
@@ -508,13 +516,22 @@ fun OrderDetailsDialog(
                                         ),
                                         shape = RoundedCornerShape(25.dp)
                                     ) {
-                                        Text(
-                                            "Complete",
-                                            color = Color.White,
-                                            fontFamily = InterBold,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = if (isMobile) 12.sp else 18.sp
-                                        )
+                                        if (isMobile) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                "Complete",
+                                                color = Color.White,
+                                                fontFamily = InterBold,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 18.sp
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -614,90 +614,92 @@ fun SettingsScreen(
                     }
                 }
             }
-        }
 
-        if (showPasswordDialog) {
-            AdminPasswordDialog(
-                errorMessage = adminPasswordError,
-                onDismiss = { showPasswordDialog = false },
-                onConfirm = { password ->
-                    scope.launch {
-                        val isValid = viewModel.verifyAdminPassword(userId, password)
-                        if (isValid) {
-                            showPasswordDialog = false
-                            pinSetupError = null
-                            showPinSetupDialog = true
-                        } else {
-                            adminPasswordError = "Incorrect password"
-                        }
-                    }
-                }
-            )
-        }
-
-        if (showPinSetupDialog) {
-            PinInputDialog(
-                title = "Enter new Manager PIN",
-                errorMessage = pinSetupError,
-                onDismiss = { showPinSetupDialog = false },
-                onPinComplete = { pin ->
-                    pendingPin = pin
-                    pinSetupError = null
-                    showPinSetupDialog = false
-                    showPinConfirmDialog = true
-                }
-            )
-        }
-
-        if (showPinConfirmDialog) {
-            PinInputDialog(
-                title = "Confirm Manager PIN",
-                errorMessage = pinSetupError,
-                onDismiss = { showPinConfirmDialog = false },
-                onPinComplete = { pin ->
-                    if (pin == pendingPin) {
-                        viewModel.updateManagerPin(userId, pin)
-                        showPinConfirmDialog = false
+            if (showPasswordDialog) {
+                AdminPasswordDialog(
+                    errorMessage = adminPasswordError,
+                    isMobile = isMobile,
+                    onDismiss = { showPasswordDialog = false },
+                    onConfirm = { password ->
                         scope.launch {
-                            snackbarHostState.showSnackbar("PIN updated successfully")
+                            val isValid = viewModel.verifyAdminPassword(userId, password)
+                            if (isValid) {
+                                showPasswordDialog = false
+                                pinSetupError = null
+                                showPinSetupDialog = true
+                            } else {
+                                adminPasswordError = "Incorrect password"
+                            }
                         }
-                    } else {
-                        pinSetupError = "PINs do not match. Try again."
-                        showPinConfirmDialog = false
-                        showPinSetupDialog = true
                     }
-                }
+                )
+            }
+
+            if (showPinSetupDialog) {
+                PinInputDialog(
+                    title = "Enter new Manager PIN",
+                    errorMessage = pinSetupError,
+                    onDismiss = { showPinSetupDialog = false },
+                    onPinComplete = { pin ->
+                        pendingPin = pin
+                        pinSetupError = null
+                        showPinSetupDialog = false
+                        showPinConfirmDialog = true
+                    }
+                )
+            }
+
+            if (showPinConfirmDialog) {
+                PinInputDialog(
+                    title = "Confirm Manager PIN",
+                    errorMessage = pinSetupError,
+                    onDismiss = { showPinConfirmDialog = false },
+                    onPinComplete = { pin ->
+                        if (pin == pendingPin) {
+                            viewModel.updateManagerPin(userId, pin)
+                            showPinConfirmDialog = false
+                            scope.launch {
+                                snackbarHostState.showSnackbar("PIN updated successfully")
+                            }
+                        } else {
+                            pinSetupError = "PINs do not match. Try again."
+                            showPinConfirmDialog = false
+                            showPinSetupDialog = true
+                        }
+                    }
+                )
+            }
+
+            if (showLogoutDialog) {
+                LogoutConfirmationDialog(
+                    onDismiss = { showLogoutDialog = false },
+                    onConfirm = {
+                        showLogoutDialog = false
+                        onLogout()
+                    },
+                    isMobile = isMobile
+                )
+            }
+
+            if (showPrinterDialog) {
+                PrinterConfigDialog(
+                    currentType = printerType,
+                    selectedAddress = selectedPrinterAddress,
+                    onDismiss = { showPrinterDialog = false },
+                    onSave = { name, address, type ->
+                        viewModel.updateSelectedPrinter(name, address)
+                        viewModel.updatePrinterType(type)
+                        showPrinterDialog = false
+                    },
+                    pairedDevices = viewModel.getPairedBluetoothDevices()
+                )
+            }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
             )
         }
-
-        if (showLogoutDialog) {
-            LogoutConfirmationDialog(
-                onDismiss = { showLogoutDialog = false },
-                onConfirm = {
-                    showLogoutDialog = false
-                    onLogout()
-                }
-            )
-        }
-
-        if (showPrinterDialog) {
-            PrinterConfigDialog(
-                currentType = printerType,
-                selectedAddress = selectedPrinterAddress,
-                onDismiss = { showPrinterDialog = false },
-                onSave = { name, address, type ->
-                    viewModel.updateSelectedPrinter(name, address)
-                    viewModel.updatePrinterType(type)
-                    showPrinterDialog = false
-                },
-                pairedDevices = viewModel.getPairedBluetoothDevices()
-            )
-        }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
-        )
     }
 }
 
@@ -835,7 +837,8 @@ fun PrinterConfigDialog(
 @Composable
 fun LogoutConfirmationDialog(
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    isMobile: Boolean = false
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -850,13 +853,13 @@ fun LogoutConfirmationDialog(
                 Text(
                     text = "Logout",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
+                    fontSize = if (isMobile) 20.sp else 24.sp,
                     color = Color.Black
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = "Are you sure you want to log out?",
-                    fontSize = 18.sp,
+                    fontSize = if (isMobile) 14.sp else 18.sp,
                     textAlign = TextAlign.Center,
                     color = Color.Black
                 )
@@ -871,7 +874,7 @@ fun LogoutConfirmationDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Cancel", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 18.sp)
                     }
                     Button(
                         onClick = onConfirm,
@@ -879,7 +882,7 @@ fun LogoutConfirmationDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Log out", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Log out", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 18.sp)
                     }
                 }
             }
@@ -889,6 +892,7 @@ fun LogoutConfirmationDialog(
 
 @Composable
 fun AdminPasswordDialog(
+    isMobile: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     errorMessage: String? = null
@@ -909,7 +913,7 @@ fun AdminPasswordDialog(
                 Text(
                     text = "Verify Identity",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
+                    fontSize = if (isMobile) 20.sp else 24.sp,
                     color = Color.Black,
                     fontFamily = InterBold
                 )
@@ -919,14 +923,14 @@ fun AdminPasswordDialog(
                     color = Color.Gray,
                     textAlign = TextAlign.Center,
                     fontFamily = DMSansRegular,
-                    fontSize = 20.sp
+                    fontSize = if (isMobile) 16.sp else 20.sp
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = password,
                     onValueChange = { if (it.length <= 30) password = it },
-                    label = { Text("Password", fontSize = 18.sp, fontFamily = DMSansRegular) },
+                    label = { Text("Password", fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = DMSansRegular) },
                     singleLine = true,
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -949,7 +953,7 @@ fun AdminPasswordDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     textStyle = TextStyle(
-                        fontSize = 18.sp,
+                        fontSize = if (isMobile) 14.sp else 18.sp,
                         fontFamily = DMSansRegular
                     )
                 )
@@ -958,7 +962,7 @@ fun AdminPasswordDialog(
                     Text(
                         text = errorMessage,
                         color = Color.Red,
-                        fontSize = 16.sp,
+                        fontSize = if (isMobile) 12.sp else 16.sp,
                         fontFamily = DMSansRegular,
                         modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
                         textAlign = TextAlign.Start
@@ -977,7 +981,7 @@ fun AdminPasswordDialog(
                             contentColor = Color.Black
                         )
                     ) {
-                        Text("Cancel", fontSize = 18.sp, fontFamily = InterBold)
+                        Text("Cancel", fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                     Button(
                         onClick = { onConfirm(password) },
@@ -991,7 +995,7 @@ fun AdminPasswordDialog(
                             disabledContentColor = Color.White,
                         ),
                     ) {
-                        Text("Verify", fontSize = 18.sp, fontFamily = InterBold)
+                        Text("Verify", fontSize = if (isMobile) 14.sp else 18.sp, fontFamily = InterBold)
                     }
                 }
             }
@@ -1004,7 +1008,8 @@ fun PinInputDialog(
     title: String,
     onDismiss: () -> Unit,
     onPinComplete: (String) -> Unit,
-    errorMessage: String? = null
+    errorMessage: String? = null,
+    isMobile: Boolean = false
 ) {
     var pin by remember { mutableStateOf("") }
 
@@ -1037,7 +1042,7 @@ fun PinInputDialog(
                 Text(
                     text = title,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = if (isMobile) 16.sp else 20.sp,
                     color = Color.Black,
                     fontFamily = InterBold,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -1066,7 +1071,7 @@ fun PinInputDialog(
                         Text(
                             text = errorMessage,
                             color = Color.Red,
-                            fontSize = 16.sp,
+                            fontSize = if (isMobile) 12.sp else 16.sp,
                             fontFamily = DMSansRegular,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 16.dp)
@@ -1121,7 +1126,7 @@ fun PinInputDialog(
                                     } else {
                                         Text(
                                             text = item,
-                                            fontSize = 24.sp,
+                                            fontSize = if (isMobile) 20.sp else 24.sp,
                                             fontWeight = FontWeight.Normal,
                                             color = Color.Black
                                         )

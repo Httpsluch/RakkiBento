@@ -65,7 +65,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.saleItemCustomizationDao(),
                     appDatabase.inventoryMovementDao(),
                     appDatabase.userSessionDao(),
-                    appDatabase.auditLogDao()
+                    appDatabase.auditLogDao(),
+                    appDatabase.settingDao()
                 ) as T
             }
             modelClass.isAssignableFrom(MenuViewModel::class.java) -> {

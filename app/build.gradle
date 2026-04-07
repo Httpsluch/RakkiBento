@@ -77,6 +77,19 @@ android {
     }
 }
 
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.each { output ->
+            def appName = "RakkiBento"
+            def versionName = output.versionName.get()
+            def buildType = variant.buildType
+            def date = new Date().format("yyyyMMdd")
+
+            output.outputFileName.set("${appName}-v${versionName}-${buildType}-${date}.apk")
+        }
+    }
+}
+
 dependencies {
     implementation libs.androidx.core.ktx
     implementation libs.androidx.lifecycle.runtime.ktx

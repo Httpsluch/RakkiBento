@@ -81,6 +81,11 @@
 
 # ── Cloudinary & Coil ─────────────────────────────────────────────────────────
 -keep class com.cloudinary.** { *; }
+-dontwarn com.cloudinary.android.download.glide.**
+-dontwarn com.cloudinary.android.download.picasso.**
+-dontwarn com.bumptech.glide.**
+-dontwarn com.squareup.picasso.**
+
 -keep class io.coil.** { *; }
 -dontwarn io.coil.**
 

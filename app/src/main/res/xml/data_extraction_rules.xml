@@ -5,15 +5,16 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- Include everything by default -->
+        <include domain="file" path="."/>
+        <include domain="database" path="."/>
+        <include domain="sharedpref" path="."/>
+
+        <!-- Exclude potentially large PDF exports -->
+        <exclude domain="file" path="Document/SalesReport"/>
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <!-- Usually you want to include everything for phone-to-phone transfer -->
+        <include domain="file" path="."/>
     </device-transfer>
-    -->
 </data-extraction-rules>

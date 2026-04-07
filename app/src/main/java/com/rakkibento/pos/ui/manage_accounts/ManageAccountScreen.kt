@@ -300,27 +300,29 @@ fun ManageAccountScreen(
                     }
                 }
             }
-        }
 
-        if (showUserDialog && selectedUser != null) {
-            UserInformationDialog(
-                user = selectedUser!!,
-                currentUserRole = userRole,
-                currentUserId = userId,
-                managerPin = managerPin,
-                onDismiss = { showUserDialog = false },
-                viewModel = viewModel,
-                updateStatus = updateStatus
-            )
-        }
+            if (showUserDialog && selectedUser != null) {
+                UserInformationDialog(
+                    user = selectedUser!!,
+                    currentUserRole = userRole,
+                    currentUserId = userId,
+                    managerPin = managerPin,
+                    onDismiss = { showUserDialog = false },
+                    viewModel = viewModel,
+                    updateStatus = updateStatus,
+                    isMobile = isMobileDevice
+                )
+            }
 
-        if (showAddAccountDialog) {
-            AddAccountDialog(
-                currentUserRole = userRole,
-                onDismiss = { showAddAccountDialog = false },
-                viewModel = viewModel,
-                updateStatus = updateStatus
-            )
+            if (showAddAccountDialog) {
+                AddAccountDialog(
+                    currentUserRole = userRole,
+                    onDismiss = { showAddAccountDialog = false },
+                    viewModel = viewModel,
+                    updateStatus = updateStatus,
+                    isMobile = isMobileDevice
+                )
+            }
         }
     }
 }
@@ -331,7 +333,8 @@ fun AddAccountDialog(
     currentUserRole: String,
     onDismiss: () -> Unit,
     viewModel: ManageAccountViewModel,
-    updateStatus: String?
+    updateStatus: String?,
+    isMobile: Boolean = false
 ) {
     val isCurrentUserAdmin = currentUserRole.equals("admin", ignoreCase = true)
 
@@ -373,7 +376,7 @@ fun AddAccountDialog(
         unfocusedTextColor = Color.Black
     )
     val textFieldStyle = TextStyle(
-        fontSize = 18.sp,
+        fontSize = if (isMobile) 16.sp else 18.sp,
         fontFamily = DMSansRegular,
         fontWeight = FontWeight.Normal
     )
@@ -390,13 +393,13 @@ fun AddAccountDialog(
                 Text(
                     text = "Add Account",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
+                    fontSize = if (isMobile) 20.sp else 24.sp,
                     fontFamily = InterBold,
                     color = Color.Black
                 )
                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
 
-                Text("Role", fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = DMSansBold, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                Text("Role", fontWeight = FontWeight.Bold, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 ExposedDropdownMenuBox(
                     expanded = expanded,
                     onExpandedChange = { expanded = !expanded },
@@ -428,7 +431,7 @@ fun AddAccountDialog(
                     ) {
                         roles.forEach { selectionOption ->
                             DropdownMenuItem(
-                                text = { Text(selectionOption, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
+                                text = { Text(selectionOption, color = Color.Black, fontFamily = DMSansRegular, fontSize = if (isMobile) 16.sp else 18.sp) },
                                 onClick = {
                                     role = selectionOption
                                     expanded = false
@@ -438,11 +441,11 @@ fun AddAccountDialog(
                     }
                 }
 
-                Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 if (!isAdminRole) {
                     Text(
                         "Login email will be: $username@rakkibento.com",
-                        fontSize = 13.sp,
+                        fontSize = if (isMobile) 12.sp else 14.sp,
                         color = Color.Gray,
                         fontFamily = DMSansRegular,
                         modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
@@ -458,7 +461,7 @@ fun AddAccountDialog(
                     textStyle = textFieldStyle
                 )
 
-                Text("Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold ,fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                Text("Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold ,fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { if (it.length <= 30) password = it },
@@ -471,7 +474,7 @@ fun AddAccountDialog(
                     textStyle = textFieldStyle
                 )
 
-                Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { if (it.length <= 30) confirmPassword = it },
@@ -491,7 +494,7 @@ fun AddAccountDialog(
                     Text(
                         text = displayError,
                         color = if (displayError.contains("success", ignoreCase = true)) Color(0xFF4CAF50) else Color.Red,
-                        fontSize = 16.sp,
+                        fontSize = if (isMobile) 12.sp else 16.sp,
                         fontFamily = DMSansRegular,
                         modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth(),
                         textAlign = TextAlign.Center
@@ -510,7 +513,7 @@ fun AddAccountDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                     }
                     Button(
                         onClick = {
@@ -536,7 +539,7 @@ fun AddAccountDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Add", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                        Text("Add", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                     }
                 }
             }
@@ -553,7 +556,8 @@ fun UserInformationDialog(
     managerPin: String?,
     onDismiss: () -> Unit,
     viewModel: ManageAccountViewModel,
-    updateStatus: String?
+    updateStatus: String?,
+    isMobile: Boolean = false
 ) {
     var role by remember { mutableStateOf(user.role.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }) }
     var username by remember { mutableStateOf(user.username) }
@@ -613,13 +617,13 @@ fun UserInformationDialog(
                 Text(
                     text = "User Information",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
+                    fontSize = if (isMobile) 20.sp else 24.sp,
                     fontFamily = InterBold,
                     color = Color.Black
                 )
                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
 
-                Text("Role", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                Text("Role", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 ExposedDropdownMenuBox(
                     expanded = expanded,
                     onExpandedChange = { expanded = !expanded },
@@ -643,7 +647,7 @@ fun UserInformationDialog(
                         modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         textStyle = TextStyle(
-                            fontSize = 18.sp,
+                            fontSize = if (isMobile) 14.sp else 18.sp,
                             fontFamily = DMSansRegular,
                             fontWeight = FontWeight.Normal
                         )
@@ -655,7 +659,7 @@ fun UserInformationDialog(
                     ) {
                         roles.forEach { selectionOption ->
                             DropdownMenuItem(
-                                text = { Text(selectionOption, color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
+                                text = { Text(selectionOption, color = Color.Black, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 18.sp) },
                                 onClick = {
                                     role = selectionOption
                                     expanded = false
@@ -665,7 +669,7 @@ fun UserInformationDialog(
                     }
                 }
 
-                Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                Text("Username", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = username,
                     onValueChange = { if (it.length <= 30) username = it.lowercase() },
@@ -681,13 +685,13 @@ fun UserInformationDialog(
                     ),
                     singleLine = true,
                     textStyle = TextStyle(
-                        fontSize = 18.sp,
+                        fontSize = if (isMobile) 14.sp else 18.sp,
                         fontFamily = DMSansRegular,
                         fontWeight = FontWeight.Normal
                     )
                 )
 
-                Text("Reset Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                Text("Reset Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                 OutlinedTextField(
                     value = if (password.isNotEmpty()) "********" else "",
                     onValueChange = { },
@@ -708,14 +712,14 @@ fun UserInformationDialog(
                     ),
                     singleLine = true,
                     textStyle = TextStyle(
-                        fontSize = 18.sp,
+                        fontSize = if (isMobile) 14.sp else 18.sp,
                         fontFamily = DMSansRegular,
                         fontWeight = FontWeight.Normal
                     )
                 )
 
                 if (password.isNotEmpty()) {
-                    Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                    Text("Confirm Password", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                     OutlinedTextField(
                         value = "********",
                         onValueChange = { },
@@ -732,7 +736,7 @@ fun UserInformationDialog(
                         ),
                         singleLine = true,
                         textStyle = TextStyle(
-                            fontSize = 18.sp,
+                            fontSize = if (isMobile) 14.sp else 18.sp,
                             fontFamily = DMSansRegular,
                             fontWeight = FontWeight.Normal
                         )
@@ -744,7 +748,7 @@ fun UserInformationDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Deactivate", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
+                    Text("Deactivate", fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 20.sp, color = Color.Black, modifier = Modifier.padding(start = 8.dp))
                     Switch(
                         checked = !isActive,
                         onCheckedChange = { 
@@ -768,7 +772,7 @@ fun UserInformationDialog(
                     Text(
                         text = displayError,
                         color = if (displayError.contains("success", ignoreCase = true)) Color(0xFF4CAF50) else Color.Red,
-                        fontSize = 16.sp,
+                        fontSize = if (isMobile) 12.sp else 16.sp,
                         fontFamily = DMSansRegular,
                         modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth(),
                         textAlign = TextAlign.Center
@@ -787,7 +791,7 @@ fun UserInformationDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                        Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                     }
                     Button(
                         onClick = {
@@ -810,7 +814,7 @@ fun UserInformationDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                         shape = RoundedCornerShape(25.dp)
                     ) {
-                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                        Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                     }
                 }
             }
@@ -824,12 +828,12 @@ fun UserInformationDialog(
                     modifier = Modifier.width(450.dp).padding(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Deactivate Account?", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.Black, fontFamily = InterBold)
+                        Text("Deactivate Account?", fontWeight = FontWeight.Bold, fontSize = if (isMobile) 20.sp else 24.sp, color = Color.Black, fontFamily = InterBold)
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth(), color = Color.LightGray.copy(alpha = 0.5f), thickness = 2.dp)
                         Text(
                             "This action will immediately deactivate the user's account and cannot be undone. Any unsaved progress on the current order may be lost. Are you sure?",
                             textAlign = TextAlign.Center,
-                            fontSize = 16.sp,
+                            fontSize = if (isMobile) 14.sp else 16.sp,
                             fontFamily = DMSansRegular,
                             color = Color.Black
                         )
@@ -841,7 +845,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                                Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                             }
                             Button(
                                 onClick = {
@@ -853,7 +857,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE21A22)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                                Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                             }
                         }
                     }
@@ -873,13 +877,13 @@ fun UserInformationDialog(
                     modifier = Modifier.width(450.dp).padding(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
-                        Text("Enter New Password", fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = InterBold, color = Color.Black)
+                        Text("Enter New Password", fontWeight = FontWeight.Bold, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = InterBold, color = Color.Black)
                         Spacer(modifier = Modifier.height(16.dp))
                         OutlinedTextField(
                             value = newPassword,
                             onValueChange = { if (it.length <= 30) newPassword = it },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("New Password", color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
+                            label = { Text("New Password", color = Color.Black, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 18.sp) },
                             visualTransformation = PasswordVisualTransformation(),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -890,7 +894,7 @@ fun UserInformationDialog(
                                 cursorColor = Color.Black,
                             ),
                             textStyle = TextStyle(
-                                fontSize = 18.sp,
+                                fontSize = if (isMobile) 14.sp else 18.sp,
                                 fontFamily = DMSansRegular,
                                 fontWeight = FontWeight.Normal
                             ),
@@ -903,7 +907,7 @@ fun UserInformationDialog(
                             value = confirmNewPassword,
                             onValueChange = { if (it.length <= 30) confirmNewPassword = it; passwordError = null },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Confirm Password", color = Color.Black, fontFamily = DMSansRegular, fontSize = 18.sp) },
+                            label = { Text("Confirm Password", color = Color.Black, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 18.sp) },
                             visualTransformation = PasswordVisualTransformation(),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -914,7 +918,7 @@ fun UserInformationDialog(
                                 cursorColor = Color.Black,
                             ),
                             textStyle = TextStyle(
-                                fontSize = 18.sp,
+                                fontSize = if (isMobile) 14.sp else 18.sp,
                                 fontFamily = DMSansRegular,
                                 fontWeight = FontWeight.Normal
                             ),
@@ -926,7 +930,7 @@ fun UserInformationDialog(
                             Text(
                                 text = passwordError!!,
                                 color = Color.Red,
-                                fontSize = 14.sp,
+                                fontSize = if (isMobile) 12.sp else 14.sp,
                                 fontFamily = DMSansRegular,
                                 modifier = Modifier.padding(start = 4.dp)
                             )
@@ -941,7 +945,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                                Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                             }
                             Button(
                                 onClick = {
@@ -966,7 +970,7 @@ fun UserInformationDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                                 shape = RoundedCornerShape(25.dp)
                             ) {
-                                Text("Set", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = 18.sp)
+                                Text("Set", color = Color.White, fontWeight = FontWeight.Bold, fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp)
                             }
                         }
                     }
@@ -991,13 +995,15 @@ fun UserInformationDialog(
                     } else {
                         pinError = "Incorrect PIN"
                     }
-                }
+                },
+                isMobile = isMobile
             )
         }
         
         if (showPasswordVerifyDialog) {
             AdminPasswordDialog(
                 onDismiss = { showPasswordVerifyDialog = false },
+                isMobile = isMobile,
                 errorMessage = adminPasswordError,
                 onConfirm = { pwd ->
                     scope.launch {

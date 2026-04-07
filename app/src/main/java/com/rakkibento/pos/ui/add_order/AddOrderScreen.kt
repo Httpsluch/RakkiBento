@@ -166,9 +166,7 @@ fun AddOrderScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
-        val screenHeight = maxHeight
         val isMobile = screenWidth < 600.dp
-        val isCompact = screenWidth < 900.dp
 
         if (isMobile) {
             var activeTab by remember { mutableStateOf(0) } // 0=Menu, 1=Order
@@ -344,8 +342,7 @@ fun AddOrderScreen(
                         },
                         onAddItem = { item, sauceId, rice, extras, notes ->
                             viewModel.addItem(item, sauceId, rice, extras, notes)
-                        },
-                        isMobile = isMobile
+                        }
                     )
                 }
             }
@@ -481,11 +478,12 @@ fun AddOrderScreen(
 @Composable
 fun PaymentSuccessDialog(
     sale: SaleEntity,
-    onPrint: () -> Unit
+    onPrint: () -> Unit,
 ) {
     Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
         BoxWithConstraints {
             val dialogWidth = if (maxWidth < 600.dp) Modifier.fillMaxWidth(0.95f) else Modifier.width(400.dp)
+            val isMobile = maxWidth < 600.dp
 
             Card(
                 modifier = dialogWidth,
@@ -514,7 +512,7 @@ fun PaymentSuccessDialog(
 
                     Text(
                         text = "Payment Success!",
-                        fontSize = 24.sp,
+                        fontSize = if (isMobile) 20.sp else 24.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = InterBold,
                         color = Color.Black
@@ -524,16 +522,22 @@ fun PaymentSuccessDialog(
                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    DetailRow(label = "Order ID", value = "#${sale.orderNumber}")
+                    DetailRow(
+                        label = "Order ID",
+                        value = "#${sale.orderNumber}",
+                        isMobile = isMobile
+                    )
                     DetailRow(
                         label = "Payment Method",
-                        value = if (sale.paymentMethod == "cash") "Cash" else "QR Code"
+                        value = if (sale.paymentMethod == "cash") "Cash" else "QR Code",
+                        isMobile = isMobile
                     )
                     DetailRow(
                         label = "Payment Time",
                         value = SimpleDateFormat("MM/dd/yyyy hh:mm a", Locale.getDefault()).format(
                             Date(sale.createdAt)
-                        )
+                        ),
+                        isMobile = isMobile
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))
@@ -576,6 +580,8 @@ fun PaymentPendingDialog(
     Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
         BoxWithConstraints {
             val dialogWidth = if (maxWidth < 600.dp) Modifier.fillMaxWidth(0.95f) else Modifier.width(400.dp)
+            val isMobile = maxWidth < 600.dp
+
             Card(
                 modifier = dialogWidth,
                 shape = RoundedCornerShape(16.dp),
@@ -604,7 +610,7 @@ fun PaymentPendingDialog(
 
                     Text(
                         text = "Payment Pending",
-                        fontSize = 24.sp,
+                        fontSize = if (isMobile) 20.sp else 24.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = InterBold,
                         color = Color.Black
@@ -614,12 +620,17 @@ fun PaymentPendingDialog(
                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    DetailRow(label = "Order ID", value = "#${sale.orderNumber}")
+                    DetailRow(
+                        label = "Order ID",
+                        value = "#${sale.orderNumber}",
+                        isMobile = isMobile
+                    )
                     DetailRow(
                         label = "Order Time",
                         value = SimpleDateFormat("MM/dd/yyyy hh:mm a", Locale.getDefault()).format(
                             Date(sale.createdAt)
-                        )
+                        ),
+                        isMobile = isMobile
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))
@@ -656,15 +667,19 @@ fun PaymentPendingDialog(
 }
 
 @Composable
-fun DetailRow(label: String, value: String) {
+fun DetailRow(
+    label: String,
+    value: String,
+    isMobile: Boolean = false
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, color = Color.Gray, fontFamily = DMSansRegular, fontSize = 16.sp)
-        Text(text = value, color = Color.Black, fontWeight = FontWeight.Bold, fontFamily = DMSansRegular, fontSize = 16.sp)
+        Text(text = label, color = Color.Gray, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
+        Text(text = value, color = Color.Black, fontWeight = FontWeight.Bold, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
     }
 }
 
@@ -1110,7 +1125,8 @@ fun CustomizationDialog(
                                     )
                                     innerTextField()
                                 }
-                            }
+                            },
+                            singleLine = true
                         )
                     }
 
@@ -1386,7 +1402,6 @@ fun OrderSummarySection(
     onProceedToPayment: () -> Unit,
     onRemoveItem: (MenuItemEntity, String?, RiceOption, List<ExtraItem>, String?) -> Unit,
     onAddItem: (MenuItemEntity, String?, RiceOption, List<ExtraItem>, String?) -> Unit,
-    isMobile: Boolean = false
 ) {
     val hasItems = orderState.items.isNotEmpty()
 

@@ -778,13 +778,15 @@ fun LineChart(data: List<SpeedOfService>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun PaymentMethodDonut(stats: List<PaymentMethodStats>, modifier: Modifier = Modifier) {
+fun PaymentMethodDonut(stats: List<PaymentMethodStats>, modifier: Modifier = Modifier, isMobile: Boolean = false) {
     val totalCount = stats.sumOf { it.count }
     val colors = listOf(Color(0xFFFFBD59), Color(0xFFE21A22))
 
-    
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = if (isMobile) Modifier.fillMaxWidth().padding(top = 16.dp) else Modifier
+    ) {
+        Box(modifier = if (isMobile) modifier.align(Alignment.CenterHorizontally) else modifier, contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 if (totalCount <= 0) {
                     drawArc(color = Color.LightGray, startAngle = 0f, sweepAngle = 360f, useCenter = false, style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt))
@@ -815,12 +817,15 @@ fun PaymentMethodDonut(stats: List<PaymentMethodStats>, modifier: Modifier = Mod
 }
 
 @Composable
-fun OrderSourceDonut(stats: List<OrderSourceStats>, modifier: Modifier = Modifier) {
+fun OrderSourceDonut(stats: List<OrderSourceStats>, modifier: Modifier = Modifier, isMobile: Boolean = false) {
     val totalCount = stats.sumOf { it.count }
     val colors = listOf(Color(0xFFE21A22), Color(0xFFFFBD59))
     
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = if (isMobile) Modifier.fillMaxWidth().padding(top = 16.dp) else Modifier
+    ) {
+        Box(modifier = if (isMobile) modifier.align(Alignment.CenterHorizontally) else modifier, contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 if (totalCount <= 0) {
                     drawArc(color = Color.LightGray, startAngle = 0f, sweepAngle = 360f, useCenter = false, style = Stroke(width = 40.dp.toPx(), cap = StrokeCap.Butt))
@@ -1156,11 +1161,11 @@ fun Header(
                             }
                             Spacer(modifier = Modifier.height(16.dp))
                             if (uiState.selectedSummaryType == SalesSummaryType.TOTAL_ORDERS) {
-                                OrderSourceDonut(stats = uiState.orderSourceStats, modifier = Modifier.size(180.dp).align(Alignment.CenterHorizontally))
+                                OrderSourceDonut(stats = uiState.orderSourceStats, modifier = Modifier.size(180.dp).align(Alignment.CenterHorizontally), isMobile = true)
                                 Spacer(modifier = Modifier.height(16.dp))
                                 OrderSourceTable(stats = uiState.orderSourceStats, isMobile = true)
                             } else {
-                                PaymentMethodDonut(stats = uiState.paymentMethodStats, modifier = Modifier.size(180.dp).align(Alignment.CenterHorizontally))
+                                PaymentMethodDonut(stats = uiState.paymentMethodStats, modifier = Modifier.size(180.dp).align(Alignment.CenterHorizontally), isMobile = true)
                                 Spacer(modifier = Modifier.height(16.dp))
                                 PaymentMethodTable(stats = uiState.paymentMethodStats, isMobile = true)
                             }
