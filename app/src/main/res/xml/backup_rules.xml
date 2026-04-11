@@ -13,4 +13,5 @@
 
     <!-- Exclude potentially large PDF exports to match data_extraction_rules -->
     <exclude domain="file" path="Document/SalesReport"/>
+    <exclude domain="file" path="Documents/RakkiBento_Backups"/>
 </full-backup-content>

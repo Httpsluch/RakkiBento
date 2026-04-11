@@ -12,6 +12,7 @@
 
         <!-- Exclude potentially large PDF exports -->
         <exclude domain="file" path="Document/SalesReport"/>
+        <exclude domain="file" path="Documents/RakkiBento_Backups"/>
     </cloud-backup>
     <device-transfer>
         <!-- Usually you want to include everything for phone-to-phone transfer -->
