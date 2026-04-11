@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -387,11 +389,12 @@ fun AddMenuDialog(
                     OutlinedTextField(
                         value = price,
                         onValueChange = { 
-                            if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                            if (it.isEmpty() || it.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
                                 val value = it.toDoubleOrNull() ?: 0.0
                                 if (value <= 999) price = it
                             }
                         },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
                         placeholder = { Text("Enter price") },
                         colors = OutlinedTextFieldDefaults.colors(
@@ -588,11 +591,12 @@ fun IngredientSelectionRow(
         OutlinedTextField(
             value = qty,
             onValueChange = { 
-                if (it.all { char -> char.isDigit() } ) {
+                if (it.isEmpty() || it.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
                     val value = it.toDoubleOrNull() ?: 0.0
-                    if (value <= 99) onUpdate(selectedIngId, it)
+                    if (value <= 999) onUpdate(selectedIngId, it)
                 }
             },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.width(80.dp).background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Color.Transparent,
@@ -669,7 +673,7 @@ fun MenuGridItem(
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth().height(if (isMobile) 32.dp else 36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     val displayName = remember(item.name) {
-                        val words = item.name.trim().split("\\s+".toRegex())
+                        val words = item.name.trim().split("""\s+""".toRegex())
                         if (words.size > 1) {
                             val firstPart = words.first()
                             val remainingPart = words.drop(1).joinToString(" ")

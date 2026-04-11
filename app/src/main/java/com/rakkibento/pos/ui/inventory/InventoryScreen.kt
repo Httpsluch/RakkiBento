@@ -310,8 +310,8 @@ fun InventoryScreen(
                     showUpdateDialog = false
                     selectedIngredientToUpdate = null
                 },
-                onUpdate = { id, name, unit, reorder, extraPrice ->
-                    viewModel.updateIngredient(id, name, unit, reorder, extraPrice)
+                onUpdate = { id, name, unit, qty, reorder, extraPrice ->
+                    viewModel.updateIngredient(id, name, unit, qty, reorder, extraPrice)
                     showUpdateDialog = false
                     selectedIngredientToUpdate = null
                 },
@@ -374,7 +374,7 @@ fun InventoryRow(
             }
         }
         Text(
-            "${ingredient.stockQty.toInt()}", 
+            if (ingredient.stockQty % 1.0 == 0.0) "${ingredient.stockQty.toInt()}" else String.format(Locale.getDefault(), "%.2f", ingredient.stockQty), 
             modifier = Modifier.weight(1f), 
             style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             color = if (isInactive) Color.Gray else if (isNoStock) Color.Red else if (isLowStock) Color(0xFFffbd59) else Color.Black,
@@ -440,7 +440,7 @@ fun RestockDialog(
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
                         placeholder = { Text("Select Ingredient") },
                         textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                         singleLine = true,
@@ -482,8 +482,13 @@ fun RestockDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = quantityText,
-                    onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) quantityText = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    onValueChange = { 
+                        if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                            val value = it.toDoubleOrNull() ?: 0.0
+                            if (value <= 999) quantityText = it
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                     placeholder = { Text("Enter quantity")},
                     textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
@@ -597,8 +602,13 @@ fun AddIngredientDialog(
                         Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         OutlinedTextField(
                             value = quantityText,
-                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) quantityText = it },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            onValueChange = { 
+                                if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                                    val value = it.toDoubleOrNull() ?: 0.0
+                                    if (value <= 999) quantityText = it
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                             placeholder = { Text("0")},
                             textStyle = TextStyle(fontSize = 18.sp, fontFamily = DMSansRegular),
@@ -616,8 +626,13 @@ fun AddIngredientDialog(
                         Text(if (isMobile) "Level" else "Reorder Level", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
                         OutlinedTextField(
                             value = reorderText,
-                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) reorderText = it },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            onValueChange = { 
+                                if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                                    val value = it.toDoubleOrNull() ?: 0.0
+                                    if (value <= 999) reorderText = it
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                             placeholder = { Text("0")},
                             textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
@@ -703,12 +718,13 @@ fun UpdateIngredientDialog(
     ingredient: IngredientEntity,
     isMobile: Boolean = false,
     onDismiss: () -> Unit,
-    onUpdate: (String, String, String, Double, Double) -> Unit,
+    onUpdate: (String, String, String, Double, Double, Double) -> Unit,
     onToggleStatus: (String) -> Unit
 ) {
     var nameText by remember { mutableStateOf(ingredient.name) }
     var selectedUnit by remember { mutableStateOf(ingredient.unit) }
-    var reorderText by remember { mutableStateOf(ingredient.reorderLevel.toInt().toString()) }
+    var quantityText by remember { mutableStateOf(if (ingredient.stockQty % 1.0 == 0.0) ingredient.stockQty.toInt().toString() else String.format(Locale.getDefault(), "%.2f", ingredient.stockQty)) }
+    var reorderText by remember { mutableStateOf(if (ingredient.reorderLevel % 1.0 == 0.0) ingredient.reorderLevel.toInt().toString() else String.format(Locale.getDefault(), "%.2f", ingredient.reorderLevel)) }
     var extraPriceText by remember { mutableStateOf(ingredient.extraPrice.toString()) }
     var expanded by remember { mutableStateOf(false) }
     val units = listOf("pcs", "kg", "liters", "grams", "cup")
@@ -762,7 +778,7 @@ fun UpdateIngredientDialog(
                                 onValueChange = {},
                                 readOnly = true,
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
                                 textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                                 singleLine = true,
                                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
@@ -796,8 +812,13 @@ fun UpdateIngredientDialog(
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = reorderText,
-                            onValueChange = { if (it.all { char -> char.isDigit() } && it.length <= 3) reorderText = it },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            onValueChange = { 
+                                if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                                    val value = it.toDoubleOrNull() ?: 0.0
+                                    if (value <= 999) reorderText = it
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
                             textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
                             shape = RoundedCornerShape(12.dp),
@@ -811,6 +832,31 @@ fun UpdateIngredientDialog(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text("Quantity", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = quantityText,
+                    onValueChange = { 
+                        if (it.isEmpty() || it.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
+                            val value = it.toDoubleOrNull() ?: 0.0
+                            if (value <= 999) quantityText = it
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), shape = RoundedCornerShape(12.dp)),
+                    textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = DMSansRegular),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    )
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -861,10 +907,11 @@ fun UpdateIngredientDialog(
                     }
                     Button(
                         onClick = {
+                            val qty = quantityText.toDoubleOrNull() ?: 0.0
                             val reorder = reorderText.toDoubleOrNull() ?: 0.0
                             val extraPrice = extraPriceText.toDoubleOrNull() ?: 0.0
                             if (nameText.isNotBlank()) {
-                                onUpdate(ingredient.firebaseId, nameText, selectedUnit, reorder, extraPrice)
+                                onUpdate(ingredient.firebaseId, nameText, selectedUnit, qty, reorder, extraPrice)
                             } else {
                                 errorMsg = "Please fill in the ingredient name."
                             }

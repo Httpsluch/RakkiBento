@@ -36,6 +36,8 @@ import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
+import android.widget.Toast
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,12 +83,17 @@ fun EditMenuScreen(
     LaunchedEffect(menuItem, recipes) {
         menuItem?.let {
             name = it.name
-            price = it.price.toString()
+            price = if (it.price % 1.0 == 0.0) it.price.toInt().toString() else String.format(Locale.getDefault(), "%.2f", it.price)
             selectedCategory = it.category ?: "Bento Bowls"
             
             selectedIngredients.clear()
             recipes.forEach { recipe ->
-                selectedIngredients.add(recipe.ingredientId to recipe.quantityRequired.toInt().toString())
+                val qtyStr = if (recipe.quantityRequired % 1.0 == 0.0) {
+                    recipe.quantityRequired.toInt().toString()
+                } else {
+                    String.format(Locale.getDefault(), "%.2f", recipe.quantityRequired)
+                }
+                selectedIngredients.add(recipe.ingredientId to qtyStr)
             }
         }
     }
@@ -576,7 +583,7 @@ fun EditDetailsSection(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedContainerColor = Color(0xFFf3f4f0),
                 focusedContainerColor = Color(0xFFf3f4f0),

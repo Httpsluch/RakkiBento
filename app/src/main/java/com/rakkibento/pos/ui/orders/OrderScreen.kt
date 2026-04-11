@@ -454,7 +454,7 @@ fun OrderDetailsDialog(
                             ) {
                                 Button(
                                     onClick = onDismiss,
-                                    modifier = Modifier.weight(0.9f).height(45.dp),
+                                    modifier = if (isMobile) Modifier.weight(1f).height(45.dp) else Modifier.weight(0.9f).height(45.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(
                                             0xFFD9D9D9
@@ -467,14 +467,14 @@ fun OrderDetailsDialog(
                                         color = Color(0xFF555555),
                                         fontFamily = InterBold,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = if (isMobile) 12.sp else 18.sp
+                                        fontSize = if (isMobile) 12.sp else 18.sp,
                                     )
                                 }
 
                                 if (order.sale.fulfillmentStatus.lowercase() == "processing") {
                                     Button(
                                         onClick = { dialogState = DialogState.CANCEL },
-                                        modifier = Modifier.weight(1.2f).height(45.dp),
+                                        modifier = if (isMobile) Modifier.weight(0.8f).height(45.dp) else Modifier.weight(1.2f).height(45.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(0xFFE21A22),
                                             disabledContainerColor = Color(0xFFD9D9D9),
@@ -508,7 +508,7 @@ fun OrderDetailsDialog(
                                                 dialogState = DialogState.COMPLETE
                                             }
                                         },
-                                        modifier = Modifier.weight(1.2f).height(45.dp),
+                                        modifier = if (isMobile) Modifier.weight(0.8f).height(45.dp) else Modifier.weight(1.2f).height(45.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(
                                                 0xFF7ED957

@@ -1057,6 +1057,32 @@ fun Header(
 
     @Composable
     fun PrintButton(isMobile: Boolean, printerAddress: String?, context: android.content.Context, uiState: SalesUiState, modifier: Modifier = Modifier) {
+        var isPrinting by remember { mutableStateOf(false) }
+        var printWorkId by remember { mutableStateOf<java.util.UUID?>(null) }
+
+        LaunchedEffect(printWorkId) {
+            printWorkId?.let { id ->
+                WorkManager.getInstance(context).getWorkInfoByIdFlow(id).collect { workInfo ->
+                    if (workInfo != null) {
+                        when (workInfo.state) {
+                            androidx.work.WorkInfo.State.SUCCEEDED -> {
+                                Toast.makeText(context, "Sales report printed successfully!", Toast.LENGTH_SHORT).show()
+                                isPrinting = false
+                                printWorkId = null
+                            }
+                            androidx.work.WorkInfo.State.FAILED -> {
+                                val errorMsg = workInfo.outputData.getString(PrintSalesWorker.KEY_ERROR) ?: "Unknown error"
+                                Toast.makeText(context, "Print failed: $errorMsg", Toast.LENGTH_LONG).show()
+                                isPrinting = false
+                                printWorkId = null
+                            }
+                            else -> {}
+                        }
+                    }
+                }
+            }
+        }
+
         Button(
             onClick = {
                 if (printerAddress == null) {
@@ -1064,18 +1090,24 @@ fun Header(
                 } else {
                     val request = PrintSalesWorker.buildRequest(uiState.selectedDate)
                     WorkManager.getInstance(context).enqueue(request)
+                    printWorkId = request.id
                     Toast.makeText(context, "Printing sales report...", Toast.LENGTH_SHORT).show()
                 }
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFec1c24)),
             shape = RoundedCornerShape(20.dp),
             contentPadding = PaddingValues(horizontal = if (isMobile) 8.dp else 16.dp, vertical = 8.dp),
-            modifier = modifier
+            modifier = modifier,
+            enabled = !isPrinting
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(if (isMobile) 18.dp else 24.dp), tint = Color.White)
+                if (isPrinting) {
+                    CircularProgressIndicator(modifier = Modifier.size(if (isMobile) 18.dp else 24.dp), color = Color.White, strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(if (isMobile) 18.dp else 24.dp), tint = Color.White)
+                }
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("PRINT", fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(if (isPrinting) "PRINTING..." else "PRINT", fontFamily = InterBold, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     }

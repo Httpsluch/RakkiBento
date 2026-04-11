@@ -39,4 +39,7 @@ interface AuditLogDao {
 
     @Query("SELECT * FROM audit_logs WHERE log_id = :id")
     suspend fun getLogById(id: String): AuditLogEntity?
+
+    @Query("SELECT * FROM audit_logs ORDER BY created_at DESC")
+    suspend fun getAllLogs(): List<AuditLogEntity>
 }

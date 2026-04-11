@@ -1,7 +1,6 @@
 package com.rakkibento.pos.utils
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -18,15 +17,15 @@ class SalesPDFBackupWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val database = AppDatabase.getDatabase(applicationContext)
-        val settingDao = database.settingDao()
         val dailyReportDao = database.dailyReportDao()
 
-        // 1. Check if Google Account is connected
-        val driveConnected = settingDao.getSetting("google_drive_connected")?.value == "true"
-        val accessToken = settingDao.getSetting("google_drive_access_token")?.value
+        // 1. Check if Google Account is connected using SharedPreferences
+        val sharedPrefs = applicationContext.getSharedPreferences("settings_prefs", Context.MODE_PRIVATE)
+        val driveConnected = sharedPrefs.getBoolean("google_drive_connected", false)
+        val accessToken = sharedPrefs.getString("google_drive_access_token", null)
         
         if (!driveConnected || accessToken == null) {
-            Log.d("SalesPDFBackupWorker", "Google Drive not connected or email missing. Skipping backup.")
+            Log.d("SalesPDFBackupWorker", "Google Drive not connected or access token missing in SharedPreferences. Skipping backup.")
             return@withContext Result.success()
         }
 
@@ -74,16 +73,20 @@ class SalesPDFBackupWorker(
                 tempFile = if (report.filePath.startsWith("content://")) uploadFile else null
 
                 if (uploadFile != null && uploadFile.exists()) {
+                    // Drive file name is backup_date
+                    val driveFileName = "backup_${report.reportDate}.pdf"
+                    
                     val driveFileId = driveHelper.uploadFile(
                         localFile = uploadFile,
                         mimeType = "application/pdf",
-                        accessToken = accessToken
+                        accessToken = accessToken,
+                        driveFileName = driveFileName
                     )
                     if (driveFileId != null) {
                         dailyReportDao.updateDriveFileId(report.reportId, driveFileId)
                         Log.d(
                             "SalesPDFBackupWorker",
-                            "Backed up ${report.reportDate} → Drive ID: $driveFileId"
+                            "Backed up ${report.reportDate} → Drive ID: $driveFileId (Name: $driveFileName)"
                         )
                     } else {
                         Log.e(

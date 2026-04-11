@@ -131,14 +131,16 @@ class InventoryViewModel(
         }
     }
 
-    fun updateIngredient(firebaseId: String, name: String, unit: String, reorder: Double, extraPrice: Double) {
+    fun updateIngredient(firebaseId: String, name: String, unit: String, quantity: Double, reorder: Double, extraPrice: Double) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val userId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: ""
             val existing = ingredientDao.getIngredientByFirebaseId(firebaseId) ?: return@launch
+            
             val updated = existing.copy(
                 name = name,
                 unit = unit,
+                stockQty = quantity,
                 reorderLevel = reorder,
                 extraPrice = extraPrice,
                 lastUpdated = now
@@ -150,7 +152,7 @@ class InventoryViewModel(
                 logId = generateFirestoreId(),
                 userId = userId,
                 action = "UPDATE_INGREDIENT",
-                description = "Updated ingredient details for $name",
+                description = "Updated ingredient details for $name (Stock: $quantity)",
                 relatedTable = "ingredients",
                 relatedId = firebaseId,
                 lastUpdated = now

@@ -1,6 +1,7 @@
 package com.rakkibento.pos.ui.settings
 
 import android.Manifest
+import android.bluetooth.BluetoothDevice
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -686,9 +687,8 @@ fun SettingsScreen(
                     currentType = printerType,
                     selectedAddress = selectedPrinterAddress,
                     onDismiss = { showPrinterDialog = false },
-                    onSave = { name, address, type ->
-                        viewModel.updateSelectedPrinter(name, address)
-                        viewModel.updatePrinterType(type)
+                    onSave = { device, type ->
+                        viewModel.saveSelectedPrinter(device, type)
                         showPrinterDialog = false
                     },
                     pairedDevices = viewModel.getPairedBluetoothDevices()
@@ -708,11 +708,11 @@ fun PrinterConfigDialog(
     currentType: String,
     selectedAddress: String?,
     onDismiss: () -> Unit,
-    onSave: (String, String, String) -> Unit,
-    pairedDevices: List<Pair<String, String>>
+    onSave: (BluetoothDevice, String) -> Unit,
+    pairedDevices: List<BluetoothDevice>
 ) {
     var selectedType by remember { mutableStateOf(currentType) }
-    var selectedDevice by remember { mutableStateOf<Pair<String, String>?>(pairedDevices.find { it.second == selectedAddress }) }
+    var selectedDevice by remember { mutableStateOf<BluetoothDevice?>(pairedDevices.find { it.address == selectedAddress }) }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -783,6 +783,12 @@ fun PrinterConfigDialog(
                             .verticalScroll(rememberScrollState())
                     ) {
                         pairedDevices.forEach { device ->
+                            val deviceName = try { 
+                                device.name ?: "Unknown Device" 
+                            } catch (e: SecurityException) { 
+                                "Bluetooth Printer" 
+                            }
+                            
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -791,12 +797,12 @@ fun PrinterConfigDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 RadioButton(
-                                    selected = selectedDevice?.second == device.second,
+                                    selected = selectedDevice?.address == device.address,
                                     onClick = { selectedDevice = device }
                                 )
                                 Column {
-                                    Text(device.first, fontWeight = FontWeight.SemiBold, fontFamily = DMSansRegular, color = Color.Black)
-                                    Text(device.second, fontSize = 12.sp, color = Color.Gray, fontFamily = DMSansRegular)
+                                    Text(deviceName, fontWeight = FontWeight.SemiBold, fontFamily = DMSansRegular, color = Color.Black)
+                                    Text(device.address, fontSize = 12.sp, color = Color.Gray, fontFamily = DMSansRegular)
                                 }
                             }
                         }
@@ -815,7 +821,7 @@ fun PrinterConfigDialog(
                         Text("Cancel", fontFamily = InterBold, fontSize = 18.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                     }
                     Button(
-                        onClick = { selectedDevice?.let { onSave(it.first, it.second, selectedType) } },
+                        onClick = { selectedDevice?.let { onSave(it, selectedType) } },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         enabled = selectedDevice != null,

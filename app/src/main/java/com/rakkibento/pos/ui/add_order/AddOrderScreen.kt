@@ -73,6 +73,29 @@ fun AddOrderScreen(
 
     val context = LocalContext.current
 
+    var printWorkId by remember { mutableStateOf<java.util.UUID?>(null) }
+
+    LaunchedEffect(printWorkId) {
+        printWorkId?.let { id ->
+            WorkManager.getInstance(context).getWorkInfoByIdFlow(id).collect { workInfo ->
+                if (workInfo != null) {
+                    when (workInfo.state) {
+                        androidx.work.WorkInfo.State.SUCCEEDED -> {
+                            Toast.makeText(context, "Order ticket printed successfully!", Toast.LENGTH_SHORT).show()
+                            printWorkId = null
+                        }
+                        androidx.work.WorkInfo.State.FAILED -> {
+                            val errorMsg = workInfo.outputData.getString(PrintOrderTicketWorker.KEY_ERROR) ?: "Unknown error"
+                            Toast.makeText(context, "Print failed: $errorMsg", Toast.LENGTH_LONG).show()
+                            printWorkId = null
+                        }
+                        else -> {}
+                    }
+                }
+            }
+        }
+    }
+
     LaunchedEffect(userId) {
         viewModel.setUserId(userId)
     }
@@ -112,9 +135,10 @@ fun AddOrderScreen(
 
         val onPrint = {
             if (isPrinterConfigured) {
-                WorkManager.getInstance(context).enqueue(
-                    PrintOrderTicketWorker.buildRequest(orderState.lastOrderResult!!.saleId)
-                )
+                val request = PrintOrderTicketWorker.buildRequest(orderState.lastOrderResult!!.saleId)
+                WorkManager.getInstance(context).enqueue(request)
+                printWorkId = request.id // Assign the ID to trigger the success/fail toast
+                Toast.makeText(context, "Printing order ticket...", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(
                     context,
@@ -122,18 +146,19 @@ fun AddOrderScreen(
                     Toast.LENGTH_LONG
                 ).show()
             }
-            onDone()
         }
 
         if (orderState.lastOrderResult!!.paymentMethod == PaymentMethod.PAY_LATER.name.lowercase(Locale.getDefault())) {
             PaymentPendingDialog(
                 sale = orderState.lastOrderResult!!,
-                onPrint = onPrint
+                onPrint = onPrint,
+                onDone = onDone
             )
         } else {
             PaymentSuccessDialog(
                 sale = orderState.lastOrderResult!!,
-                onPrint = onPrint
+                onPrint = onPrint,
+                onDone = onDone
             )
         }
     }
@@ -479,6 +504,7 @@ fun AddOrderScreen(
 fun PaymentSuccessDialog(
     sale: SaleEntity,
     onPrint: () -> Unit,
+    onDone: () -> Unit
 ) {
     Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
         BoxWithConstraints {
@@ -542,28 +568,49 @@ fun PaymentSuccessDialog(
 
                     Spacer(modifier = Modifier.height(32.dp))
 
-                    Button(
-                        onClick = onPrint,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
-                        shape = RoundedCornerShape(25.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Outlined.Print,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = Color.White
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = onDone,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
                             Text(
-                                text = "Print Ticket",
+                                text = "Done",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 20.sp,
                                 color = Color.White
                             )
+                        }
+
+                        Button(
+                            onClick = onPrint,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.Print,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Print",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isMobile) 16.sp else 18.sp,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
                 }
@@ -575,7 +622,8 @@ fun PaymentSuccessDialog(
 @Composable
 fun PaymentPendingDialog(
     sale: SaleEntity,
-    onPrint: () -> Unit
+    onPrint: () -> Unit,
+    onDone: () -> Unit
 ) {
     Dialog(onDismissRequest = { /* Prevent dismissal by clicking outside */ }) {
         BoxWithConstraints {
@@ -635,29 +683,50 @@ fun PaymentPendingDialog(
 
                     Spacer(modifier = Modifier.height(32.dp))
 
-                    Button(
-                        onClick = onPrint,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
-                        shape = RoundedCornerShape(25.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Outlined.Print,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = Color.White
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = onDone,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
                             Text(
-                                text = "Print Ticket",
+                                "Done",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                fontFamily = InterBold,
-                                color = Color.White
+                                color = Color.Black,
+                                fontSize = if (isMobile) 16.sp else 18.sp
                             )
+                        }
+
+                        Button(
+                            onClick = onPrint,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.Print,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Print",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isMobile) 16.sp else 18.sp,
+                                    fontFamily = InterBold,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
                 }
@@ -678,7 +747,9 @@ fun DetailRow(
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        
         Text(text = label, color = Color.Gray, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
+        
         Text(text = value, color = Color.Black, fontWeight = FontWeight.Bold, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
     }
 }
@@ -726,6 +797,7 @@ fun CustomizationDialog(
                 border = BorderStroke(1.dp, Color.LightGray)
             ) {
                 Column(modifier = Modifier.padding(if (isMobile) 16.dp else 24.dp)) {
+                    
                     Text(
                         text = "${itemModel.entity.name} - ${itemModel.entity.category}",
                         fontWeight = FontWeight.Black,
@@ -745,6 +817,7 @@ fun CustomizationDialog(
                             .verticalScroll(rememberScrollState())
                     ) {
                         // Sauce
+                        
                         Text(
                             "Sauce",
                             fontWeight = FontWeight.Bold,
@@ -773,6 +846,7 @@ fun CustomizationDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    
                                     Text(
                                         text = sauceOptions.find { it.entity.firebaseId == selectedSauceId }?.entity?.name
                                             ?: "None",
@@ -794,6 +868,7 @@ fun CustomizationDialog(
                                 matchTextFieldWidth = true
                             ) {
                                 DropdownMenuItem(text = {
+                                    
                                     Text(
                                         "None",
                                         color = Color.Black,
@@ -807,6 +882,7 @@ fun CustomizationDialog(
                                     DropdownMenuItem(
                                         text = {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                                
                                                 Text(
                                                     sauceModel.entity.name,
                                                     color = if (isOutOfStock) Color.Gray else Color.Black,
@@ -838,6 +914,7 @@ fun CustomizationDialog(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // Rice
+                        
                         Text(
                             "Rice",
                             fontWeight = FontWeight.Bold,
@@ -866,6 +943,7 @@ fun CustomizationDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    
                                     Text(
                                         text = selectedRice.label,
                                         color = Color.Black,
@@ -887,6 +965,7 @@ fun CustomizationDialog(
                             ) {
                                 RiceOption.entries.forEach { option ->
                                     DropdownMenuItem(text = {
+                                        
                                         Text(
                                             option.label,
                                             color = Color.Black,
@@ -905,6 +984,7 @@ fun CustomizationDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            
                             Text(
                                 "Extra (Optional)",
                                 fontWeight = FontWeight.Bold,
@@ -913,6 +993,7 @@ fun CustomizationDialog(
                                 fontFamily = DMSansBold,
                                 fontSize = 16.sp
                             )
+                            
                             Text(
                                 "Qty",
                                 fontWeight = FontWeight.Bold,
@@ -1094,6 +1175,7 @@ fun CustomizationDialog(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         // Note
+                        
                         Text(
                             "Note",
                             fontWeight = FontWeight.Bold,
@@ -1161,6 +1243,7 @@ fun CustomizationDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F)),
                             shape = RoundedCornerShape(25.dp)
                         ) {
+                            
                             Text(
                                 "Confirm",
                                 color = Color.White,
@@ -1198,6 +1281,7 @@ fun PaymentDialog(
                 border = BorderStroke(2.dp, Color.LightGray),
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
+                
                 Column(
                     modifier = Modifier.padding(horizontal = 18.dp)
                         .padding(top = 2.dp, bottom = 24.dp)
@@ -1418,6 +1502,7 @@ fun OrderSummarySection(
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             modifier = cardModifier
         ) {
+            
             Column(
                 modifier = Modifier.padding(horizontal = if (isMobile) 12.dp else 20.dp, vertical = 16.dp).fillMaxSize()
             ) {
@@ -1464,6 +1549,7 @@ fun OrderSummarySection(
 
                 LazyColumn(modifier = Modifier.weight(1f)) {
                     items(orderState.items) { orderItem ->
+                        
                         val itemModel =
                             menuItems.find { it.entity.firebaseId == orderItem.menuItem.firebaseId }
                         SummaryItemRow(
@@ -1585,6 +1671,7 @@ fun OrderSummarySection(
 
 @Composable
 fun ServiceButton(label: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    
     Button(
         onClick = onClick,
         modifier = modifier,
@@ -1620,6 +1707,7 @@ fun PaymentMethodCard(
             if (isSelected) Color(0xFFFF751F) else if (enabled) Color.LightGray else Color.Transparent
         )
     ) {
+        
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1658,6 +1746,7 @@ fun SummaryItemRow(
     itemUnitPrice: Double,
     isMobile: Boolean = false
 ) {
+    
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         // Main Item Line
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1757,6 +1846,7 @@ fun MenuItemCard(
             .padding(bottom = if (isMobile) 8.dp else 16.dp)
             .clickable(enabled = canAdd) { onCustomize() }
     ) {
+        
         Box {
             Column(modifier = Modifier.padding(if (isMobile) 8.dp else 12.dp)) {
                 Box(
@@ -1793,6 +1883,7 @@ fun MenuItemCard(
                 else
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(text = if (item.name.length > 18) item.name.take(18) + "..." else item.name, fontWeight = FontWeight.Bold, fontFamily = DMSansBold, fontSize = 16.sp, color = Color.Black)
+                        
                         Text(text = "₱${item.price.toInt()}", fontWeight = FontWeight.Bold, fontFamily = DMSansRegular, fontSize = 14.sp, color = Color.Black)
                     }
                 }
@@ -1825,6 +1916,7 @@ fun MenuItemCard(
 
 @Composable
 fun SummaryRow(label: String, value: String, isBold: Boolean = false, isMobile: Boolean = false) {
+    
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(text = label, fontFamily = DMSansBold, fontWeight = if (isBold) FontWeight.Black else FontWeight.Normal, color = Color.Black, fontSize = if (isMobile) 16.sp else 18.sp)
         Text(text = value, fontFamily = DMSansBold, fontWeight = if (isBold) FontWeight.Black else FontWeight.Normal, color = Color.Black, fontSize = if (isMobile) 16.sp else  18.sp)
@@ -1833,6 +1925,7 @@ fun SummaryRow(label: String, value: String, isBold: Boolean = false, isMobile: 
 
 @Composable
 fun CategoryChip(label: String, isSelected: Boolean, onClick: () -> Unit, isMobile: Boolean = false) {
+    
     Surface(
         color = if (isSelected) Color(0xFFFF751F) else Color.White,
         shape = RoundedCornerShape(24.dp),
@@ -1861,7 +1954,7 @@ fun Header (userName: String, isMobile: Boolean = false){
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            @Suppress("DEPRECATION")
+            
             Text(
                 text = "RAKKI BENTO",
                 fontFamily = FredokaBold,
@@ -1877,6 +1970,7 @@ fun Header (userName: String, isMobile: Boolean = false){
                     )
                 )
             )
+            
             Text(
                 text = userName,
                 fontFamily = DMSansBold,

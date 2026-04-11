@@ -43,7 +43,8 @@ class GoogleDriveHelper(private val context: android.content.Context) {
         localFile: java.io.File, 
         mimeType: String,
         accessToken: String,
-        folderName: String = "RakkiBento_Backups"
+        folderName: String = "RakkiBento_Backups",
+        driveFileName: String? = null
     ): String? = withContext(Dispatchers.IO) {
         val service = getDriveService(accessToken)
 
@@ -54,7 +55,7 @@ class GoogleDriveHelper(private val context: android.content.Context) {
 
             // 2. Upload file
             val fileMetadata = File().apply {
-                name = localFile.name
+                name = driveFileName ?: localFile.name
                 parents = listOf(folderId)
             }
             val mediaContent = FileContent(mimeType, localFile)
@@ -64,7 +65,7 @@ class GoogleDriveHelper(private val context: android.content.Context) {
                 .setFields("id")
                 .execute()
 
-            Log.d("GoogleDriveHelper", "Uploaded ${localFile.name} → Drive ID: ${googleFile.id}")
+            Log.d("GoogleDriveHelper", "Uploaded ${fileMetadata.name} → Drive ID: ${googleFile.id}")
             googleFile.id
         } catch (e: Exception) {
             Log.e("GoogleDriveHelper", "Upload failed for '${localFile.name}': ${e.javaClass.simpleName}: ${e.message}", e)

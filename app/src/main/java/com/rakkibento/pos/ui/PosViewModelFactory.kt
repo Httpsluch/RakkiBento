@@ -24,6 +24,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        val sharedPrefs = context.getSharedPreferences("settings_prefs", Context.MODE_PRIVATE)
+        
         return when {
             modelClass.isAssignableFrom(LoginViewModel::class.java) -> {
                 LoginViewModel(
@@ -66,7 +68,7 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.inventoryMovementDao(),
                     appDatabase.userSessionDao(),
                     appDatabase.auditLogDao(),
-                    appDatabase.settingDao()
+                    sharedPrefs
                 ) as T
             }
             modelClass.isAssignableFrom(MenuViewModel::class.java) -> {
@@ -124,7 +126,7 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.saleItemCustomizationDao(),
                     appDatabase.menuItemDao(),
                     appDatabase.ingredientDao(),
-                    appDatabase.settingDao()
+                    sharedPrefs
                 ) as T
             }
             modelClass.isAssignableFrom(ManageAccountViewModel::class.java) -> {

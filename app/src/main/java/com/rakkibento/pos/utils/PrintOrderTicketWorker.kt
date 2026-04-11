@@ -1,7 +1,14 @@
 package com.rakkibento.pos.utils
 
+import android.Manifest
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
+import androidx.annotation.RequiresPermission
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
@@ -10,8 +17,11 @@ import androidx.work.workDataOf
 import com.dantsu.escposprinter.EscPosPrinter
 import com.dantsu.escposprinter.connection.bluetooth.BluetoothConnection
 import com.rakkibento.pos.data.local.AppDatabase
+import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.ui.add_order.RiceOption
+import com.rakkibento.pos.utils.FirebaseUUIDGenerator.generateFirestoreId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -34,30 +44,79 @@ class PrintOrderTicketWorker(
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        try {
-            val saleId = inputData.getString(KEY_SALE_ID) ?: return@withContext Result.failure()
+        val sharedPrefs = applicationContext.getSharedPreferences("settings_prefs", Context.MODE_PRIVATE)
+        val printerAddress = sharedPrefs.getString("printer_address", null)
+        val db = AppDatabase.getDatabase(applicationContext)
+        val saleId = inputData.getString(KEY_SALE_ID) ?: ""
+        val userId = db.userSessionDao().getActiveSessions().firstOrNull()?.firebaseUid ?: ""
 
-            val db = AppDatabase.getDatabase(applicationContext)
+        if (printerAddress == null) {
+            val error = "No printer configured."
+            Log.e("PrintWorker", "Failure: $error")
+            
+            db.auditLogDao().insertOrUpdate(AuditLogEntity(
+                logId = generateFirestoreId(),
+                userId = userId,
+                action = "PRINT_ORDER_FAILED",
+                description = "Failed to print Order Ticket: $error",
+                relatedTable = "sales",
+                relatedId = saleId,
+                lastUpdated = System.currentTimeMillis()
+            ))
+            
+            return@withContext Result.failure(workDataOf(PrintSalesWorker.Companion.KEY_ERROR to error))
+        }
+
+        try {
+            if (saleId.isBlank()) return@withContext Result.failure()
+
+            val bluetoothManager = applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val device = bluetoothManager.adapter.getRemoteDevice(printerAddress)
+
+            // Mandatory bond check to prevent "silent drops" by the OS
+            if (device.bondState != BluetoothDevice.BOND_BONDED) {
+                val error = "Printer not paired in System Settings."
+                Log.e("PrintWorker", "Failure: Device $printerAddress is NOT PAIRED")
+                
+                db.auditLogDao().insertOrUpdate(AuditLogEntity(
+                    logId = generateFirestoreId(),
+                    userId = userId,
+                    action = "PRINT_ORDER_FAILED",
+                    description = "Failed to print Order Ticket: $error",
+                    relatedTable = "sales",
+                    relatedId = saleId,
+                    lastUpdated = System.currentTimeMillis()
+                ))
+                
+                return@withContext Result.failure(workDataOf(KEY_ERROR to error))
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.BLUETOOTH_CONNECT)
+                != PackageManager.PERMISSION_GRANTED) {
+                val error = "Missing Bluetooth Permissions."
+                
+                db.auditLogDao().insertOrUpdate(AuditLogEntity(
+                    logId = generateFirestoreId(),
+                    userId = userId,
+                    action = "PRINT_ORDER_FAILED",
+                    description = "Failed to print Order Ticket: $error",
+                    relatedTable = "sales",
+                    relatedId = saleId,
+                    lastUpdated = System.currentTimeMillis()
+                ))
+                
+                return@withContext Result.failure(workDataOf(KEY_ERROR to error))
+            }
+
             val saleDao = db.saleDao()
-            val settingDao = db.settingDao()
             val menuItemDao = db.menuItemDao()
 
             val sale = saleDao.getSaleById(saleId) ?: return@withContext Result.failure()
-            val printerAddress = settingDao.getSetting("printer_address")?.value
-            val printerType = settingDao.getSetting("printer_type")?.value ?: "58mm"
-
-            if (printerAddress == null) {
-                return@withContext Result.failure(workDataOf(KEY_ERROR to "Printer not configured"))
-            }
+            val printerType = sharedPrefs.getString("printer_type", "58mm") ?: "58mm"
 
             val saleItems = saleDao.getSaleItemsForSale(saleId)
             val allMenuItems = menuItemDao.getAllMenuItems().first().associateBy { it.firebaseId }
-
-            // ── Bluetooth Connection ─────────────────────────────────────────
-            val bluetoothManager = applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-            val bluetoothAdapter = bluetoothManager.adapter
-            val device = bluetoothAdapter?.getRemoteDevice(printerAddress)
-                ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "Bluetooth device not found"))
 
             val connection = BluetoothConnection(device)
 
@@ -70,7 +129,7 @@ class PrintOrderTicketWorker(
             )
 
             val dateFormat = SimpleDateFormat("MM/dd/yyyy hh:mm a", Locale.getDefault())
-            
+
             val formattedText = buildString {
                 append("[C]<b>RAKKI BENTO</b>\n")
                 append("[C]Order Ticket\n")
@@ -85,7 +144,7 @@ class PrintOrderTicketWorker(
                     val menuItem = allMenuItems[item.itemId]
                     val itemName = menuItem?.name ?: "Unknown Item"
                     append("[L]<b>${item.quantity.toInt()} $itemName</b>[R]${String.format(Locale.getDefault(), "%.2f", item.unitPrice * item.quantity)}\n")
-                    
+
                     // Customizations
                     val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
                     customizations.forEach { cust ->
@@ -124,13 +183,38 @@ class PrintOrderTicketWorker(
                 append("[L]\n")
             }
 
-            printer.printFormattedTextAndCut(formattedText, 10f)
+            // Using updated API: feedLines should be Int.
+            printer.printFormattedTextAndCut(formattedText, 5)
+            delay(1500) // Give some time for data transmission before disconnecting
             printer.disconnectPrinter()
+
+            // Success Audit Log
+            db.auditLogDao().insertOrUpdate(AuditLogEntity(
+                logId = generateFirestoreId(),
+                userId = userId,
+                action = "PRINT_ORDER",
+                description = "Successfully printed Order Ticket for Order #${sale.orderNumber}",
+                relatedTable = "sales",
+                relatedId = saleId,
+                lastUpdated = System.currentTimeMillis()
+            ))
 
             Result.success()
         } catch (e: Exception) {
-            e.printStackTrace()
-            Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Unknown error")))
+            val error = e.message ?: "Unknown error"
+            Log.e("PrintWorker", "Hardware Error: $error", e)
+            
+            db.auditLogDao().insertOrUpdate(AuditLogEntity(
+                logId = generateFirestoreId(),
+                userId = userId,
+                action = "PRINT_ORDER_FAILED",
+                description = "Failed to print Order Ticket: $error",
+                relatedTable = "sales",
+                relatedId = saleId,
+                lastUpdated = System.currentTimeMillis()
+            ))
+            
+            Result.failure(workDataOf(KEY_ERROR to error))
         }
     }
 }

@@ -1,14 +1,18 @@
 package com.rakkibento.pos.ui.settings
 
+import android.Manifest
 import android.app.Application
-import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.activity.result.IntentSenderRequest
+import androidx.core.content.ContextCompat
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -32,7 +36,6 @@ import com.rakkibento.pos.data.local.dao.AuditLogDao
 import com.rakkibento.pos.data.local.dao.SettingDao
 import com.rakkibento.pos.data.local.dao.UserDao
 import com.rakkibento.pos.data.local.entities.AuditLogEntity
-import com.rakkibento.pos.data.local.entities.SettingEntity
 import com.rakkibento.pos.data.sync.SyncManager
 import com.rakkibento.pos.utils.DatabaseExportWorker
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
@@ -44,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.*
+import androidx.core.content.edit
 
 private const val DRIVE_SERVER_CLIENT_ID = "917460644027-ssvltrjt9afppr2a30n6sciju31qujr2.apps.googleusercontent.com"
 
@@ -76,6 +80,20 @@ class SettingsViewModel(
     private val auditLogDao: AuditLogDao
 ) : AndroidViewModel(application) {
 
+    companion object {
+        const val PREFS_NAME = "settings_prefs"
+        const val KEY_PRINTER_ADDRESS = "printer_address"
+        const val KEY_PRINTER_NAME = "printer_name"
+        const val KEY_PRINTER_TYPE = "printer_type"
+        const val KEY_MANAGER_PIN = "manager_pin"
+        const val KEY_DRIVE_CONNECTED = "google_drive_connected"
+        const val KEY_DRIVE_EMAIL = "google_drive_email"
+        const val KEY_DRIVE_TOKEN = "google_drive_access_token"
+        const val KEY_DATABASE_SYNCED = "database_synced"
+    }
+
+    private val sharedPrefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
@@ -85,78 +103,91 @@ class SettingsViewModel(
     private val _driveConnectionState = MutableStateFlow<DriveConnectionState>(DriveConnectionState.Idle)
     val driveConnectionState: StateFlow<DriveConnectionState> = _driveConnectionState.asStateFlow()
 
-    val lastSyncDate: StateFlow<String?> = settingDao.observeSetting("database_synced")
-        .map { setting ->
-            setting?.lastSynced?.let { formatTimestamp(it) } ?: "Never"
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "Never"
-        )
+    // --- Reactive Settings from SharedPrefs ---
+    private val _lastSyncDate = MutableStateFlow(sharedPrefs.getString(KEY_DATABASE_SYNCED, "Never"))
+    val lastSyncDate: StateFlow<String?> = _lastSyncDate.asStateFlow()
 
-    val managerPin: StateFlow<String?> = settingDao.observeSetting("manager_pin")
-        .map { it?.value }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
+    private val _managerPin = MutableStateFlow(sharedPrefs.getString(KEY_MANAGER_PIN, null))
+    val managerPin: StateFlow<String?> = _managerPin.asStateFlow()
 
-    val isGoogleDriveConnected: StateFlow<Boolean> = settingDao.observeSetting("google_drive_connected")
-        .map { it?.value == "true" }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
-        )
+    private val _isGoogleDriveConnected = MutableStateFlow(sharedPrefs.getBoolean(KEY_DRIVE_CONNECTED, false))
+    val isGoogleDriveConnected: StateFlow<Boolean> = _isGoogleDriveConnected.asStateFlow()
 
-    // --- Printer Settings ---
-    val printerType: StateFlow<String> = settingDao.observeSetting("printer_type")
-        .map { it?.value ?: "58mm" }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "58mm"
-        )
+    private val _connectedDriveEmail = MutableStateFlow(sharedPrefs.getString(KEY_DRIVE_EMAIL, null))
+    val connectedDriveEmail: StateFlow<String?> = _connectedDriveEmail.asStateFlow()
 
-    val selectedPrinterName: StateFlow<String?> = settingDao.observeSetting("printer_name")
-        .map { it?.value }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
+    private val _printerType = MutableStateFlow(sharedPrefs.getString(KEY_PRINTER_TYPE, "58mm") ?: "58mm")
+    val printerType: StateFlow<String> = _printerType.asStateFlow()
 
-    val selectedPrinterAddress: StateFlow<String?> = settingDao.observeSetting("printer_address")
-        .map { it?.value }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
+    private val _selectedPrinterName = MutableStateFlow(sharedPrefs.getString(KEY_PRINTER_NAME, null))
+    val selectedPrinterName: StateFlow<String?> = _selectedPrinterName.asStateFlow()
 
-    fun updatePrinterType(type: String) {
+    private val _selectedPrinterAddress = MutableStateFlow(sharedPrefs.getString(KEY_PRINTER_ADDRESS, null))
+    val selectedPrinterAddress: StateFlow<String?> = _selectedPrinterAddress.asStateFlow()
+
+    init {
         viewModelScope.launch {
-            settingDao.saveSetting(SettingEntity("printer_type", type, System.currentTimeMillis()))
+            settingDao.observeSetting("database_synced").collect { setting ->
+                val formatted = setting?.lastSynced?.let { formatTimestamp(it) } ?: "Never"
+                if (formatted != _lastSyncDate.value) {
+                    sharedPrefs.edit { putString(KEY_DATABASE_SYNCED, formatted) }
+                    _lastSyncDate.value = formatted
+                }
+            }
         }
     }
 
-    fun updateSelectedPrinter(name: String, address: String) {
-        viewModelScope.launch {
-            settingDao.saveSetting(SettingEntity("printer_name", name, System.currentTimeMillis()))
-            settingDao.saveSetting(SettingEntity("printer_address", address, System.currentTimeMillis()))
-        }
-    }
-
-    fun getPairedBluetoothDevices(): List<Pair<String, String>> {
+    fun getPairedBluetoothDevices(): List<BluetoothDevice> {
         val bluetoothManager = getApplication<Application>().getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val adapter = bluetoothManager.adapter ?: return emptyList()
         return try {
-            adapter.bondedDevices.map { it.name to it.address }
+            adapter.bondedDevices.filter { device ->
+                val deviceClass = device.bluetoothClass?.majorDeviceClass
+                val isImaging = deviceClass == BluetoothClass.Device.Major.IMAGING ||
+                        deviceClass == BluetoothClass.Device.Major.UNCATEGORIZED
+                
+                val hasPrinterInName = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        if (ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
+                            device.name?.contains("Printer", ignoreCase = true) == true
+                        } else false
+                    } else {
+                        device.name?.contains("Printer", ignoreCase = true) == true
+                    }
+                } catch (e: SecurityException) {
+                    false
+                }
+
+                isImaging || hasPrinterInName
+            }
         } catch (e: SecurityException) {
             emptyList()
         }
+    }
+
+    fun saveSelectedPrinter(device: BluetoothDevice, type: String) {
+        val name = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
+                    device.name ?: "Unknown Printer"
+                } else "Bluetooth Printer"
+            } else {
+                device.name ?: "Unknown Printer"
+            }
+        } catch (e: SecurityException) {
+            "Bluetooth Printer"
+        }
+        val address = device.address
+
+        sharedPrefs.edit().apply {
+            putString(KEY_PRINTER_NAME, name)
+            putString(KEY_PRINTER_ADDRESS, address)
+            putString(KEY_PRINTER_TYPE, type)
+            apply()
+        }
+        _selectedPrinterName.value = name
+        _selectedPrinterAddress.value = address
+        _printerType.value = type
     }
 
     fun resetDriveConnectionState() {
@@ -181,13 +212,11 @@ class SettingsViewModel(
                 .build()
 
             try {
-                // Strategy 1: Attempt standard credential retrieval
                 val request = GetCredentialRequest.Builder().addCredentialOption(authorizedOnlyOption).build()
                 val result = credentialManager.getCredential(context, request)
                 val googleCredential = parseGoogleCredential(result.credential)
                 if (googleCredential != null) googleCredentialId = googleCredential.id
             } catch (_: NoCredentialException) {
-                // Strategy 2: Fallback to direct sign-in sheet if no known accounts
                 try {
                     val signInOption = GetSignInWithGoogleOption.Builder(DRIVE_SERVER_CLIENT_ID).build()
                     val fallbackRequest = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
@@ -269,13 +298,16 @@ class SettingsViewModel(
         viewModelScope.launch {
             try {
                 CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-            } catch (_: Exception) {
-                // Ignore clear state errors
-            }
+            } catch (_: Exception) {}
 
-            settingDao.saveSetting(SettingEntity("google_drive_connected", "false", System.currentTimeMillis()))
-            settingDao.saveSetting(SettingEntity("google_drive_email", null, System.currentTimeMillis()))
-            settingDao.saveSetting(SettingEntity("google_drive_access_token", null, System.currentTimeMillis()))
+            sharedPrefs.edit().apply {
+                putBoolean(KEY_DRIVE_CONNECTED, false)
+                putString(KEY_DRIVE_EMAIL, null)
+                putString(KEY_DRIVE_TOKEN, null)
+                apply()
+            }
+            _isGoogleDriveConnected.value = false
+            _connectedDriveEmail.value = null
 
             auditLogDao.insertOrUpdate(AuditLogEntity(
                 logId = FirebaseUUIDGenerator.generateFirestoreId(),
@@ -289,21 +321,12 @@ class SettingsViewModel(
         }
     }
 
-    val connectedDriveEmail: StateFlow<String?> = settingDao.observeSetting("google_drive_email")
-        .map { it?.value }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
-
     fun buildChangeAccountIntent(context: Context): Intent {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestScopes(Scope(DriveScopes.DRIVE_FILE))
             .build()
         val client = GoogleSignIn.getClient(context, gso)
-        // Sign out first so the picker always shows, even if an account is cached
         client.signOut()
         return client.signInIntent
     }
@@ -330,7 +353,6 @@ class SettingsViewModel(
                 return@launch
             }
 
-            // Drive authorization — same path as startGoogleDriveConnection
             val authorizationRequest = AuthorizationRequest.builder()
                 .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_FILE)))
                 .build()
@@ -361,11 +383,14 @@ class SettingsViewModel(
 
     fun onGoogleDriveSignInSuccess(account: String, accessToken: String?, userId: String) {
         viewModelScope.launch {
-            settingDao.saveSetting(SettingEntity("google_drive_connected", "true", System.currentTimeMillis()))
-            settingDao.saveSetting(SettingEntity("google_drive_email", account, System.currentTimeMillis()))
-            if (accessToken != null) {
-                settingDao.saveSetting(SettingEntity("google_drive_access_token", accessToken, System.currentTimeMillis()))
+            sharedPrefs.edit().apply {
+                putBoolean(KEY_DRIVE_CONNECTED, true)
+                putString(KEY_DRIVE_EMAIL, account)
+                putString(KEY_DRIVE_TOKEN, accessToken)
+                apply()
             }
+            _isGoogleDriveConnected.value = true
+            _connectedDriveEmail.value = account
 
             auditLogDao.insertOrUpdate(AuditLogEntity(
                 logId = FirebaseUUIDGenerator.generateFirestoreId(),
@@ -377,12 +402,16 @@ class SettingsViewModel(
                 lastUpdated = System.currentTimeMillis()
             ))
 
-            // Trigger immediate backup worker for any unsynced reports
             val backupRequest = OneTimeWorkRequestBuilder<SalesPDFBackupWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(getApplication()).enqueue(backupRequest)
+            val workManager = WorkManager.getInstance(getApplication())
+            workManager.enqueue(backupRequest)
         }
+    }
+
+    fun getSavedPrinterAddress(): String? {
+        return sharedPrefs.getString(KEY_PRINTER_ADDRESS, null)
     }
 
     fun syncNow(userId: String) {
@@ -447,17 +476,10 @@ class SettingsViewModel(
 
     fun updateManagerPin(userId: String, pin: String) {
         viewModelScope.launch {
-            val isSetup = managerPin.value == null
-            val now = System.currentTimeMillis()
-            settingDao.saveSetting(
-                SettingEntity(
-                    key = "manager_pin",
-                    value = pin,
-                    lastUpdated = now,
-                    lastSynced = null
-                )
-            )
-            
+            val isSetup = _managerPin.value == null
+            sharedPrefs.edit().putString(KEY_MANAGER_PIN, pin).apply()
+            _managerPin.value = pin
+
             auditLogDao.insertOrUpdate(
                 AuditLogEntity(
                     logId = FirebaseUUIDGenerator.generateFirestoreId(),

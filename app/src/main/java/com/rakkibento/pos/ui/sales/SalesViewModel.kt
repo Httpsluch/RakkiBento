@@ -2,6 +2,7 @@ package com.rakkibento.pos.ui.sales
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
@@ -53,7 +54,7 @@ class SalesViewModel(
     private val saleItemCustomizationDao: SaleItemCustomizationDao,
     private val menuItemDao: MenuItemDao,
     private val ingredientDao: IngredientDao,
-    private val settingDao: SettingDao
+    private val sharedPrefs: SharedPreferences
 ): AndroidViewModel(application) {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -71,21 +72,27 @@ class SalesViewModel(
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    val isDriveConnected: StateFlow<Boolean> = settingDao.observeSetting("google_drive_connected")
-        .map { it?.value == "true" }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
-        )
+    private val _isDriveConnected = MutableStateFlow(sharedPrefs.getBoolean("google_drive_connected", false))
+    val isDriveConnected: StateFlow<Boolean> = _isDriveConnected.asStateFlow()
 
-    val printerAddress: StateFlow<String?> = settingDao.observeSetting("printer_address")
-        .map { it?.value }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
+    private val _printerAddress = MutableStateFlow(sharedPrefs.getString("printer_address", null))
+    val printerAddress: StateFlow<String?> = _printerAddress.asStateFlow()
+
+    private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        when (key) {
+            "google_drive_connected" -> _isDriveConnected.value = prefs.getBoolean(key, false)
+            "printer_address" -> _printerAddress.value = prefs.getString(key, null)
+        }
+    }
+
+    init {
+        sharedPrefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sharedPrefs.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<SalesUiState> = combine(

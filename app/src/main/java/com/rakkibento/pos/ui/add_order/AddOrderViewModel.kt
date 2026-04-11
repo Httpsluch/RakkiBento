@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.add_order
 
+import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
@@ -76,7 +77,7 @@ class AddOrderViewModel(
     private val inventoryMovementDao: InventoryMovementDao,
     private val userSessionDao: UserSessionDao,
     private val auditLogDao: AuditLogDao,
-    private val settingDao: SettingDao
+    private val sharedPrefs: SharedPreferences
 ) : ViewModel() {
 
     private val _orderUiState = MutableStateFlow(OrderUiState())
@@ -89,16 +90,23 @@ class AddOrderViewModel(
         .map { it.distinctBy { r -> "${r.itemId}_${r.ingredientId}" } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val isPrinterConfigured: StateFlow<Boolean> = settingDao.observeSetting("printer_address")
-        .map { it?.value != null }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
-        )
+    private val _isPrinterConfigured = MutableStateFlow(sharedPrefs.getString("printer_address", null) != null)
+    val isPrinterConfigured: StateFlow<Boolean> = _isPrinterConfigured.asStateFlow()
+
+    private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == "printer_address") {
+            _isPrinterConfigured.value = prefs.getString(key, null) != null
+        }
+    }
 
     init {
         loadNextOrderNumber()
+        sharedPrefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sharedPrefs.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
     }
 
     private fun loadNextOrderNumber() {
