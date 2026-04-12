@@ -323,6 +323,58 @@ fun SettingsScreen(
                                         )
                                     }
 
+                                    Spacer(modifier = Modifier.height(32.dp))
+
+                                    // Printer Section
+                                    Text(
+                                        text = "Printer Configuration",
+                                        fontSize = if (isMobile) 20.sp else 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black,
+                                        fontFamily = InterBold
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Configure your Bluetooth thermal printer and paper size.",
+                                        color = Color.Gray,
+                                        fontFamily = InterRegular,
+                                        fontSize = if (isMobile) 14.sp else 18.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        ResponsiveSettingsCard(
+                                            isMobile = isMobile,
+                                            title = "Thermal Printer",
+                                            description = if (selectedPrinterAddress == null)
+                                                "No printer configured."
+                                            else
+                                                "$selectedPrinterName ($printerType)",
+                                            buttonText = "Configure",
+                                            onClick = {
+                                                val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+                                                } else {
+                                                    arrayOf(Manifest.permission.BLUETOOTH, Manifest.permission.BLUETOOTH_ADMIN)
+                                                }
+
+                                                val missing = permissions.filter {
+                                                    ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+                                                }
+
+                                                if (missing.isEmpty()) {
+                                                    showPrinterDialog = true
+                                                } else {
+                                                    bluetoothPermissionLauncher.launch(permissions)
+                                                }
+                                            }
+                                        )
+                                    }
+
                                     if (userIsAdminOrManager) {
                                         Spacer(modifier = Modifier.height(32.dp))
 
@@ -366,58 +418,6 @@ fun SettingsScreen(
                                                     viewModel.disconnectGoogleDrive(context, userId)
                                                 },
                                                 driveConnectionState = driveConnectionState
-                                            )
-                                        }
-
-                                        Spacer(modifier = Modifier.height(32.dp))
-
-                                        // Printer Section
-                                        Text(
-                                            text = "Printer Configuration",
-                                            fontSize = if (isMobile) 20.sp else 24.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.Black,
-                                            fontFamily = InterBold
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            text = "Configure your Bluetooth thermal printer and paper size.",
-                                            color = Color.Gray,
-                                            fontFamily = InterRegular,
-                                            fontSize = if (isMobile) 14.sp else 18.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(16.dp))
-
-                                        Card(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            ResponsiveSettingsCard(
-                                                isMobile = isMobile,
-                                                title = "Thermal Printer",
-                                                description = if (selectedPrinterAddress == null)
-                                                    "No printer configured."
-                                                else
-                                                    "$selectedPrinterName ($printerType)",
-                                                buttonText = "Configure",
-                                                onClick = {
-                                                    val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                                        arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
-                                                    } else {
-                                                        arrayOf(Manifest.permission.BLUETOOTH, Manifest.permission.BLUETOOTH_ADMIN)
-                                                    }
-
-                                                    val missing = permissions.filter {
-                                                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-                                                    }
-
-                                                    if (missing.isEmpty()) {
-                                                        showPrinterDialog = true
-                                                    } else {
-                                                        bluetoothPermissionLauncher.launch(permissions)
-                                                    }
-                                                }
                                             )
                                         }
 
