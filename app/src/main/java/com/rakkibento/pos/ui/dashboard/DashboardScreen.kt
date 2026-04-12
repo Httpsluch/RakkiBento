@@ -222,50 +222,50 @@ fun DashboardScreen(
                 }
             }
         }
-    }
+        if (showPrinterWarning) {
+            AlertDialog(
+                onDismissRequest = { showPrinterWarning = false },
+                icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE21A22)) },
+                title = { Text("No Printer Connected", fontFamily = InterBold, fontWeight = FontWeight.Bold, color = Color.Black) },
+                text = { Text("A printer has not been configured yet. Do you want to proceed to Add Order anyway?", fontFamily = DMSansRegular, color = Color.Black) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showPrinterWarning = false
+                            onNavigateToAddOrder()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F))
+                    ) {
+                        Text("Proceed", color = Color.White, fontFamily = DMSansBold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPrinterWarning = false }) {
+                        Text("Cancel", color = Color.Gray, fontFamily = DMSansBold)
+                    }
+                },
+                containerColor = Color.White,
+                shape = RoundedCornerShape(16.dp)
+            )
+        }
 
-    if (showPrinterWarning) {
-        AlertDialog(
-            onDismissRequest = { showPrinterWarning = false },
-            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE21A22)) },
-            title = { Text("No Printer Connected", fontFamily = InterBold, fontWeight = FontWeight.Bold, color = Color.Black) },
-            text = { Text("A printer has not been configured yet. Do you want to proceed to Add Order anyway?", fontFamily = DMSansRegular, color = Color.Black) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showPrinterWarning = false
-                        onNavigateToAddOrder()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF751F))
-                ) {
-                    Text("Proceed", color = Color.White, fontFamily = DMSansBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPrinterWarning = false }) {
-                    Text("Cancel", color = Color.Gray, fontFamily = DMSansBold)
-                }
-            },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(16.dp)
-        )
-    }
-
-    if (selectedOrder != null) {
-        OrderDetailsDialog(
-            order = selectedOrder!!,
-            managerPin = managerPin,
-            onVerifyPassword = viewModel::verifyManagerPassword,
-            onDismiss = { selectedOrder = null },
-            onComplete = { saleId, paymentMethod ->
-                viewModel.completeOrder(saleId, paymentMethod)
-                selectedOrder = null
-            },
-            onCancel = { saleId, reason, prepared ->
-                viewModel.cancelOrder(saleId, reason, prepared)
-                selectedOrder = null
-            }
-        )
+        if (selectedOrder != null) {
+            OrderDetailsDialog(
+                order = selectedOrder!!,
+                managerPin = managerPin,
+                onVerifyPassword = viewModel::verifyManagerPassword,
+                onDismiss = { selectedOrder = null },
+                onComplete = { saleId, paymentMethod ->
+                    viewModel.completeOrder(saleId, paymentMethod)
+                    selectedOrder = null
+                },
+                onCancel = { saleId, reason, prepared ->
+                    viewModel.cancelOrder(saleId, reason, prepared)
+                    selectedOrder = null
+                },
+                isMobileScreen = isMobile
+            )
+        }
     }
 }
 
@@ -383,6 +383,14 @@ fun CurrentOrdersSection(
                         )
                         Text(
                             "Price",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            color = Color.Black,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            "Type",
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f),
                             color = Color.Black,
@@ -643,6 +651,12 @@ fun OrderRow(order: OrderDetails, isMobile: Boolean, onClick: () -> Unit) {
     val isPaid = order.sale.status.lowercase() == "paid"
     val statusText = if (isPaid) "Paid" else "Unpaid"
     val statusColor = if (isPaid) Color(0xFF4CAF50) else Color(0xFFE53935)
+    
+    val serviceTypeText = when (order.sale.serviceType.lowercase()) {
+        "dine_in", "dine in" -> "Dine In"
+        "take_out", "take out" -> "Take Out"
+        else -> order.sale.serviceType
+    }
 
     if (isMobile) {
         Column(
@@ -663,18 +677,27 @@ fun OrderRow(order: OrderDetails, isMobile: Boolean, onClick: () -> Unit) {
                     fontSize = 16.sp,
                     color = Color.Black
                 )
-                Surface(
-                    color = statusColor.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = statusText,
-                        color = statusColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        text = serviceTypeText,
+                        color = Color.Gray,
                         fontSize = 12.sp,
                         fontFamily = InterRegular,
-                        fontWeight = FontWeight.Bold
+                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                     )
+                    Surface(
+                        color = statusColor.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(
+                            text = statusText,
+                            color = statusColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 12.sp,
+                            fontFamily = InterRegular,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -735,6 +758,14 @@ fun OrderRow(order: OrderDetails, isMobile: Boolean, onClick: () -> Unit) {
             )
             Text(
                 text = "₱${order.sale.totalAmount.toInt()}",
+                modifier = Modifier.weight(1f),
+                color = Color.Black,
+                fontFamily = DMSansRegular,
+                textAlign = TextAlign.Center,
+                fontSize = 16.sp
+            )
+            Text(
+                text = serviceTypeText,
                 modifier = Modifier.weight(1f),
                 color = Color.Black,
                 fontFamily = DMSansRegular,

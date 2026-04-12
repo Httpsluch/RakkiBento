@@ -887,7 +887,7 @@ fun OrderSourceTable(stats: List<OrderSourceStats>, isMobile: Boolean = false) {
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Source", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
                 Text("Count", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
-                Text("Avg Val", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
+                Text("Amount", fontFamily = InterBold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End, color = Color.White, fontSize = if (isMobile) 14.sp else 18.sp)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
@@ -895,7 +895,7 @@ fun OrderSourceTable(stats: List<OrderSourceStats>, isMobile: Boolean = false) {
             Row(modifier = Modifier.padding(vertical = 14.dp, horizontal = if (isMobile) 12.dp else 20.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stat.source, fontFamily = DMSansRegular, modifier = Modifier.weight(1f), color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
                 Text(stat.count.toString(), fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp)
-                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.avgOrderValue)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold)
+                Text("₱${String.format(Locale.getDefault(), "%,.0f", stat.totalAmount)}", fontFamily = DMSansRegular, modifier = Modifier.weight(1.5f), textAlign = TextAlign.Center, color = Color.Black, fontSize = if (isMobile) 14.sp else 18.sp, fontWeight = FontWeight.Bold)
             }
             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
         }

@@ -37,6 +37,7 @@ class GoogleDriveHelper(private val context: android.content.Context) {
 
     /**
      * Uploads [localFile] to a folder named [folderName] in the user's Drive.
+     * If a file with the same name already exists in that folder, it updates it.
      * Returns the Drive file ID on success, or null on failure.
      */
     suspend fun uploadFile(
@@ -53,22 +54,48 @@ class GoogleDriveHelper(private val context: android.content.Context) {
             val folderId = folderIdCache[folderName] ?: findFolder(service, folderName) ?: createFolder(service, folderName)
             folderIdCache[folderName] = folderId
 
-            // 2. Upload file
-            val fileMetadata = File().apply {
-                name = driveFileName ?: localFile.name
-                parents = listOf(folderId)
-            }
+            val targetFileName = driveFileName ?: localFile.name
             val mediaContent = FileContent(mimeType, localFile)
 
-            val googleFile = service.files()
-                .create(fileMetadata, mediaContent)
-                .setFields("id")
-                .execute()
+            // 2. Check if file already exists to avoid duplicates
+            val existingFileId = findFile(service, targetFileName, folderId)
 
-            Log.d("GoogleDriveHelper", "Uploaded ${fileMetadata.name} → Drive ID: ${googleFile.id}")
+            val googleFile = if (existingFileId != null) {
+                Log.d("GoogleDriveHelper", "File '$targetFileName' exists (ID: $existingFileId). Updating content...")
+                service.files()
+                    .update(existingFileId, null, mediaContent)
+                    .setFields("id")
+                    .execute()
+            } else {
+                val fileMetadata = File().apply {
+                    name = targetFileName
+                    parents = listOf(folderId)
+                }
+                service.files()
+                    .create(fileMetadata, mediaContent)
+                    .setFields("id")
+                    .execute()
+            }
+
+            Log.d("GoogleDriveHelper", "Successfully processed $targetFileName → Drive ID: ${googleFile.id}")
             googleFile.id
         } catch (e: Exception) {
-            Log.e("GoogleDriveHelper", "Upload failed for '${localFile.name}': ${e.javaClass.simpleName}: ${e.message}", e)
+            Log.e("GoogleDriveHelper", "Upload/Update failed for '${localFile.name}': ${e.javaClass.simpleName}: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun findFile(service: Drive, fileName: String, folderId: String): String? {
+        return try {
+            val q = "name = '$fileName' and '$folderId' in parents and trashed = false"
+            val result = service.files().list()
+                .setQ(q)
+                .setSpaces("drive")
+                .setFields("files(id, name)")
+                .execute()
+            result.files?.firstOrNull()?.id
+        } catch (e: Exception) {
+            Log.e("GoogleDriveHelper", "findFile failed for '$fileName'", e)
             null
         }
     }

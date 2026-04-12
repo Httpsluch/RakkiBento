@@ -1380,7 +1380,7 @@ fun ResponsiveSettingsCard(
                         if (isDriveConnected) {
                             Button(
                                 onClick = { onChangeAccount?.invoke() },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = buttonColor,
                                     disabledContainerColor = buttonColor
@@ -1403,11 +1403,8 @@ fun ResponsiveSettingsCard(
 
                             Button(
                                 onClick = { onDisconnect?.invoke() },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = buttonColor,
-                                    disabledContainerColor = buttonColor
-                                ),
+                                modifier = Modifier,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.LightGray),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(

@@ -287,23 +287,24 @@ fun OrderScreen(
                 }
             }
         }
-    }
 
-    if (selectedOrder != null) {
-        OrderDetailsDialog(
-            order = selectedOrder!!,
-            managerPin = uiState.managerPin,
-            onVerifyPassword = viewModel::verifyManagerPassword,
-            onDismiss = { selectedOrder = null },
-            onComplete = { saleId, method ->
-                viewModel.completeOrder(saleId, method)
-                selectedOrder = null
-            },
-            onCancel = { saleId, reason, prepared ->
-                viewModel.cancelOrder(saleId, reason, prepared)
-                selectedOrder = null
-            }
-        )
+        if (selectedOrder != null) {
+            OrderDetailsDialog(
+                order = selectedOrder!!,
+                managerPin = uiState.managerPin,
+                onVerifyPassword = viewModel::verifyManagerPassword,
+                onDismiss = { selectedOrder = null },
+                onComplete = { saleId, method ->
+                    viewModel.completeOrder(saleId, method)
+                    selectedOrder = null
+                },
+                onCancel = { saleId, reason, prepared ->
+                    viewModel.cancelOrder(saleId, reason, prepared)
+                    selectedOrder = null
+                },
+                isMobileScreen = isMobile
+            )
+        }
     }
 }
 
@@ -316,7 +317,8 @@ fun OrderDetailsDialog(
     onVerifyPassword: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
     onComplete: (String, String?) -> Unit,
-    onCancel: (String, String, Boolean) -> Unit
+    onCancel: (String, String, Boolean) -> Unit,
+    isMobileScreen: Boolean
 ) {
     var dialogState by remember { mutableStateOf(DialogState.SUMMARY) }
 
@@ -324,8 +326,10 @@ fun OrderDetailsDialog(
         DialogState.SUMMARY -> {
             Dialog(onDismissRequest = onDismiss) {
                 BoxWithConstraints {
+                    // Decide between Icon and Text based on the DIALOG width itself
+                    val isCompactDialog = maxWidth < 400.dp
                     val dialogWidth = if (maxWidth < 600.dp) Modifier.fillMaxWidth(0.95f) else Modifier.width(450.dp)
-                    val isMobile = maxWidth < 600.dp
+
                     Card(
                         modifier = dialogWidth,
                         shape = RoundedCornerShape(12.dp),
@@ -334,7 +338,7 @@ fun OrderDetailsDialog(
                         Column(modifier = Modifier.padding(24.dp)) {
                             Text(
                                 text = "Order #${order.sale.orderNumber} Summary",
-                                fontSize = if (isMobile) 18.sp else 24.sp,
+                                fontSize = if (isMobileScreen) 18.sp else 24.sp,
                                 fontFamily = InterBold,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black
@@ -360,7 +364,7 @@ fun OrderDetailsDialog(
                                             Text(
                                                 text = "${itemDetail.item.quantity.toInt()}x ${itemDetail.menuItem?.name ?: "Unknown"}",
                                                 color = Color.Black,
-                                                fontSize = if (isMobile) 14.sp else 18.sp,
+                                                fontSize = if (isMobileScreen) 14.sp else 18.sp,
                                                 fontFamily = DMSansBold,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -373,7 +377,7 @@ fun OrderDetailsDialog(
                                                     )
                                                 }",
                                                 color = Color.Black,
-                                                fontSize = if (isMobile) 14.sp else 18.sp,
+                                                fontSize = if (isMobileScreen) 14.sp else 18.sp,
                                                 fontFamily = DMSansBold,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -398,7 +402,7 @@ fun OrderDetailsDialog(
                                                 if (text != null) {
                                                     Text(
                                                         text = text,
-                                                        fontSize = if (isMobile) 12.sp else 16.sp,
+                                                        fontSize = if (isMobileScreen) 12.sp else 16.sp,
                                                         color = Color.DarkGray,
                                                         fontFamily = DMSansRegular
                                                     )
@@ -408,7 +412,7 @@ fun OrderDetailsDialog(
                                             if (!itemDetail.item.notes.isNullOrBlank()) {
                                                 Text(
                                                     text = "Note: ${itemDetail.item.notes}",
-                                                    fontSize = if (isMobile) 12.sp else 16.sp,
+                                                    fontSize = if (isMobileScreen) 12.sp else 16.sp,
                                                     color = Color(0xFFFF751F),
                                                     fontFamily = DMSansRegular,
                                                     fontWeight = FontWeight.Medium
@@ -427,7 +431,7 @@ fun OrderDetailsDialog(
                                 Text(
                                     "Total",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = if (isMobile) 16.sp else 20.sp,
+                                    fontSize = if (isMobileScreen) 16.sp else 20.sp,
                                     color = Color.Black,
                                     fontFamily = DMSansBold
                                 )
@@ -441,7 +445,7 @@ fun OrderDetailsDialog(
                                     }",
                                     fontFamily = DMSansBold,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = if (isMobile) 16.sp else 20.sp,
+                                    fontSize = if (isMobileScreen) 16.sp else 20.sp,
                                     color = Color.Black
                                 )
                             }
@@ -454,7 +458,7 @@ fun OrderDetailsDialog(
                             ) {
                                 Button(
                                     onClick = onDismiss,
-                                    modifier = if (isMobile) Modifier.weight(1f).height(45.dp) else Modifier.weight(0.9f).height(45.dp),
+                                    modifier = if (isMobileScreen) Modifier.weight(1f).height(45.dp) else Modifier.weight(0.9f).height(45.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(
                                             0xFFD9D9D9
@@ -467,14 +471,14 @@ fun OrderDetailsDialog(
                                         color = Color(0xFF555555),
                                         fontFamily = InterBold,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = if (isMobile) 12.sp else 18.sp,
+                                        fontSize = if (isMobileScreen) 12.sp else 18.sp,
                                     )
                                 }
 
                                 if (order.sale.fulfillmentStatus.lowercase() == "processing") {
                                     Button(
                                         onClick = { dialogState = DialogState.CANCEL },
-                                        modifier = if (isMobile) Modifier.weight(0.8f).height(45.dp) else Modifier.weight(1.2f).height(45.dp),
+                                        modifier = if (isMobileScreen) Modifier.weight(0.8f).height(45.dp) else Modifier.weight(1.2f).height(45.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(0xFFE21A22),
                                             disabledContainerColor = Color(0xFFD9D9D9),
@@ -483,7 +487,7 @@ fun OrderDetailsDialog(
                                         shape = RoundedCornerShape(25.dp),
                                         enabled = true
                                     ) {
-                                        if (isMobile) {
+                                        if (isMobileScreen) {
                                             Icon(
                                                 Icons.Default.Cancel,
                                                 contentDescription = null,
@@ -508,7 +512,7 @@ fun OrderDetailsDialog(
                                                 dialogState = DialogState.COMPLETE
                                             }
                                         },
-                                        modifier = if (isMobile) Modifier.weight(0.8f).height(45.dp) else Modifier.weight(1.2f).height(45.dp),
+                                        modifier = if (isMobileScreen) Modifier.weight(0.8f).height(45.dp) else Modifier.weight(1.2f).height(45.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(
                                                 0xFF7ED957
@@ -516,7 +520,7 @@ fun OrderDetailsDialog(
                                         ),
                                         shape = RoundedCornerShape(25.dp)
                                     ) {
-                                        if (isMobile) {
+                                        if (isMobileScreen) {
                                             Icon(
                                                 Icons.Default.Check,
                                                 contentDescription = null,
@@ -544,7 +548,8 @@ fun OrderDetailsDialog(
             CompleteOrderDialog(
                 total = order.sale.totalAmount,
                 onDismiss = { dialogState = DialogState.SUMMARY },
-                onConfirm = { method -> onComplete(order.sale.saleId, method) }
+                onConfirm = { method -> onComplete(order.sale.saleId, method) },
+                isMobileScreen = isMobileScreen
             )
         }
         DialogState.CANCEL -> {
@@ -552,7 +557,8 @@ fun OrderDetailsDialog(
                 managerPin = managerPin,
                 onVerifyPassword = onVerifyPassword,
                 onDismiss = { dialogState = DialogState.SUMMARY },
-                onConfirm = { reason, prepared -> onCancel(order.sale.saleId, reason, prepared) }
+                onConfirm = { reason, prepared -> onCancel(order.sale.saleId, reason, prepared) },
+                isMobileScreen = isMobileScreen
             )
         }
     }
@@ -562,7 +568,8 @@ fun OrderDetailsDialog(
 fun CompleteOrderDialog(
     total: Double,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    isMobileScreen: Boolean
 ) {
     var selectedMethod by remember { mutableStateOf("Cash") }
     var methodExpanded by remember { mutableStateOf(false) }
@@ -575,8 +582,8 @@ fun CompleteOrderDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         BoxWithConstraints {
+            val isCompact = maxWidth < 400.dp
             val dialogWidth = if (maxWidth < 600.dp) Modifier.fillMaxWidth(0.95f) else Modifier.width(400.dp)
-            val isMobile = maxWidth < 600.dp
 
             Card(
                 modifier = dialogWidth,
@@ -588,7 +595,7 @@ fun CompleteOrderDialog(
                         "Complete Order",
                         fontFamily = InterBold,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (isMobile) 18.sp else 24.sp,
+                        fontSize = if (isMobileScreen) 18.sp else 24.sp,
                         color = Color.Black
                     )
                     HorizontalDivider(
@@ -601,7 +608,7 @@ fun CompleteOrderDialog(
                         fontWeight = FontWeight.Bold,
                         color = Color.Black,
                         fontFamily = DMSansBold,
-                        fontSize = if (isMobile) 16.sp else 20.sp
+                        fontSize = if (isMobileScreen) 16.sp else 20.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -619,7 +626,7 @@ fun CompleteOrderDialog(
                                     text = selectedMethod,
                                     color = Color.Black,
                                     fontFamily = DMSansRegular,
-                                    fontSize = if (isMobile) 14.sp else 18.sp
+                                    fontSize = if (isMobileScreen) 14.sp else 18.sp
                                 )
                                 Icon(
                                     Icons.Default.ArrowDropDown,
@@ -639,7 +646,7 @@ fun CompleteOrderDialog(
                                         method,
                                         color = Color.Black,
                                         fontFamily = DMSansRegular,
-                                        fontSize = if (isMobile) 14.sp else 18.sp
+                                        fontSize = if (isMobileScreen) 14.sp else 18.sp
                                     )
                                 }, onClick = { selectedMethod = method; methodExpanded = false })
                             }
@@ -653,7 +660,7 @@ fun CompleteOrderDialog(
                             fontWeight = FontWeight.Bold,
                             color = Color.Black,
                             fontFamily = DMSansBold,
-                            fontSize = if (isMobile) 16.sp else 20.sp
+                            fontSize = if (isMobileScreen) 16.sp else 20.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         BasicTextField(
@@ -668,7 +675,7 @@ fun CompleteOrderDialog(
                                 .background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
                             textStyle = TextStyle(
                                 fontFamily = DMSansRegular,
-                                fontSize = if (isMobile) 14.sp else 18.sp,
+                                fontSize = if (isMobileScreen) 14.sp else 18.sp,
                                 color = Color.Black
                             ),
                             cursorBrush = SolidColor(Color.Black),
@@ -695,12 +702,12 @@ fun CompleteOrderDialog(
                             "Total",
                             color = Color.Black,
                             fontFamily = DMSansRegular,
-                            fontSize = if (isMobile) 16.sp else 20.sp
+                            fontSize = if (isMobileScreen) 16.sp else 20.sp
                         )
                         Text(
                             "₱${String.format(Locale.getDefault(), "%.2f", total)}",
                             fontFamily = DMSansRegular,
-                            fontSize = if (isMobile) 16.sp else 20.sp,
+                            fontSize = if (isMobileScreen) 16.sp else 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.Black
                         )
@@ -714,7 +721,7 @@ fun CompleteOrderDialog(
                                 "Change",
                                 color = Color.Black,
                                 fontFamily = DMSansRegular,
-                                fontSize = if (isMobile) 16.sp else 20.sp
+                                fontSize = if (isMobileScreen) 16.sp else 20.sp
                             )
                             Text(
                                 text = if (change != null) "₱${
@@ -725,7 +732,7 @@ fun CompleteOrderDialog(
                                     )
                                 }" else "---",
                                 fontFamily = DMSansRegular,
-                                fontSize = if (isMobile) 16.sp else 20.sp,
+                                fontSize = if (isMobileScreen) 16.sp else 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black
                             )
@@ -748,7 +755,7 @@ fun CompleteOrderDialog(
                                 color = Color(0xFF555555),
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = InterBold,
-                                fontSize = if (isMobile) 12.sp else 18.sp
+                                fontSize = if (isMobileScreen) 12.sp else 18.sp
                             )
                         }
                         Button(
@@ -767,7 +774,7 @@ fun CompleteOrderDialog(
                                 "Confirm",
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = InterBold,
-                                fontSize = if (isMobile) 12.sp else 18.sp
+                                fontSize = if (isMobileScreen) 12.sp else 18.sp
                             )
                         }
                     }
@@ -782,7 +789,8 @@ fun CancelOrderDialog(
     managerPin: String?,
     onVerifyPassword: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (String, Boolean) -> Unit
+    onConfirm: (String, Boolean) -> Unit,
+    isMobileScreen: Boolean
 ) {
     var authInput by remember { mutableStateOf("") }
     var selectedReason by remember { mutableStateOf("Input Error") }
@@ -797,8 +805,8 @@ fun CancelOrderDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         BoxWithConstraints {
+            val isCompact = maxWidth < 400.dp
             val dialogWidth = if (maxWidth < 600.dp) Modifier.fillMaxWidth(0.95f) else Modifier.width(400.dp)
-            val isMobile = maxWidth < 600.dp
 
             Card(
                 modifier = dialogWidth,
@@ -810,7 +818,7 @@ fun CancelOrderDialog(
                         "Cancel Order",
                         fontWeight = FontWeight.Bold,
                         fontFamily = InterBold,
-                        fontSize = if (isMobile) 18.sp else 24.sp,
+                        fontSize = if (isMobileScreen) 18.sp else 24.sp,
                         color = Color.Black
                     )
                     HorizontalDivider(
@@ -825,7 +833,7 @@ fun CancelOrderDialog(
                         fontWeight = FontWeight.Bold,
                         color = Color.Black,
                         fontFamily = DMSansBold,
-                        fontSize = if (isMobile) 16.sp else 20.sp
+                        fontSize = if (isMobileScreen) 16.sp else 20.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     BasicTextField(
@@ -841,7 +849,7 @@ fun CancelOrderDialog(
                         modifier = Modifier.fillMaxWidth().height(46.dp)
                             .background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp)),
                         textStyle = TextStyle(
-                            fontSize = if (isMobile) 14.sp else 18.sp,
+                            fontSize = if (isMobileScreen) 14.sp else 18.sp,
                             fontFamily = InterRegular,
                             color = Color.Black
                         ),
@@ -868,7 +876,7 @@ fun CancelOrderDialog(
                         Text(
                             text = authError!!,
                             color = Color.Red,
-                            fontSize = if (isMobile) 12.sp else 14.sp,
+                            fontSize = if (isMobileScreen) 12.sp else 14.sp,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
@@ -879,7 +887,7 @@ fun CancelOrderDialog(
                         fontWeight = FontWeight.Bold,
                         color = Color.Black,
                         fontFamily = DMSansBold,
-                        fontSize = if (isMobile) 16.sp else 20.sp
+                        fontSize = if (isMobileScreen) 16.sp else 20.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -897,7 +905,7 @@ fun CancelOrderDialog(
                                     text = selectedReason,
                                     color = Color.Black,
                                     fontFamily = DMSansRegular,
-                                    fontSize = if (isMobile) 14.sp else 18.sp
+                                    fontSize = if (isMobileScreen) 14.sp else 18.sp
                                 )
                                 Icon(
                                     Icons.Default.ArrowDropDown,
@@ -917,7 +925,7 @@ fun CancelOrderDialog(
                                         r,
                                         color = Color.Black,
                                         fontFamily = DMSansRegular,
-                                        fontSize = if (isMobile) 14.sp else 18.sp
+                                        fontSize = if (isMobileScreen) 14.sp else 18.sp
                                     )
                                 }, onClick = { selectedReason = r; reasonExpanded = false })
                             }
@@ -941,7 +949,7 @@ fun CancelOrderDialog(
                                     if (otherReason.isEmpty()) Text(
                                         "Specify reason...",
                                         color = Color.Gray,
-                                        fontSize = if (isMobile) 14.sp else 18.sp
+                                        fontSize = if (isMobileScreen) 14.sp else 18.sp
                                     )
                                     innerTextField()
                                 }
@@ -955,7 +963,7 @@ fun CancelOrderDialog(
                         fontWeight = FontWeight.Bold,
                         color = Color.Black,
                         fontFamily = DMSansBold,
-                        fontSize = if (isMobile) 16.sp else 20.sp
+                        fontSize = if (isMobileScreen) 16.sp else 20.sp
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
@@ -969,7 +977,7 @@ fun CancelOrderDialog(
                         Text(
                             "Yes",
                             color = Color.Black,
-                            fontSize = if (isMobile) 14.sp else 18.sp,
+                            fontSize = if (isMobileScreen) 14.sp else 18.sp,
                             fontFamily = DMSansRegular
                         )
                         Spacer(modifier = Modifier.width(16.dp))
@@ -984,7 +992,7 @@ fun CancelOrderDialog(
                         Text(
                             "No",
                             color = Color.Black,
-                            fontSize = if (isMobile) 14.sp else 18.sp,
+                            fontSize = if (isMobileScreen) 14.sp else 18.sp,
                             fontFamily = DMSansRegular
                         )
                     }
@@ -1000,7 +1008,7 @@ fun CancelOrderDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9D9D9)),
                             shape = RoundedCornerShape(25.dp)
                         ) {
-                            Text("Close", color = Color(0xFF555555), fontWeight = FontWeight.Bold , fontSize = if (isMobile) 12.sp else 18.sp)
+                            Text("Close", color = Color(0xFF555555), fontWeight = FontWeight.Bold , fontSize = if (isMobileScreen) 12.sp else 18.sp)
                         }
                         Button(
                             onClick = {
@@ -1040,7 +1048,7 @@ fun CancelOrderDialog(
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Cancel", fontWeight = FontWeight.Bold, fontSize = if (isMobile) 12.sp else 18.sp)
+                                Text("Cancel", fontWeight = FontWeight.Bold, fontSize = if (isMobileScreen) 12.sp else 18.sp)
                             }
                         }
                     }

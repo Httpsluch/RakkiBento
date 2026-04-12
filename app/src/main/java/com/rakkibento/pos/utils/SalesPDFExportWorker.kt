@@ -57,9 +57,10 @@ class SalesPDFExportWorker(
     }
 
     private data class ItemRow(
-        val name:    String,
-        val qtySold: Int,
-        val total:   Double
+        val name:      String,
+        val unitPrice: Double,
+        val qtySold:   Int,
+        val total:     Double
     )
 
     private data class CategoryGroup(
@@ -98,12 +99,12 @@ class SalesPDFExportWorker(
             val ingredientMap  = ingredients.associateBy { it.firebaseId }
 
             // ── Items Sold Aggregation ───────────────────────────────────────
-            val detailMap = mutableMapOf<Pair<String, String>, Pair<Int, Double>>()
+            // Key: Triple(DisplayName, Category, UnitPrice)
+            val detailMap = mutableMapOf<Triple<String, String, Double>, Pair<Int, Double>>()
 
-            fun addToDetail(name: String, category: String, qty: Int, revenue: Double) {
+            fun addToDetail(name: String, category: String, qty: Int, unitPrice: Double) {
                 var displayName = name
-                val unitPrice = if (qty > 0) revenue / qty else 0.0
-
+                
                 if (displayName.contains("chowfan", ignoreCase = true) && abs(unitPrice - 20.0) < 0.01) {
                     displayName = "Up $displayName"
                 }
@@ -117,9 +118,10 @@ class SalesPDFExportWorker(
                     "ala carte" -> "Ala Carte"
                     else -> category.trim().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
                 }
-                val key = Pair(displayName, normalizedCategory)
+                
+                val key = Triple(displayName, normalizedCategory, unitPrice)
                 val current = detailMap.getOrDefault(key, Pair(0, 0.0))
-                detailMap[key] = Pair(current.first + qty, current.second + revenue)
+                detailMap[key] = Pair(current.first + qty, current.second + (unitPrice * qty))
             }
 
             saleItems.forEach { saleItem ->
@@ -131,28 +133,27 @@ class SalesPDFExportWorker(
                 
                 val mainQty = saleItem.quantity.toInt()
                 
-                val finalCategory = if (isAlaCarte) "Ala Carte" else (menuItem.category ?: "Unknown")
-                val mainRevenue = if (isAlaCarte) {
-                    (menuItem.price + (riceCust?.priceChange ?: 0.0)) * mainQty
-                } else {
-                    menuItem.price * mainQty
-                }
+                // FIX: Use historical unit price logic
+                val customizationsRevenuePerUnit = itemCustomizations.sumOf { it.priceChange * it.quantity }
+                val baseUnitPrice = (saleItem.unitPrice) - customizationsRevenuePerUnit
                 
-                addToDetail(menuItem.name, finalCategory, mainQty, mainRevenue)
+                val finalCategory = if (isAlaCarte) "Ala Carte" else (menuItem.category ?: "Unknown")
+                addToDetail(menuItem.name, finalCategory, mainQty, baseUnitPrice)
 
                 if (riceCust != null && !isAlaCarte && riceCust.priceChange != 0.0) {
-                    addToDetail(riceCust.description ?: "Rice Adjustment", "Extra", mainQty, riceCust.priceChange * mainQty)
+                    addToDetail(riceCust.description ?: "Rice Adjustment", "Extra", mainQty, riceCust.priceChange)
                 }
 
                 itemCustomizations.forEach { cust ->
                     when (cust.action.lowercase()) {
                         "extra" -> {
                             val extraName = cust.description ?: "Extra"
-                            addToDetail(extraName, "Extra", cust.quantity.toInt() * mainQty, cust.priceChange * cust.quantity * mainQty)
+                            val extraQtyTotal = (cust.quantity * mainQty).toInt()
+                            addToDetail(extraName, "Extra", extraQtyTotal, cust.priceChange)
                         }
                         "sauce" -> {
                             val sauceName = cust.description ?: menuMap[cust.ingredientId]?.name ?: ingredientMap[cust.ingredientId]?.name ?: "Sauce"
-                            addToDetail(sauceName, "Sauce", mainQty, cust.priceChange * mainQty)
+                            addToDetail(sauceName, "Sauce", mainQty, cust.priceChange)
                         }
                     }
                 }
@@ -160,17 +161,20 @@ class SalesPDFExportWorker(
 
             // ── Building Groups ──────────────────────────────────────────────
             val allRowsRaw = detailMap.mapNotNull { (key, value) ->
-                if (value.second <= 0.0) null
-                else Triple(key.first, key.second, ItemRow(key.first, value.first, value.second))
+                if (value.first <= 0) null
+                else {
+                    val (name, cat, price) = key
+                    Triple(name, cat, ItemRow(name, price, value.first, value.second))
+                }
             }
 
             val categoryPriority = listOf("Ala Carte", "Bento Bowls", "Donburi Bowls", "Extra", "Drinks", "Sauce")
             val groups = categoryPriority.mapNotNull { cat ->
-                val items = allRowsRaw.filter { it.second == cat }.map { it.third }.sortedByDescending { it.qtySold }
+                val items = allRowsRaw.filter { it.second == cat }.map { it.third }.sortedWith(compareBy({ it.name }, { it.unitPrice }))
                 if (items.isNotEmpty()) CategoryGroup(cat, items) else null
             } + allRowsRaw.filter { it.second !in categoryPriority }
                 .groupBy { it.second }
-                .map { (cat, triples) -> CategoryGroup(cat, triples.map { it.third }.sortedByDescending { it.qtySold }) }
+                .map { (cat, triples) -> CategoryGroup(cat, triples.map { it.third }.sortedWith(compareBy({ it.name }, { it.unitPrice }))) }
 
             // ── Totals ───────────────────────────────────────────────────────
             val cashTotal = completedSales
@@ -202,7 +206,8 @@ class SalesPDFExportWorker(
                 googleDriveFileId = existingReport?.googleDriveFileId,
                 generatedAt = existingReport?.generatedAt ?: now,
                 lastUpdated = now,
-                lastSynced = null
+                lastSynced = null,
+                googleDriveLastBackedUp = existingReport?.googleDriveLastBackedUp
             )
             db.dailyReportDao().insertOrUpdate(dailyReport)
 
@@ -389,7 +394,7 @@ class SalesPDFExportWorker(
                 cv.tableRow(
                     y = currentY, 
                     a = item.name, 
-                    b = fmt(item.total / item.qtySold), 
+                    b = fmt(item.unitPrice),
                     c = item.qtySold.toString(), 
                     d = fmt(item.total)
                 )

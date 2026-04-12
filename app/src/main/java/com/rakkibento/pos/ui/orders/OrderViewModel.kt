@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.orders
 
+import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
@@ -54,7 +55,8 @@ class OrderViewModel(
     private val inventoryMovementDao: InventoryMovementDao,
     private val auditLogDao: AuditLogDao,
     private val userDao: UserDao,
-    private val settingDao: SettingDao
+    private val settingDao: SettingDao,
+    private val sharedPrefs: SharedPreferences
 ) : ViewModel() {
 
     val statuses = listOf("All", "preparing", "completed", "canceled")
@@ -62,13 +64,23 @@ class OrderViewModel(
     private val _filterStatus = MutableStateFlow("All")
     val filterStatus: StateFlow<String> = _filterStatus.asStateFlow()
 
-    val managerPin: StateFlow<String?> = settingDao.observeSetting("manager_pin")
-        .map { it?.value }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null
-        )
+    private val _managerPin = MutableStateFlow(sharedPrefs.getString("manager_pin", null))
+    val managerPin: StateFlow<String?> = _managerPin.asStateFlow()
+
+    private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == "manager_pin") {
+            _managerPin.value = prefs.getString(key, null)
+        }
+    }
+
+    init {
+        sharedPrefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sharedPrefs.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
 
     val uiState: StateFlow<OrderUiState> = combine(
         saleDao.getAllSales(),
@@ -177,69 +189,31 @@ class OrderViewModel(
                     lastSynced = null
                 ))
 
+                // Find existing sale movements to update them
+                val saleMovements = inventoryMovementDao.getMovementsByReferenceAndType(saleId, "sale")
+
                 if (!hasBeenPrepared) {
-                    val saleItems = saleDao.getSaleItemsForSale(saleId)
-                    val allRecipes = menuRecipeDao.getAllRecipes().first()
-                        .distinctBy { "${it.itemId}_${it.ingredientId}" }
+                    // Update movements from 'sale' to 'VOID_RESTOCK' and restore stock
+                    saleMovements.forEach { movement ->
+                        // Add stock back (quantity in 'sale' is negative, so we subtract it to add back positive)
+                        ingredientDao.updateStock(movement.ingredientId, -movement.quantity, now)
 
-                    saleItems.forEach { item ->
-                        val menuItem = menuItemDao.getMenuItemByFirebaseId(item.itemId)
-                        val itemName = menuItem?.name ?: item.itemId
-
-                        val itemRecipes = allRecipes.filter { it.itemId == item.itemId }
-                        itemRecipes.forEach { recipe ->
-                            val totalRestore = recipe.quantityRequired * item.quantity
-                            ingredientDao.updateStock(recipe.ingredientId, totalRestore, now)
-
-                            inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
-                                movementId = FirebaseUUIDGenerator.generateFirestoreId(),
-                                ingredientId = recipe.ingredientId,
-                                movementType = "restock",
-                                quantity = totalRestore,
-                                referenceId = saleId,
-                                reason = "Order Cancelled (Not Prepared): $itemName",
-                                createdAt = now,
-                                lastUpdated = now
-                            ))
-                        }
-
-                        val customizations = saleDao.getCustomizationsForSaleItem(item.saleItemId)
-                        customizations.forEach { cust ->
-                            if (cust.action == "extra") {
-                                val extraRecipes = allRecipes.filter { it.itemId == cust.ingredientId }
-                                if (extraRecipes.isNotEmpty()) {
-                                    extraRecipes.forEach { recipe ->
-                                        val totalRestore = (recipe.quantityRequired * cust.quantity) * item.quantity
-                                        ingredientDao.updateStock(recipe.ingredientId, totalRestore, now)
-                                        
-                                        inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
-                                            movementId = FirebaseUUIDGenerator.generateFirestoreId(),
-                                            ingredientId = recipe.ingredientId,
-                                            movementType = "restock",
-                                            quantity = totalRestore,
-                                            referenceId = saleId,
-                                            reason = "Extra Cancelled (Not Prepared): ${cust.description}",
-                                            createdAt = now,
-                                            lastUpdated = now
-                                        ))
-                                    }
-                                } else {
-                                    val totalRestore = cust.quantity * item.quantity
-                                    ingredientDao.updateStock(cust.ingredientId, totalRestore, now)
-                                    
-                                    inventoryMovementDao.insertOrUpdate(InventoryMovementEntity(
-                                        movementId = FirebaseUUIDGenerator.generateFirestoreId(),
-                                        ingredientId = cust.ingredientId,
-                                        movementType = "restock",
-                                        quantity = totalRestore,
-                                        referenceId = saleId,
-                                        reason = "Extra Ingredient Cancelled (Not Prepared): ${cust.description}",
-                                        createdAt = now,
-                                        lastUpdated = now
-                                    ))
-                                }
-                            }
-                        }
+                        inventoryMovementDao.insertOrUpdate(movement.copy(
+                            movementType = "VOID_RESTOCK",
+                            reason = "RESTORED: Order #${sale.orderNumber} cancelled (Not Prepared). Reason: $reason",
+                            lastUpdated = now,
+                            lastSynced = null
+                        ))
+                    }
+                } else {
+                    // Update movements from 'sale' to 'WASTE'
+                    saleMovements.forEach { movement ->
+                        inventoryMovementDao.insertOrUpdate(movement.copy(
+                            movementType = "WASTE",
+                            reason = "WASTE: Order #${sale.orderNumber} cancelled (Already Prepared). Reason: $reason",
+                            lastUpdated = now,
+                            lastSynced = null
+                        ))
                     }
                 }
                 
@@ -247,7 +221,7 @@ class OrderViewModel(
                     logId = FirebaseUUIDGenerator.generateFirestoreId(),
                     userId = sale.userId,
                     action = "CANCEL_ORDER",
-                    description = "Cancelled order #${sale.orderNumber}. Reason: $reason",
+                    description = "Cancelled order #${sale.orderNumber}. Reason: $reason. Prepared: $hasBeenPrepared",
                     relatedTable = "sales",
                     relatedId = saleId,
                     lastUpdated = now

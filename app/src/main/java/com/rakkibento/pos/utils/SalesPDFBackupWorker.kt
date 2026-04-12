@@ -29,7 +29,7 @@ class SalesPDFBackupWorker(
             return@withContext Result.success()
         }
 
-        // 2. Get reports needing backup
+        // 2. Get reports needing backup (either new or updated since last backup)
         val pendingReports = dailyReportDao.getReportsNeedingDriveBackup()
         if (pendingReports.isEmpty()) {
             Log.d("SalesPDFBackupWorker", "No pending reports to back up.")
@@ -45,7 +45,6 @@ class SalesPDFBackupWorker(
                 val uploadFile: File? = when {
                     report.filePath.startsWith("content://") -> {
                         // Android Q+ saves PDFs as MediaStore content URIs.
-                        // We must copy to a cache temp file before uploading.
                         val uri = report.filePath.toUri()
                         val fileName = "backup_${report.reportId}.pdf"
                         val tmp = File(applicationContext.cacheDir, fileName)
@@ -55,15 +54,10 @@ class SalesPDFBackupWorker(
                             }
                             tmp
                         } catch (e: Exception) {
-                            Log.e(
-                                "SalesPDFBackupWorker",
-                                "Failed to copy content URI to temp file: ${report.filePath}",
-                                e
-                            )
+                            Log.e("SalesPDFBackupWorker", "Failed to copy content URI to temp file: ${report.filePath}", e)
                             null
                         }
                     }
-
                     else -> {
                         val f = File(report.filePath)
                         if (f.exists()) f else null
@@ -73,7 +67,6 @@ class SalesPDFBackupWorker(
                 tempFile = if (report.filePath.startsWith("content://")) uploadFile else null
 
                 if (uploadFile != null && uploadFile.exists()) {
-                    // Drive file name is backup_date
                     val driveFileName = "backup_${report.reportDate}.pdf"
                     
                     val driveFileId = driveHelper.uploadFile(
@@ -82,17 +75,17 @@ class SalesPDFBackupWorker(
                         accessToken = accessToken,
                         driveFileName = driveFileName
                     )
+                    
                     if (driveFileId != null) {
-                        dailyReportDao.updateDriveFileId(report.reportId, driveFileId)
-                        Log.d(
-                            "SalesPDFBackupWorker",
-                            "Backed up ${report.reportDate} → Drive ID: $driveFileId (Name: $driveFileName)"
+                        // Update both the file ID and the last backed up timestamp
+                        dailyReportDao.updateDriveBackupStatus(
+                            reportId = report.reportId, 
+                            fileId = driveFileId, 
+                            timestamp = System.currentTimeMillis()
                         )
+                        Log.d("SalesPDFBackupWorker", "Backed up ${report.reportDate} → Drive ID: $driveFileId")
                     } else {
-                        Log.e(
-                            "SalesPDFBackupWorker",
-                            "Upload returned null for ${report.reportDate}"
-                        )
+                        Log.e("SalesPDFBackupWorker", "Upload failed for ${report.reportDate}")
                         allSuccess = false
                     }
                 } else {
@@ -102,7 +95,6 @@ class SalesPDFBackupWorker(
                 Log.e("SalesPDFBackupWorker", "Error backing up report ${report.reportId}", e)
                 allSuccess = false
             } finally {
-                // Clean up temp file after upload attempt
                 tempFile?.delete()
             }
         }

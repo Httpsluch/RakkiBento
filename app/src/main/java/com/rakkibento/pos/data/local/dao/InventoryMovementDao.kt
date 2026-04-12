@@ -39,4 +39,7 @@ interface InventoryMovementDao {
 
     @Query("SELECT * FROM inventory_movements WHERE movement_id = :id")
     suspend fun getMovementById(id: String): InventoryMovementEntity?
+
+    @Query("SELECT * FROM inventory_movements WHERE reference_id = :saleId AND movement_type = :type")
+    suspend fun getMovementsByReferenceAndType(saleId: String, type: String): List<InventoryMovementEntity>
 }

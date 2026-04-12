@@ -44,7 +44,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.inventoryMovementDao(),
                     appDatabase.auditLogDao(),
                     appDatabase.userDao(),
-                    appDatabase.settingDao()
+                    appDatabase.settingDao(),
+                    sharedPrefs
                 ) as T
             }
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> {
@@ -115,7 +116,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.inventoryMovementDao(),
                     appDatabase.auditLogDao(),
                     appDatabase.userDao(),
-                    appDatabase.settingDao()
+                    appDatabase.settingDao(),
+                    sharedPrefs
                 ) as T
             }
             modelClass.isAssignableFrom(SalesViewModel::class.java) -> {
@@ -134,7 +136,8 @@ class PosViewModelFactory(private val appDatabase: AppDatabase, private val cont
                     appDatabase.userDao(),
                     appDatabase.settingDao(),
                     appDatabase.auditLogDao(),
-                    appDatabase.userSessionDao()
+                    appDatabase.userSessionDao(),
+                    sharedPrefs
                 ) as T
             }
             modelClass.isAssignableFrom(AuditLogViewModel::class.java) -> {

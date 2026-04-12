@@ -379,7 +379,7 @@ fun AuditLogScreen(
                                             )
                                         }
                                         SortableHeader(
-                                            label = "ACT",
+                                            label = "ACTION",
                                             column = AuditLogViewModel.AuditLogColumn.ACTION,
                                             currentSort = sortColumn,
                                             sortOrder = sortOrder,

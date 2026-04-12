@@ -9,9 +9,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
 
-val MIGRATION_28_29 = object : Migration(28, 29) {
+val MIGRATION_29_30 = object : Migration(29, 30) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE users ADD COLUMN salt TEXT")
+        db.execSQL("ALTER TABLE daily_reports ADD COLUMN google_drive_last_backed_up INTEGER")
     }
 }
 
@@ -30,7 +30,7 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
         SettingEntity::class, 
         DailyReportEntity::class
     ],
-    version = 29,
+    version = 30,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -58,7 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "rakki_bento_db"
                 )
-                .addMigrations(MIGRATION_28_29)
+                .addMigrations(MIGRATION_29_30)
                 .build()
                 INSTANCE = instance
                 instance
@@ -66,4 +66,3 @@ abstract class AppDatabase : RoomDatabase() {
         }
     }
 }
-

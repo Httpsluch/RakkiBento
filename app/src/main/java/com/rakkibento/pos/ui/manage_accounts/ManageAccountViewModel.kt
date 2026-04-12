@@ -1,5 +1,6 @@
 package com.rakkibento.pos.ui.manage_accounts
 
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,7 +28,8 @@ class ManageAccountViewModel(
     private val userDao: UserDao,
     private val settingDao: SettingDao,
     private val auditLogDao: AuditLogDao,
-    private val userSessionDao: UserSessionDao
+    private val userSessionDao: UserSessionDao,
+    private val sharedPrefs: SharedPreferences
 ) : ViewModel() {
 
     private val auth: FirebaseAuth = Firebase.auth
@@ -39,13 +41,23 @@ class ManageAccountViewModel(
             initialValue = emptyList()
         )
 
-    val managerPin: StateFlow<String?> = settingDao.observeSetting("manager_pin")
-        .map { it?.value }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
+    private val _managerPin = MutableStateFlow(sharedPrefs.getString("manager_pin", null))
+    val managerPin: StateFlow<String?> = _managerPin.asStateFlow()
+
+    private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == "manager_pin") {
+            _managerPin.value = prefs.getString(key, null)
+        }
+    }
+
+    init {
+        sharedPrefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sharedPrefs.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
 
     private val _updateStatus = MutableStateFlow<String?>(null)
     val updateStatus: StateFlow<String?> = _updateStatus.asStateFlow()

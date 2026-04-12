@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.launch
@@ -39,19 +38,19 @@ import java.util.concurrent.TimeUnit
 fun InventoryHistoryScreen(
     userName: String,
     viewModel: InventoryHistoryViewModel,
-    onBack: () -> Unit,
+    onBack: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
-    onNavigateToMenu: () -> Unit = {},
+    onNavigateToDashboard: () -> Unit = {},
     onNavigateToInventory: () -> Unit = {},
+    onNavigateToMenu: () -> Unit = {},
     onNavigateToOrders: () -> Unit = {},
-    onNavigateToDashboard: () -> Unit,
-    onNavigateToSales: () -> Unit
+    onNavigateToSales: () -> Unit = {}
 ) {
     val history = viewModel.inventoryHistory.collectAsLazyPagingItems()
-    val sortColumn by viewModel.sortColumn.collectAsState()
-    val sortOrder by viewModel.sortOrder.collectAsState()
     val startDate by viewModel.startDate.collectAsState()
     val endDate by viewModel.endDate.collectAsState()
+    val sortColumn by viewModel.sortColumn.collectAsState()
+    val sortOrder by viewModel.sortOrder.collectAsState()
 
     DisposableEffect(Unit) {
         onDispose { viewModel.resetFilters() }
@@ -191,112 +190,113 @@ fun InventoryHistoryScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isMobileDevice = maxWidth < 600.dp
-            val isCompact = maxWidth < 900.dp
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
+        val isCompact = screenWidth < 900.dp
+        val isMobile = screenWidth < 600.dp
 
-            ModalNavigationDrawer(
-                drawerState = drawerState,
-                gesturesEnabled = isMobileDevice,
-                drawerContent = {
-                    if (isMobileDevice) {
-                        ModalDrawerSheet(
-                            drawerContainerColor = Color.White,
-                            modifier = Modifier.width(280.dp)
-                        ) {
-                            Text(
-                                text = userName,
-                                fontFamily = DMSansBold,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFF751F),
-                                fontSize = 24.sp,
-                                modifier = Modifier.padding(horizontal = 24.dp)
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Sidebar(
-                                modifier = Modifier.fillMaxWidth(),
-                                onNavigateToSettings = { 
-                                    onNavigateToSettings()
-                                    scope.launch { drawerState.close() }
-                                },
-                                onNavigateToDashboard = { 
-                                    onNavigateToDashboard()
-                                    scope.launch { drawerState.close() }
-                                },
-                                onNavigateToInventory = { 
-                                    onNavigateToInventory()
-                                    scope.launch { drawerState.close() }
-                                },
-                                onNavigateToMenu = { 
-                                    onNavigateToMenu()
-                                    scope.launch { drawerState.close() }
-                                },
-                                onNavigateToOrders = { 
-                                    onNavigateToOrders()
-                                    scope.launch { drawerState.close() }
-                                },
-                                onNavigateToSales = { 
-                                    onNavigateToSales()
-                                    scope.launch { drawerState.close() }
-                                },
-                            )
-                        }
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = isMobile,
+            drawerContent = {
+                if (isMobile) {
+                    ModalDrawerSheet(
+                        drawerContainerColor = Color.White,
+                        modifier = Modifier.width(280.dp)
+                    ) {
+                        Text(
+                            text = userName,
+                            fontFamily = DMSansBold,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFF751F),
+                            fontSize = 24.sp,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Sidebar(
+                            modifier = Modifier.fillMaxWidth(),
+                            onNavigateToSettings = { 
+                                onNavigateToSettings()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToDashboard = { 
+                                onNavigateToDashboard()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToInventory = { 
+                                onNavigateToInventory()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToMenu = { 
+                                onNavigateToMenu()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToOrders = { 
+                                onNavigateToOrders()
+                                scope.launch { drawerState.close() }
+                            },
+                            onNavigateToSales = { 
+                                onNavigateToSales()
+                                scope.launch { drawerState.close() }
+                            },
+                        )
                     }
                 }
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Header(
-                        userName = userName,
-                        onMenuClick = if (isMobileDevice) {
-                            { scope.launch { drawerState.open() } }
-                        } else null
-                    )
+            }
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Header(
+                    userName = userName,
+                    onMenuClick = if (isMobile) {
+                        { scope.launch { drawerState.open() } }
+                    } else null
+                )
 
-                    Row(
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                ) {
+                    if (!isMobile) {
+                        Sidebar(
+                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            onNavigateToSettings = onNavigateToSettings,
+                            onNavigateToDashboard = onNavigateToDashboard,
+                            onNavigateToInventory = onNavigateToInventory,
+                            onNavigateToMenu = onNavigateToMenu,
+                            onNavigateToOrders = onNavigateToOrders,
+                            onNavigateToSales = onNavigateToSales,
+                        )
+                    }
+
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.White)
+                            .background(Color(0xFFf3f4f0))
+                            .padding(if (isMobile) 16.dp else 24.dp)
                     ) {
-                        if (!isMobileDevice) {
-                            Sidebar(
-                                modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
-                                onNavigateToSettings = onNavigateToSettings,
-                                onNavigateToMenu = onNavigateToMenu,
-                                onNavigateToInventory = onNavigateToInventory,
-                                onNavigateToOrders = onNavigateToOrders,
-                                onNavigateToSales = onNavigateToSales,
-                                onNavigateToDashboard = onNavigateToDashboard,
-                            )
-                        }
+                        Text(
+                            text = "SETTINGS",
+                            fontFamily = InterBold,
+                            fontSize = if (isMobile) 32.sp else 50.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.Black,
+                            modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
+                        )
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(0xFFf3f4f0))
-                                .padding(horizontal = if (isMobileDevice) 16.dp else 24.dp)
+                        Card(
+                            modifier = Modifier.fillMaxSize(),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Text(
-                                text = "SETTINGS",
-                                fontSize = if (isMobileDevice) 32.sp else 50.sp,
-                                fontFamily = InterBold,
-                                fontWeight = FontWeight.Black,
-                                color = Color.Black,
-                                modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
-                            )
-
-                            Card(
-                                modifier = Modifier.fillMaxSize(),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(if (isMobile) 8.dp else 16.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(if (isMobileDevice) 16.dp else 24.dp)
-                                ) {
-                                    if (isMobileDevice) {
+                                if (isMobile) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,137 +315,81 @@ fun InventoryHistoryScreen(
                                                 onClear = { viewModel.onDateRangeSelected(null, null) }
                                             )
                                         }
-                                    } else {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                IconButton(onClick = onBack) {
-                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(32.dp))
-                                                }
-                                                Text("INVENTORY HISTORY", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                            }
-                                            DatePickerTriggerFull(
-                                                startDate = startDate,
-                                                endDate = endDate,
-                                                onClick = { showDatePicker = true },
-                                                onClear = { viewModel.onDateRangeSelected(null, null) }
-                                            )
-                                        }
                                     }
-
-                                    Spacer(modifier = Modifier.height(24.dp))
-
+                                } else {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
-                                            .padding(vertical = 12.dp, horizontal = if (isMobileDevice) 4.dp else 16.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        SortableHistoryHeader(
-                                            label = if (isMobileDevice) "ITEM" else "ITEM NAME",
-                                            column = InventoryHistoryViewModel.InventoryColumn.ITEM,
-                                            currentSort = sortColumn,
-                                            sortOrder = sortOrder,
-                                            onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(1.5f),
-                                            isMobile = isMobileDevice
-                                        )
-                                        SortableHistoryHeader(
-                                            label = if (isMobileDevice) "TYP" else "TYPE",
-                                            column = InventoryHistoryViewModel.InventoryColumn.TYPE,
-                                            currentSort = sortColumn,
-                                            sortOrder = sortOrder,
-                                            onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(0.8f),
-                                            isMobile = isMobileDevice
-                                        )
-                                        SortableHistoryHeader(
-                                            label = "QTY",
-                                            column = InventoryHistoryViewModel.InventoryColumn.QTY,
-                                            currentSort = sortColumn,
-                                            sortOrder = sortOrder,
-                                            onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(0.7f),
-                                            isMobile = isMobileDevice
-                                        )
-                                        if (!isMobileDevice) {
-                                            SortableHistoryHeader(
-                                                label = "REASON",
-                                                column = InventoryHistoryViewModel.InventoryColumn.REASON,
-                                                currentSort = sortColumn,
-                                                sortOrder = sortOrder,
-                                                onSortChange = viewModel::onSortChange,
-                                                modifier = Modifier.weight(1.5f)
-                                            )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = onBack) {
+                                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(32.dp))
+                                            }
+                                            Text("INVENTORY HISTORY", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                         }
-                                        SortableHistoryHeader(
-                                            label = "DATE",
-                                            column = InventoryHistoryViewModel.InventoryColumn.DATE,
-                                            currentSort = sortColumn,
-                                            sortOrder = sortOrder,
-                                            onSortChange = viewModel::onSortChange,
-                                            modifier = Modifier.weight(1.1f),
-                                            isMobile = isMobileDevice
+                                        DatePickerTriggerFull(
+                                            startDate = startDate,
+                                            endDate = endDate,
+                                            onClick = { showDatePicker = true },
+                                            onClear = { viewModel.onDateRangeSelected(null, null) }
                                         )
                                     }
+                                }
 
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(24.dp))
 
-                                    LazyColumn(
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        items(
-                                            count = history.itemCount,
-                                            key = history.itemKey { it.movement.movementId }
-                                        ) { index ->
-                                            history[index]?.let { item ->
-                                                InventoryHistoryItem(item = item, isMobile = isMobileDevice)
-                                                HorizontalDivider(color = Color.LightGray, thickness = 0.5.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color(0xFFF5F5F5), RoundedCornerShape(24.dp))
+                                        .padding(vertical = 12.dp, horizontal = if (isMobile) 8.dp else 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    SortableHistoryHeader("ITEM", InventoryHistoryViewModel.InventoryColumn.ITEM, sortColumn, sortOrder, viewModel::onSortChange, Modifier.weight(1.5f), isMobile)
+                                    SortableHistoryHeader("TYPE", InventoryHistoryViewModel.InventoryColumn.TYPE, sortColumn, sortOrder, viewModel::onSortChange, Modifier.weight(1f), isMobile)
+                                    SortableHistoryHeader("QTY", InventoryHistoryViewModel.InventoryColumn.QTY, sortColumn, sortOrder, viewModel::onSortChange, Modifier.weight(0.8f), isMobile)
+                                    if (!isMobile) {
+                                        SortableHistoryHeader("REASON", InventoryHistoryViewModel.InventoryColumn.DATE, sortColumn, sortOrder, viewModel::onSortChange, Modifier.weight(1.5f))
+                                    }
+                                    SortableHistoryHeader("DATE", InventoryHistoryViewModel.InventoryColumn.DATE, sortColumn, sortOrder, viewModel::onSortChange, Modifier.weight(1f), isMobile)
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    items(history.itemCount) { index ->
+                                        history[index]?.let { item ->
+                                            InventoryHistoryItem(item, isMobile)
+                                            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 1.dp)
+                                        }
+                                    }
+
+                                    if (history.loadState.refresh is LoadState.Loading) {
+                                        item {
+                                            Box(modifier = Modifier.fillMaxWidth().height(400.dp), contentAlignment = Alignment.Center) {
+                                                CircularProgressIndicator(color = Color(0xFFFF751F))
                                             }
                                         }
+                                    }
 
-                                        when (val loadState = history.loadState.refresh) {
-                                            is LoadState.Loading -> {
-                                                item {
-                                                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                                        CircularProgressIndicator(color = Color(0xFFFF751F))
-                                                    }
-                                                }
-                                            }
-                                            is LoadState.Error -> {
-                                                item {
-                                                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                                        Text("Error loading history", color = Color.Red)
-                                                    }
-                                                }
-                                            }
-                                            is LoadState.NotLoading -> {
-                                                if (history.itemCount == 0) {
-                                                    item {
-                                                        Box(
-                                                            modifier = Modifier.fillMaxWidth().padding(48.dp),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Text("No movement history found.", color = Color.Gray, fontSize = 18.sp, fontFamily = DMSansRegular)
-                                                        }
-                                                    }
-                                                }
+                                    if (history.loadState.refresh is LoadState.NotLoading && history.itemCount == 0) {
+                                        item {
+                                            Box(modifier = Modifier.fillMaxWidth().height(400.dp), contentAlignment = Alignment.Center) {
+                                                Text("No movement history found.", color = Color.Gray, fontSize = 18.sp, fontFamily = DMSansRegular)
                                             }
                                         }
+                                    }
 
-                                        if (history.loadState.append is LoadState.Loading) {
-                                            item {
-                                                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                                    CircularProgressIndicator(color = Color(0xFFFF751F))
-                                                }
+                                    if (history.loadState.append is LoadState.Loading) {
+                                        item {
+                                            Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                                CircularProgressIndicator(color = Color(0xFFFF751F))
                                             }
                                         }
                                     }
                                 }
+
                             }
                         }
                     }
@@ -514,7 +458,7 @@ fun SortableHistoryHeader(
             label,
             fontWeight = FontWeight.Bold,
             color = Color.Black,
-            fontSize = if (isMobile) 14.sp else 16.sp,
+            fontSize = if (isMobile) { 14.sp } else 16.sp,
             fontFamily = InterBold,
             textAlign = TextAlign.Center
         )
@@ -551,8 +495,8 @@ fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = f
     val formattedDate = dateFormat.format(Date(movement.createdAt))
 
     val typeColor = when (movement.movementType.lowercase()) {
-        "restock", "initial" -> Color(0xFF4CAF50)
-        "sale" -> Color(0xFFE21A22)
+        "restock", "initial", "void_restock" -> Color(0xFF4CAF50)
+        "sale", "waste" -> Color(0xFFE21A22)
         "adjustment" -> Color(0xFFFF9800)
         else -> Color.Black
     }
@@ -586,7 +530,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = f
             text = "${if (movement.quantity > 0 && movement.movementType != "sale") "+" else ""}${movement.quantity}",
             modifier = Modifier.weight(0.8f),
             textAlign = TextAlign.Center,
-            color = if (movement.quantity < 0 || movement.movementType == "sale") Color.Red else Color.Black,
+            color = if (movement.quantity < 0 || movement.movementType == "sale" || movement.movementType.lowercase() == "waste") Color.Red else Color.Black,
             fontSize = if (isMobile) 13.sp else 16.sp,
             fontFamily = DMSansRegular,
         )

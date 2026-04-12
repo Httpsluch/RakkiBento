@@ -24,7 +24,7 @@ enum class SalesSummaryType {
 data class HourlySales(val hour: Int, val amount: Double)
 data class SpeedOfService(val hour: Int, val avgMinutes: Double)
 data class PaymentMethodStats(val method: String, val count: Int, val amount: Double)
-data class OrderSourceStats(val source: String, val count: Int, val avgOrderValue: Double)
+data class OrderSourceStats(val source: String, val count: Int, val totalAmount: Double)
 data class PopularItem(val name: String, val count: Int)
 data class PopularSauce(val name: String, val count: Int)
 data class ItemSoldDetail(val itemName: String, val category: String, val quantitySold: Int, val totalRevenue: Double)
@@ -178,8 +178,8 @@ class SalesViewModel(
             val takeOutSales = completedSales.filter { it.serviceType.lowercase() == "take_out" || it.serviceType.lowercase() == "take out" }
             
             val orderSourceStats = listOf(
-                OrderSourceStats("Dine in", dineInSales.size, if (dineInSales.isEmpty()) 0.0 else dineInSales.averageOf { it.totalAmount }),
-                OrderSourceStats("Take out", takeOutSales.size, if (takeOutSales.isEmpty()) 0.0 else takeOutSales.averageOf { it.totalAmount })
+                OrderSourceStats("Dine in", dineInSales.size, dineInSales.sumOf { it.totalAmount }),
+                OrderSourceStats("Take out", takeOutSales.size, takeOutSales.sumOf { it.totalAmount })
             )
 
 
@@ -245,14 +245,17 @@ class SalesViewModel(
                     
                     val mainQty = saleItem.quantity.toInt()
                     
-                    val finalCategory = if (isAlaCarte) "Ala Carte" else (menuItem.category ?: "Unknown")
-                    val mainRevenue = if (isAlaCarte) {
-                        (menuItem.price + (riceCust?.priceChange ?: 0.0)) * mainQty
-                    } else {
-                        menuItem.price * mainQty
-                    }
+                    // FIX: Use historical subtotal from saleItem instead of current menuItem.price
+                    // Item revenue breakdown:
+                    // saleItem.subtotal contains (Base Price + Customizations) * Qty
+                    // We extract customization revenue to show them separately and get the historical base revenue.
                     
-                    addToDetail(menuItem.name, finalCategory, mainQty, mainRevenue)
+                    val customizationsRevenue = itemCustomizations.sumOf { it.priceChange * it.quantity } * mainQty
+                    val baseRevenue = saleItem.subtotal - customizationsRevenue
+                    
+                    val finalCategory = if (isAlaCarte) "Ala Carte" else (menuItem.category ?: "Unknown")
+                    
+                    addToDetail(menuItem.name, finalCategory, mainQty, baseRevenue)
 
                     if (riceCust != null && !isAlaCarte && riceCust.priceChange != 0.0) {
                         addToDetail(riceCust.description ?: "Rice Adjustment", "Extra", mainQty, riceCust.priceChange * mainQty)
