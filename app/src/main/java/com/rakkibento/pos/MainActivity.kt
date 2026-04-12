@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.*
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rakkibento.pos.data.local.AppDatabase
 import com.rakkibento.pos.data.local.entities.AuditLogEntity
@@ -46,6 +46,8 @@ import com.rakkibento.pos.ui.audit_log.AuditLogScreen
 import com.rakkibento.pos.ui.audit_log.AuditLogViewModel
 import com.rakkibento.pos.ui.theme.RakkiBentoTheme
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -60,15 +62,20 @@ class MainActivity : ComponentActivity() {
         val syncManager = SyncManager(database, applicationContext)
         val viewModelFactory = PosViewModelFactory(database, applicationContext)
 
-        // Start automatic sync on startup
         SyncAutoRunner.startAutoSync(this)
 
         val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+        val sessionTimeoutMillis = 10 * 60 * 1000L // 10 minutes
 
         enableEdgeToEdge()
         setContent {
             RakkiBentoTheme {
                 var isLoggedIn by remember { mutableStateOf(false) }
+                var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
+                var currentUserName by remember { mutableStateOf("") }
+                var userRole by remember { mutableStateOf("") }
+
+                // UI State
                 var showSettings by remember { mutableStateOf(false) }
                 var showAddOrder by remember { mutableStateOf(false) }
                 var showMenu by remember { mutableStateOf(false) }
@@ -79,9 +86,6 @@ class MainActivity : ComponentActivity() {
                 var showManageAccounts by remember { mutableStateOf(false) }
                 var showAuditLog by remember { mutableStateOf(false) }
                 var showInventoryHistory by remember { mutableStateOf(false) }
-                var currentFirebaseUid by remember { mutableStateOf<String?>(null) }
-                var currentUserName by remember { mutableStateOf("") }
-                var userRole by remember { mutableStateOf("") }
 
                 val loginViewModel: LoginViewModel = viewModel(factory = viewModelFactory)
                 val dashboardViewModel: DashboardViewModel = viewModel(factory = viewModelFactory)
@@ -95,6 +99,95 @@ class MainActivity : ComponentActivity() {
                 val salesViewModel: SalesViewModel = viewModel(factory = viewModelFactory)
                 val manageAccountViewModel: ManageAccountViewModel = viewModel(factory = viewModelFactory)
                 val auditLogViewModel: AuditLogViewModel = viewModel(factory = viewModelFactory)
+
+                fun forceLogout() {
+                    lifecycleScope.launch {
+                        currentFirebaseUid?.let { uid ->
+                            val session = sessionDao.getLastSessionForUser(uid)
+                            if (session != null && session.logoutTime == null) {
+                                sessionDao.endSession(session.sessionId, System.currentTimeMillis())
+                                
+                                auditLogDao.insertOrUpdate(AuditLogEntity(
+                                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                                    userId = uid,
+                                    action = "SESSION_TIMEOUT",
+                                    description = "User logged out due to inactivity.",
+                                    relatedTable = "user_sessions",
+                                    relatedId = session.sessionId,
+                                    lastUpdated = System.currentTimeMillis()
+                                ))
+                            }
+                        }
+                        isLoggedIn = false
+                        currentFirebaseUid = null
+                        showSettings = false
+                        showAddOrder = false
+                        showMenu = false
+                        showEditMenu = null
+                        showInventory = false
+                        showOrders = false
+                        showSales = false
+                        showManageAccounts = false
+                        showAuditLog = false
+                        showInventoryHistory = false
+                        
+                        try { syncManager.syncAll() } catch (_: Exception) {}
+                    }
+                }
+
+                // Session Monitoring & Auto-Login Logic
+                LaunchedEffect(Unit) {
+                    val activeSession = sessionDao.getActiveSessions().firstOrNull()
+                    if (activeSession != null) {
+                        val now = System.currentTimeMillis()
+                        val inactiveTime = now - activeSession.lastUpdated
+                        
+                        if (inactiveTime < sessionTimeoutMillis) {
+                            val user = userDao.getUserByFirebaseId(activeSession.firebaseUid)
+                            if (user != null && user.isActive == 1) {
+                                currentFirebaseUid = activeSession.firebaseUid
+                                currentUserName = user.username.replaceFirstChar { it.uppercase() }
+                                userRole = user.role
+                                isLoggedIn = true
+                            } else {
+                                forceLogout()
+                            }
+                        } else {
+                            forceLogout()
+                        }
+                    }
+                }
+
+                // Heartbeat to keep session alive while using the app
+                LaunchedEffect(isLoggedIn) {
+                    while (isLoggedIn && isActive) {
+                        sessionDao.updateActiveSessionsActivity(System.currentTimeMillis())
+                        delay(60 * 1000L) // Update every minute
+                    }
+                }
+
+                // Monitor app lifecycle for timeout on return
+                DisposableEffect(ProcessLifecycleOwner.get()) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_START && isLoggedIn) {
+                            lifecycleScope.launch {
+                                currentFirebaseUid?.let { uid ->
+                                    val session = sessionDao.getLastSessionForUser(uid)
+                                    if (session != null && session.logoutTime == null) {
+                                        val inactiveTime = System.currentTimeMillis() - session.lastUpdated
+                                        if (inactiveTime >= sessionTimeoutMillis) {
+                                            forceLogout()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ProcessLifecycleOwner.get().lifecycle.addObserver(observer)
+                    onDispose {
+                        ProcessLifecycleOwner.get().lifecycle.removeObserver(observer)
+                    }
+                }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
@@ -127,7 +220,6 @@ class MainActivity : ComponentActivity() {
                                             )
                                         )
 
-                                        // Audit Log for Login Success
                                         auditLogDao.insertOrUpdate(
                                             AuditLogEntity(
                                                 logId = FirebaseUUIDGenerator.generateFirestoreId(),
@@ -140,12 +232,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                         )
 
-                                        // Trigger sync after login to get latest data for the user
-                                        try {
-                                            syncManager.syncAll()
-                                        } catch (_: Exception) {
-                                            // Ignore sync errors during offline login
-                                        }
+                                        try { syncManager.syncAll() } catch (_: Exception) {}
                                     }
                                 }
                             )
@@ -153,22 +240,15 @@ class MainActivity : ComponentActivity() {
                             SettingsScreen(
                                 viewModel = settingsViewModel,
                                 onLogout = {
-                                    // Logout with audit logging
                                     lifecycleScope.launch {
                                         currentFirebaseUid?.let { uid ->
                                             val lastSession = sessionDao.getLastSessionForUser(uid)
                                             settingsViewModel.logout(uid, lastSession?.sessionId) {
                                                 isLoggedIn = false
-                                                // End session
                                                 lifecycleScope.launch {
                                                     lastSession?.let { session ->
                                                         sessionDao.endSession(session.sessionId, System.currentTimeMillis())
-                                                        // Sync after logout to push session data
-                                                        try {
-                                                            syncManager.syncAll()
-                                                        } catch (_: Exception) {
-                                                            // Ignore sync errors during offline logout
-                                                        }
+                                                        try { syncManager.syncAll() } catch (_: Exception) {}
                                                         showSettings = false
                                                         showMenu = false
                                                         showInventory = false

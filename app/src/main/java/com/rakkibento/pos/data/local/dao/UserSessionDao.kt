@@ -2,6 +2,7 @@ package com.rakkibento.pos.data.local.dao
 
 import androidx.room.*
 import com.rakkibento.pos.data.local.entities.UserSessionEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserSessionDao {
@@ -20,6 +21,9 @@ interface UserSessionDao {
     @Query("SELECT * FROM user_sessions WHERE logout_time IS NULL")
     suspend fun getActiveSessions(): List<UserSessionEntity>
 
+    @Query("SELECT * FROM user_sessions WHERE logout_time IS NULL LIMIT 1")
+    fun getActiveSessionFlow(): Flow<UserSessionEntity?>
+
     @Query("SELECT * FROM user_sessions")
     suspend fun getAllSessions(): List<UserSessionEntity>
 
@@ -31,4 +35,7 @@ interface UserSessionDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM user_sessions WHERE firebase_uid = :uid)")
     suspend fun isUidTaken(uid: String): Boolean
+
+    @Query("UPDATE user_sessions SET last_updated = :timestamp WHERE logout_time IS NULL")
+    suspend fun updateActiveSessionsActivity(timestamp: Long)
 }
