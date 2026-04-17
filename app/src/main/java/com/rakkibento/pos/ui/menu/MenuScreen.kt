@@ -9,10 +9,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.rakkibento.pos.R
 import com.rakkibento.pos.data.local.entities.MenuItemEntity
 import com.rakkibento.pos.data.local.entities.IngredientEntity
@@ -58,7 +61,9 @@ fun MenuScreen(
     onNavigateToSales: () -> Unit = {},
     onNavigateToEditMenu: (String) -> Unit = {}
 ) {
-    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
+    val userIsAdminOrManager = remember(userRole) {
+        userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
+    }
 
     var selectedCategory by remember { mutableStateOf("Bento Bowls") }
     val categories = remember { listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks") }
@@ -97,9 +102,8 @@ fun MenuScreen(
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFF751F),
                             fontSize = 24.sp,
-                            modifier = Modifier.padding(horizontal = 24.dp)
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
                         Sidebar(
                             modifier = Modifier.fillMaxWidth(),
                             onNavigateToSettings = { 
@@ -291,7 +295,7 @@ fun AddMenuDialog(
 
     val categories = remember { listOf("Bento Bowls", "Donburi Bowls", "Sauces", "Extra", "Drinks") }
     val allIngredients by viewModel.allActiveIngredients.collectAsState()
-    val selectedIngredients = remember { mutableStateListOf<Pair<String, String>>() } // ingId, qty
+    val selectedIngredients = remember { mutableStateListOf<Pair<String, String>>() }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -330,99 +334,52 @@ fun AddMenuDialog(
 
                 HorizontalDivider(modifier = Modifier.padding(bottom = 16.dp), color = Color.LightGray.copy(alpha = 0.5f))
 
-                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
-                                .clickable { launcher.launch("image/*") },
-                            contentAlignment = Alignment.Center
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (imageUri != null) {
-                                AsyncImage(
-                                    model = imageUri,
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.Gray)
+                            Box(
+                                modifier = Modifier
+                                    .size(120.dp)
+                                    .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
+                                    .clickable { launcher.launch("image/*") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (imageUri != null) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(imageUri)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.Gray)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = { launcher.launch("image/*") },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
+                                shape = RoundedCornerShape(20.dp),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)
+                            ) {
+                                Text("Add Image", color = Color.White, fontSize = 16.sp, fontFamily = InterRegular)
                             }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = { launcher.launch("image/*") },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
-                            shape = RoundedCornerShape(20.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)
-                        ) {
-                            Text("Add Image", color = Color.White, fontSize = 16.sp, fontFamily = InterRegular)
-                        }
-                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                    Text("Product", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { if (it.length <= 30) name = it },
-                        modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                        placeholder = { Text("Enter product name", fontFamily = DMSansRegular) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.Black,
-                            unfocusedTextColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true,
-                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("Price", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
-                    OutlinedTextField(
-                        value = price,
-                        onValueChange = { 
-                            if (it.isEmpty() || it.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
-                                val value = it.toDoubleOrNull() ?: 0.0
-                                if (value <= 999) price = it
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                        placeholder = { Text("Enter price") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.Black,
-                            unfocusedTextColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true,
-                        textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text("Category", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
-                    var catExpanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = catExpanded,
-                        onExpandedChange = { catExpanded = !catExpanded },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                        Text("Product", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
                         OutlinedTextField(
-                            value = selectedCategory,
-                            onValueChange = {},
-                            readOnly = true,
-                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                            value = name,
+                            onValueChange = { if (it.length <= 30) name = it },
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                            placeholder = { Text("Enter product name", fontFamily = DMSansRegular) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
@@ -433,30 +390,82 @@ fun AddMenuDialog(
                             singleLine = true,
                             textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
                         )
-                        ExposedDropdownMenu(
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text("Price", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                        OutlinedTextField(
+                            value = price,
+                            onValueChange = { 
+                                if (it.isEmpty() || it.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                    val value = it.toDoubleOrNull() ?: 0.0
+                                    if (value <= 999) price = it
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                            placeholder = { Text("Enter price") },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedTextColor = Color.Black,
+                                unfocusedTextColor = Color.Black
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text("Category", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                        var catExpanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(
                             expanded = catExpanded,
-                            onDismissRequest = { catExpanded = false },
-                            modifier = Modifier.background(Color.White),
-                            matchTextFieldWidth = true
+                            onExpandedChange = { catExpanded = !catExpanded },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            categories.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text(cat, color = Color.Black, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)},
-                                    onClick = { selectedCategory = cat; catExpanded = false },
-                                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-                                )
+                            OutlinedTextField(
+                                value = selectedCategory,
+                                onValueChange = {},
+                                readOnly = true,
+                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true).fillMaxWidth().background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp)),
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedTextColor = Color.Black,
+                                    unfocusedTextColor = Color.Black
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                textStyle = TextStyle(fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = catExpanded,
+                                onDismissRequest = { catExpanded = false },
+                                modifier = Modifier.background(Color.White),
+                                matchTextFieldWidth = true
+                            ) {
+                                categories.forEach { cat ->
+                                    DropdownMenuItem(
+                                        text = { Text(cat, color = Color.Black, fontFamily = DMSansRegular, fontSize = if (isMobile) 14.sp else 16.sp)},
+                                        onClick = { selectedCategory = cat; catExpanded = false },
+                                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                                    )
+                                }
                             }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Ingredient", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
+                            Text("Qty", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(end = if (isMobile) 90.dp else 100.dp))
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Ingredient", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp), fontWeight = FontWeight.Bold, color = Color.Black)
-                        Text("Qty", fontFamily = DMSansBold, fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.padding(end = if (isMobile) 90.dp else 100.dp))
-                    }
-
-                    selectedIngredients.forEachIndexed { index, pair ->
+                    itemsIndexed(selectedIngredients) { index, pair ->
                         IngredientSelectionRow(
                             allIngredients = allIngredients,
                             selectedIngId = pair.first,
@@ -466,13 +475,15 @@ fun AddMenuDialog(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.clickable { selectedIngredients.add("" to "") }.padding(start = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add ingredient", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 16.sp, fontFamily = InterRegular)
+                    item {
+                        Row(
+                            modifier = Modifier.clickable { selectedIngredients.add("" to "") }.padding(vertical = 8.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add ingredient", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 16.sp, fontFamily = InterRegular)
+                        }
                     }
                 }
 
@@ -544,7 +555,9 @@ fun IngredientSelectionRow(
     onUpdate: (String, String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val currentIng = allIngredients.find { it.firebaseId == selectedIngId }
+    val currentIng = remember(selectedIngId, allIngredients) { 
+        allIngredients.find { it.firebaseId == selectedIngId } 
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -631,10 +644,10 @@ fun AddMenuItemCard(isMobile: Boolean = false, onClick: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("ADD MENU", color = Color.White, fontFamily = InterBold, fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 24.sp)
+            Text("ADD MENU", color = Color.White, fontFamily = InterBold, fontSize = 20.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 24.sp)
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.size(40.dp).background(Color.White, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Add, null, modifier = Modifier.size(50.dp), tint = Color(0xFFFFBD59))
+                Icon(Icons.Default.Add, null, modifier = Modifier.size(42.dp), tint = Color(0xFFFFBD59))
             }
         }
     }
@@ -651,49 +664,52 @@ fun MenuGridItem(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp, top = 12.dp).border(1.dp, Color.LightGray, shape = RoundedCornerShape(12.dp)).clickable { onClick() }
     ) {
-        Box {
-            Column(modifier = Modifier.padding(if (isMobile) 8.dp else 12.dp)) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(150.dp).background(Color.White, RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val imageSource = remember(item.imagePath, item.imageUrl) {
-                        if (!item.imagePath.isNullOrEmpty()) File(item.imagePath) else item.imageUrl
-                    }
-                    AsyncImage(
-                        model = imageSource,
-                        contentDescription = item.name,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                        error = painterResource(R.drawable.ic_launcher_foreground),
-                        placeholder = painterResource(R.drawable.ic_launcher_foreground),
-                        alpha = if (item.isActive == 1) 1f else 0.5f
-                    )
+        Column(modifier = Modifier.padding(if (isMobile) 8.dp else 12.dp)) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(150.dp).background(Color.White, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                val context = LocalContext.current
+                val imageRequest = remember(item.imagePath, item.imageUrl) {
+                    val data = if (!item.imagePath.isNullOrEmpty()) File(item.imagePath) else item.imageUrl
+                    ImageRequest.Builder(context)
+                        .data(data)
+                        .crossfade(true)
+                        .error(R.drawable.ic_launcher_foreground)
+                        .placeholder(R.drawable.ic_launcher_foreground)
+                        .build()
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth().height(32.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    val displayName = remember(item.name) {
-                        val words = item.name.trim().split("""\s+""".toRegex())
-                        if (words.size > 1) {
-                            val firstPart = words.first()
-                            val remainingPart = words.drop(1).joinToString(" ")
-                            "$firstPart\n$remainingPart"
-                        } else {
-                            item.name
-                        }
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    alpha = if (item.isActive == 1) 1f else 0.5f
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth().height(32.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                val displayName = remember(item.name) {
+                    val words = item.name.trim().split("""\s+""".toRegex())
+                    if (words.size > 1) {
+                        val firstPart = words.first()
+                        val remainingPart = words.drop(1).joinToString(" ")
+                        "$firstPart\n$remainingPart"
+                    } else {
+                        item.name
                     }
-                    Text(
-                        text = displayName.uppercase(),
-                        fontWeight = FontWeight.Bold, 
-                        fontSize = if (isMobile) 14.sp else 12.sp,
-                        fontFamily = DMSansBold,
-                        color = if (item.isActive == 1) Color.Black else Color.Gray, 
-                        modifier = Modifier.weight(1f),
-                        lineHeight = 14.sp,
-                        maxLines = 2
-                    )
-                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 12.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }
+                Text(
+                    text = displayName.uppercase(),
+                    fontWeight = FontWeight.Bold, 
+                    fontSize = if (isMobile) 14.sp else 12.sp,
+                    fontFamily = DMSansBold,
+                    color = if (item.isActive == 1) Color.Black else Color.Gray, 
+                    modifier = Modifier.weight(1f),
+                    lineHeight = 14.sp,
+                    maxLines = 2
+                )
+                Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 12.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
             }
         }
     }
@@ -762,13 +778,15 @@ fun Header(
                     fontWeight = FontWeight.Black,
                     fontSize = 32.sp,
                     style = TextStyle(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFFFD6709),
-                                Color(0xFFFF751F),
-                                Color(0xFFFFBD59)
+                        brush = remember {
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFFFD6709),
+                                    Color(0xFFFF751F),
+                                    Color(0xFFFFBD59)
+                                )
                             )
-                        )
+                        }
                     )
                 )
             }

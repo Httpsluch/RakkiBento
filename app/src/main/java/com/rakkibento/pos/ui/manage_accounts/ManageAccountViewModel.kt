@@ -15,14 +15,16 @@ import com.rakkibento.pos.data.local.entities.UserEntity
 import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import com.rakkibento.pos.utils.PasswordHasher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 class ManageAccountViewModel(
     private val userDao: UserDao,
@@ -35,6 +37,7 @@ class ManageAccountViewModel(
     private val auth: FirebaseAuth = Firebase.auth
 
     val staffList: StateFlow<List<UserEntity>> = userDao.getAllStaff()
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -64,9 +67,9 @@ class ManageAccountViewModel(
 
     fun clearUpdateStatus() { _updateStatus.value = null }
 
-    suspend fun verifyAdminPassword(adminUid: String, password: String): Boolean {
-        val user = userDao.getUserByFirebaseId(adminUid) ?: return false
-        return PasswordHasher.checkPassword(password, user.passwordHash)
+    suspend fun verifyAdminPassword(adminUid: String, password: String): Boolean = withContext(Dispatchers.Default) {
+        val user = userDao.getUserByFirebaseId(adminUid) ?: return@withContext false
+        PasswordHasher.checkPassword(password, user.passwordHash)
     }
 
     fun updateUser(user: UserEntity, newUsername: String, newRole: String, newPassword: String?, isActive: Int) {
@@ -74,7 +77,7 @@ class ManageAccountViewModel(
             try {
                 // Check for duplicate username if changed
                 if (newUsername != user.username) {
-                    val count = userDao.countUsersWithUsername(newUsername, user.firebaseUid)
+                    val count = withContext(Dispatchers.IO) { userDao.countUsersWithUsername(newUsername, user.firebaseUid) }
                     if (count > 0) {
                         _updateStatus.value = "Username already exists"
                         return@launch
@@ -82,18 +85,22 @@ class ManageAccountViewModel(
                 }
 
                 val now = System.currentTimeMillis()
-                val updatedUser = user.copy(
-                    username = newUsername,
-                    role = newRole.lowercase(),
-                    email = if (!newRole.equals("admin", ignoreCase = true) && newUsername != user.username) "$newUsername@rakkibento.com" else user.email,
-                    passwordHash = if (newPassword != null) PasswordHasher.hashPassword(newPassword) else user.passwordHash,
-                    isActive = isActive,
-                    lastUpdated = now,
-                    lastSynced = null
-                )
+                val updatedUser = withContext(Dispatchers.Default) {
+                    user.copy(
+                        username = newUsername,
+                        role = newRole.lowercase(),
+                        email = if (!newRole.equals("admin", ignoreCase = true) && newUsername != user.username) "$newUsername@rakkibento.com" else user.email,
+                        passwordHash = if (newPassword != null) PasswordHasher.hashPassword(newPassword) else user.passwordHash,
+                        isActive = isActive,
+                        lastUpdated = now,
+                        lastSynced = null
+                    )
+                }
                 
-                userDao.updateUser(updatedUser)
-                userDao.markDatabaseAsUnsynced()
+                withContext(Dispatchers.IO) {
+                    userDao.updateUser(updatedUser)
+                    userDao.markDatabaseAsUnsynced()
+                }
 
                 if (newPassword != null) tryUpdateFirebaseAuthPassword(user.firebaseUid, newPassword)
 
@@ -137,34 +144,38 @@ class ManageAccountViewModel(
                 val email = "$username@rakkibento.com"
 
                 // 1. Check for duplicate local username
-                val count = userDao.countUsersWithUsername(username, "")
+                val count = withContext(Dispatchers.IO) { userDao.countUsersWithUsername(username, "") }
                 if (count > 0) {
                     _updateStatus.value = "Username already exists"
                     return@launch
                 }
 
-                // 2. Create in Firebase Auth (This generates the unique UID)
+                // 2. Create in Firebase Auth
                 val authResult = auth.createUserWithEmailAndPassword(email, password).await()
                 val firebaseUid = authResult.user?.uid ?: FirebaseUUIDGenerator.generateFirestoreId()
 
                 // 3. Save to Local DB
                 val now = System.currentTimeMillis()
-                val newUser = UserEntity(
-                    firebaseUid = firebaseUid,
-                    username = username,
-                    email = email,
-                    passwordHash = PasswordHasher.hashPassword(password),
-                    salt = null,
-                    role = role.lowercase(),
-                    isActive = 1,
-                    createdAt = now,
-                    lastUpdated = now,
-                    lastLogin = null,
-                    lastSynced = null
-                )
+                val newUser = withContext(Dispatchers.Default) {
+                    UserEntity(
+                        firebaseUid = firebaseUid,
+                        username = username,
+                        email = email,
+                        passwordHash = PasswordHasher.hashPassword(password),
+                        salt = null,
+                        role = role.lowercase(),
+                        isActive = 1,
+                        createdAt = now,
+                        lastUpdated = now,
+                        lastLogin = null,
+                        lastSynced = null
+                    )
+                }
 
-                userDao.insertOrUpdate(newUser)
-                userDao.markDatabaseAsUnsynced()
+                withContext(Dispatchers.IO) {
+                    userDao.insertOrUpdate(newUser)
+                    userDao.markDatabaseAsUnsynced()
+                }
 
                 val currentUserId = userSessionDao.getActiveSessions().firstOrNull()?.firebaseUid ?: "unknown"
                 auditLogDao.insertOrUpdate(

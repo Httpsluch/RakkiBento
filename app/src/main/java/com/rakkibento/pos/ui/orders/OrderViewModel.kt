@@ -9,15 +9,10 @@ import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import com.rakkibento.pos.utils.PasswordHasher
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 data class CustomizationDetails(
@@ -85,22 +80,21 @@ class OrderViewModel(
     val uiState: StateFlow<OrderUiState> = combine(
         saleDao.getAllSales(),
         _filterStatus,
-        managerPin
+        _managerPin
     ) { allSales, filter, pin ->
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        val startOfToday = calendar.timeInMillis
-
-        val todaySales = allSales.filter { it.createdAt >= startOfToday }
+        val startOfToday = withContext(Dispatchers.Default) {
+            Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
 
         val dbFilter = if (filter == "preparing") "processing" else filter
-        val filteredSales = if (filter == "All") {
-            todaySales
-        } else {
-            todaySales.filter { it.fulfillmentStatus == dbFilter }
+        
+        val filteredSales = allSales.filter { 
+            it.createdAt >= startOfToday && (filter == "All" || it.fulfillmentStatus == dbFilter)
         }
 
         val details = filteredSales.map { sale ->
@@ -124,7 +118,9 @@ class OrderViewModel(
             OrderDetails(sale, itemDetailsList)
         }
         OrderUiState(orders = details, filterStatus = filter, managerPin = pin)
-    }.stateIn(
+    }
+    .flowOn(Dispatchers.Default)
+    .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = OrderUiState(isLoading = true)
@@ -134,13 +130,13 @@ class OrderViewModel(
         _filterStatus.value = status
     }
 
-    suspend fun verifyManagerPassword(password: String): Boolean {
+    suspend fun verifyManagerPassword(password: String): Boolean = withContext(Dispatchers.Default) {
         val allStaff = userDao.getAllStaff().first()
         val managersAndAdmins = allStaff.filter { 
             it.role.lowercase() == "manager" || it.role.lowercase() == "admin" 
         }
         
-        return managersAndAdmins.any { user ->
+        managersAndAdmins.any { user ->
             PasswordHasher.checkPassword(password, user.passwordHash)
         }
     }

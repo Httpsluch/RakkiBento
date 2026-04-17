@@ -13,14 +13,10 @@ import com.rakkibento.pos.ui.orders.OrderItemDetails
 import com.rakkibento.pos.ui.orders.CustomizationDetails
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import com.rakkibento.pos.utils.PasswordHasher
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 data class PopularDish(
@@ -77,17 +73,23 @@ class DashboardViewModel(
     val preparingCount = allSales.map { list ->
         val startOfToday = getStartOfToday()
         list.count { it.fulfillmentStatus == "processing" && it.createdAt >= startOfToday }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    }
+    .flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val completedCount = allSales.map { list ->
         val startOfToday = getStartOfToday()
         list.count { it.fulfillmentStatus == "completed" && it.createdAt >= startOfToday }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    }
+    .flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val totalOrdersCount = allSales.map { list ->
         val startOfToday = getStartOfToday()
         list.count { it.createdAt >= startOfToday }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    }
+    .flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val processingOrders: StateFlow<List<OrderDetails>> = allSales.map { list ->
         val startOfToday = getStartOfToday()
@@ -114,7 +116,9 @@ class DashboardViewModel(
                 OrderDetails(sale, itemDetailsList)
             }
             .sortedBy { it.sale.orderNumber }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+    .flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val popularDishes: StateFlow<List<PopularDish>> = allSales.map { list ->
         val startOfToday = getStartOfToday()
@@ -143,15 +147,17 @@ class DashboardViewModel(
         filteredDishes
             .sortedByDescending { it.totalOrders }
             .take(5)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+    .flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    suspend fun verifyManagerPassword(password: String): Boolean {
+    suspend fun verifyManagerPassword(password: String): Boolean = withContext(Dispatchers.Default) {
         val allStaff = userDao.getAllStaff().first()
         val managersAndAdmins = allStaff.filter { 
             it.role.lowercase() == "manager" || it.role.lowercase() == "admin" 
         }
         
-        return managersAndAdmins.any { user ->
+        managersAndAdmins.any { user ->
             PasswordHasher.checkPassword(password, user.passwordHash)
         }
     }
@@ -174,7 +180,7 @@ class DashboardViewModel(
                 
                 auditLogDao.insertOrUpdate(AuditLogEntity(
                     logId = FirebaseUUIDGenerator.generateFirestoreId(),
-                    userId = sale.userId, // Assuming the original user who created the order or current user
+                    userId = sale.userId,
                     action = "COMPLETE_ORDER",
                     description = "Completed order #${sale.orderNumber}",
                     relatedTable = "sales",

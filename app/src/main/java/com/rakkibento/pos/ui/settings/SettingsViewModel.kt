@@ -41,6 +41,7 @@ import com.rakkibento.pos.utils.DatabaseExportWorker
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import com.rakkibento.pos.utils.PasswordHasher
 import com.rakkibento.pos.utils.SalesPDFBackupWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -48,6 +49,7 @@ import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.*
 import androidx.core.content.edit
+import kotlinx.coroutines.withContext
 
 private const val DRIVE_SERVER_CLIENT_ID = "917460644027-ssvltrjt9afppr2a30n6sciju31qujr2.apps.googleusercontent.com"
 
@@ -127,13 +129,17 @@ class SettingsViewModel(
 
     init {
         viewModelScope.launch {
-            settingDao.observeSetting("database_synced").collect { setting ->
-                val formatted = setting?.lastSynced?.let { formatTimestamp(it) } ?: "Never"
-                if (formatted != _lastSyncDate.value) {
-                    sharedPrefs.edit { putString(KEY_DATABASE_SYNCED, formatted) }
-                    _lastSyncDate.value = formatted
+            settingDao.observeSetting("database_synced")
+                .flowOn(Dispatchers.IO)
+                .collect { setting ->
+                    val formatted = withContext(Dispatchers.Default) {
+                        setting?.lastSynced?.let { formatTimestamp(it) } ?: "Never"
+                    }
+                    if (formatted != _lastSyncDate.value) {
+                        sharedPrefs.edit { putString(KEY_DATABASE_SYNCED, formatted) }
+                        _lastSyncDate.value = formatted
+                    }
                 }
-            }
         }
     }
 
@@ -431,7 +437,7 @@ class SettingsViewModel(
             )
 
             try {
-                syncManager.syncAll()
+                withContext(Dispatchers.IO) { syncManager.syncAll() }
                 _syncState.value = SyncState.Success
                 auditLogDao.insertOrUpdate(
                     AuditLogEntity(
@@ -469,9 +475,9 @@ class SettingsViewModel(
         }
     }
 
-    suspend fun verifyAdminPassword(adminUid: String, password: String): Boolean {
-        val user = userDao.getUserByFirebaseId(adminUid) ?: return false
-        return PasswordHasher.checkPassword(password, user.passwordHash)
+    suspend fun verifyAdminPassword(adminUid: String, password: String): Boolean = withContext(Dispatchers.Default) {
+        val user = userDao.getUserByFirebaseId(adminUid) ?: return@withContext false
+        PasswordHasher.checkPassword(password, user.passwordHash)
     }
 
     fun updateManagerPin(userId: String, pin: String) {

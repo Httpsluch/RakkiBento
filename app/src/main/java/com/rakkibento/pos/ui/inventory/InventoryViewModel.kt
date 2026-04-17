@@ -10,8 +10,10 @@ import com.rakkibento.pos.data.local.entities.AuditLogEntity
 import com.rakkibento.pos.data.local.entities.IngredientEntity
 import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator.generateFirestoreId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +31,7 @@ class InventoryViewModel(
             .map { list ->
                 list.sortedWith(compareByDescending<IngredientEntity> { it.isActive }.thenBy { it.name.lowercase() })
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),

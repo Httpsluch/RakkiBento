@@ -9,8 +9,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -245,11 +247,6 @@ class SalesViewModel(
                     
                     val mainQty = saleItem.quantity.toInt()
                     
-                    // FIX: Use historical subtotal from saleItem instead of current menuItem.price
-                    // Item revenue breakdown:
-                    // saleItem.subtotal contains (Base Price + Customizations) * Qty
-                    // We extract customization revenue to show them separately and get the historical base revenue.
-                    
                     val customizationsRevenue = itemCustomizations.sumOf { it.priceChange * it.quantity } * mainQty
                     val baseRevenue = saleItem.subtotal - customizationsRevenue
                     
@@ -320,7 +317,7 @@ class SalesViewModel(
                 categoryFilter = categoryFilter,
                 availableCategories = availableCategories
             )
-        }
+        }.flowOn(Dispatchers.Default)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

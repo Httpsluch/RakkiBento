@@ -6,8 +6,10 @@ import androidx.paging.*
 import com.rakkibento.pos.data.local.dao.InventoryMovementDao
 import com.rakkibento.pos.data.local.dao.IngredientDao
 import com.rakkibento.pos.data.local.entities.InventoryMovementEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.withContext
 import java.util.*
 
 class InventoryHistoryViewModel(
@@ -27,7 +29,9 @@ class InventoryHistoryViewModel(
     private val _sortOrder = MutableStateFlow(SortOrder.DESC)
     val sortOrder = _sortOrder.asStateFlow()
 
-    private val allIngredients = ingredientDao.getAllIngredientsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val allIngredients = ingredientDao.getAllIngredientsFlow()
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val inventoryHistory: Flow<PagingData<MovementWithIngredientName>> = combine(
@@ -35,26 +39,28 @@ class InventoryHistoryViewModel(
     ) { s, e, c, o ->
         FilterParams(s, e, c, o)
     }.flatMapLatest { params ->
-        val endOfDay = params.endDate?.let {
-            Calendar.getInstance().apply {
-                timeInMillis = it
-                set(Calendar.HOUR_OF_DAY, 23)
-                set(Calendar.MINUTE, 59)
-                set(Calendar.SECOND, 59)
-                set(Calendar.MILLISECOND, 999)
-            }.timeInMillis
-        } ?: params.startDate?.let {
-            Calendar.getInstance().apply {
-                timeInMillis = it
-                set(Calendar.HOUR_OF_DAY, 23)
-                set(Calendar.MINUTE, 59)
-                set(Calendar.SECOND, 59)
-                set(Calendar.MILLISECOND, 999)
-            }.timeInMillis
+        val endOfDay = withContext(Dispatchers.Default) {
+            params.endDate?.let {
+                Calendar.getInstance().apply {
+                    timeInMillis = it
+                    set(Calendar.HOUR_OF_DAY, 23)
+                    set(Calendar.MINUTE, 59)
+                    set(Calendar.SECOND, 59)
+                    set(Calendar.MILLISECOND, 999)
+                }.timeInMillis
+            } ?: params.startDate?.let {
+                Calendar.getInstance().apply {
+                    timeInMillis = it
+                    set(Calendar.HOUR_OF_DAY, 23)
+                    set(Calendar.MINUTE, 59)
+                    set(Calendar.SECOND, 59)
+                    set(Calendar.MILLISECOND, 999)
+                }.timeInMillis
+            }
         }
 
         Pager(
-            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+            config = PagingConfig(pageSize = 20, enablePlaceholders = false, initialLoadSize = 40),
             pagingSourceFactory = {
                 inventoryMovementDao.getFilteredMovements(
                     startDate = params.startDate,
@@ -71,7 +77,7 @@ class InventoryHistoryViewModel(
                     ingredientName = ingredientMap[mov.ingredientId] ?: "Unknown Item"
                 )
             }
-        }
+        }.flowOn(Dispatchers.Default)
     }.cachedIn(viewModelScope)
 
     fun onDateRangeSelected(start: Long?, end: Long?) {

@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.menu.IngredientSelectionRow
 import com.rakkibento.pos.ui.theme.*
@@ -37,8 +40,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
-import android.widget.Toast
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +56,9 @@ fun EditMenuScreen(
     onNavigateToMenu: () -> Unit = {},
     onNavigateToSales: () -> Unit = {},
 ) {
-    val userIsAdminOrManager = userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
+    val userIsAdminOrManager = remember(userRole) {
+        userRole.equals("admin", ignoreCase = true) || userRole.equals("manager", ignoreCase = true)
+    }
     val menuItem by viewModel.menuItem.collectAsState()
     val recipes by viewModel.recipes.collectAsState()
     val allIngredients by viewModel.allActiveIngredients.collectAsState()
@@ -114,7 +117,6 @@ fun EditMenuScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val isMobile = screenWidth < 600.dp
-        val isCompact = screenWidth < 900.dp
 
         if (showConfirmDialog) {
             val isActive = pendingIsActive == 1
@@ -192,9 +194,8 @@ fun EditMenuScreen(
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFFF751F),
                             fontSize = 24.sp,
-                            modifier = Modifier.padding(horizontal = 24.dp)
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
                         Sidebar(
                             modifier = Modifier.fillMaxWidth(),
                             onNavigateToSettings = { 
@@ -336,60 +337,60 @@ fun EditMenuScreen(
                             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Column(modifier = Modifier.padding(if (isMobile) 16.dp else 32.dp).verticalScroll(rememberScrollState())) {
-                                val contentModifier = if (isMobile) Modifier.fillMaxWidth() else Modifier.fillMaxWidth()
-                                
-                                if (isMobile) {
-                                    Column(modifier = contentModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                                        EditImageSection(
-                                            imageUri = imageUri,
-                                            menuItem = menuItem,
-                                            launcher = launcher,
-                                            isMobile = true
-                                        )
-                                        Spacer(modifier = Modifier.height(24.dp))
-                                        EditDetailsSection(
-                                            name = name,
-                                            onNameChange = { name = it },
-                                            selectedCategory = selectedCategory,
-                                            onCategoryChange = { selectedCategory = it },
-                                            price = price,
-                                            onPriceChange = { price = it },
-                                            categories = categories,
-                                            isMobile = true
-                                        )
+                            LazyColumn(modifier = Modifier.padding(if (isMobile) 16.dp else 32.dp)) {
+                                item {
+                                    if (isMobile) {
+                                        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            EditImageSection(
+                                                imageUri = imageUri,
+                                                menuItem = menuItem,
+                                                launcher = launcher,
+                                                isMobile = true
+                                            )
+                                            Spacer(modifier = Modifier.height(24.dp))
+                                            EditDetailsSection(
+                                                name = name,
+                                                onNameChange = { name = it },
+                                                selectedCategory = selectedCategory,
+                                                onCategoryChange = { selectedCategory = it },
+                                                price = price,
+                                                onPriceChange = { price = it },
+                                                categories = categories,
+                                                isMobile = true
+                                            )
+                                        }
+                                    } else {
+                                        Row(modifier = Modifier.fillMaxWidth()) {
+                                            EditImageSection(
+                                                imageUri = imageUri,
+                                                menuItem = menuItem,
+                                                launcher = launcher,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(modifier = Modifier.width(48.dp))
+                                            EditDetailsSection(
+                                                name = name,
+                                                onNameChange = { name = it },
+                                                selectedCategory = selectedCategory,
+                                                onCategoryChange = { selectedCategory = it },
+                                                price = price,
+                                                onPriceChange = { price = it },
+                                                categories = categories,
+                                                modifier = Modifier.weight(1.5f)
+                                            )
+                                        }
                                     }
-                                } else {
-                                    Row(modifier = contentModifier) {
-                                        EditImageSection(
-                                            imageUri = imageUri,
-                                            menuItem = menuItem,
-                                            launcher = launcher,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(modifier = Modifier.width(48.dp))
-                                        EditDetailsSection(
-                                            name = name,
-                                            onNameChange = { name = it },
-                                            selectedCategory = selectedCategory,
-                                            onCategoryChange = { selectedCategory = it },
-                                            price = price,
-                                            onPriceChange = { price = it },
-                                            categories = categories,
-                                            modifier = Modifier.weight(1.5f)
-                                        )
+
+                                    Spacer(modifier = Modifier.height(32.dp))
+
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f).padding(start = 8.dp, bottom = 8.dp), fontSize = if (isMobile) 18.sp else 20.sp, fontFamily = DMSansBold)
+                                        Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(if (isMobile) 0.3f else 0.15f).padding(start = if (isMobile) 0.dp else 24.dp), fontSize = if (isMobile) 18.sp else 20.sp, fontFamily = DMSansBold)
+                                        Spacer(modifier = Modifier.width(if (isMobile) 64.dp else 48.dp))
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(32.dp))
-
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    Text("Ingredients", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f).padding(start = 8.dp, bottom = 8.dp), fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold)
-                                    Text("Qty", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(if (isMobile) 0.3f else 0.15f).padding(start = if (isMobile) 0.dp else 42.dp), fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold)
-                                    Spacer(modifier = Modifier.width(if (isMobile) 64.dp else 48.dp))
-                                }
-
-                                selectedIngredients.forEachIndexed { index, pair ->
+                                itemsIndexed(selectedIngredients) { index, pair ->
                                     IngredientSelectionRow(
                                         allIngredients = allIngredients,
                                         selectedIngId = pair.first,
@@ -399,34 +400,38 @@ fun EditMenuScreen(
                                     )
                                 }
 
-                                Row(
-                                    modifier = Modifier.padding(vertical = 12.dp).clickable { selectedIngredients.add("" to "") },
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(24.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Add ingredients", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 16.sp else 18.sp)
-                                }
-
-                                Spacer(modifier = Modifier.height(24.dp))
-
-                                if (isUpdating) {
-                                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-                                } else {
-                                    val isActive = pendingIsActive == 1
-                                    Button(
-                                        onClick = { showConfirmDialog = true },
-                                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
-                                        shape = RoundedCornerShape(20.dp)
+                                item {
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 12.dp).clickable { selectedIngredients.add("" to "") },
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(if (isActive) "HIDE ITEM" else "SHOW ITEM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = InterBold)
+                                        Icon(Icons.Default.AddCircleOutline, null, tint = Color.Red, modifier = Modifier.size(24.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Add ingredients", color = Color.Red, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 16.sp else 18.sp)
                                     }
-                                }
 
-                                if (errorMsg.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = DMSansRegular)
+                                    Spacer(modifier = Modifier.height(24.dp))
+
+                                    if (isUpdating) {
+                                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator()
+                                        }
+                                    } else {
+                                        val isActive = pendingIsActive == 1
+                                        Button(
+                                            onClick = { showConfirmDialog = true },
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFEE2222) else Color(0xFF4CAF50)),
+                                            shape = RoundedCornerShape(20.dp)
+                                        ) {
+                                            Text(if (isActive) "HIDE ITEM" else "SHOW ITEM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 16.sp else 18.sp, fontFamily = InterBold)
+                                        }
+                                    }
+
+                                    if (errorMsg.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Text(errorMsg, color = Color.Red, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontFamily = DMSansRegular)
+                                    }
                                 }
                             }
                         }
@@ -449,30 +454,32 @@ fun EditImageSection(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val context = LocalContext.current
+        val imageRequest = remember(imageUri, menuItem?.imagePath, menuItem?.imageUrl) {
+            val data = when {
+                imageUri != null -> imageUri
+                !menuItem?.imagePath.isNullOrEmpty() -> File(menuItem!!.imagePath!!)
+                !menuItem?.imageUrl.isNullOrEmpty() -> menuItem!!.imageUrl
+                else -> null
+            }
+            if (data != null) {
+                ImageRequest.Builder(context)
+                    .data(data)
+                    .crossfade(true)
+                    .build()
+            } else null
+        }
+
         Box(
             modifier = Modifier
-                .size(if (isMobile) 180.dp else 220.dp)
+                .size(if (isMobile) 180.dp else 200.dp)
                 .background(Color(0xFFf3f4f0), RoundedCornerShape(12.dp))
                 .clickable { launcher.launch("image/*") },
             contentAlignment = Alignment.Center
         ) {
-            if (imageUri != null) {
+            if (imageRequest != null) {
                 AsyncImage(
-                    model = imageUri,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            } else if (!menuItem?.imagePath.isNullOrEmpty()) {
-                AsyncImage(
-                    model = File(menuItem!!.imagePath!!),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            } else if (!menuItem?.imageUrl.isNullOrEmpty()) {
-                AsyncImage(
-                    model = menuItem!!.imageUrl,
+                    model = imageRequest,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
                     contentScale = ContentScale.Crop
@@ -486,9 +493,9 @@ fun EditImageSection(
             onClick = { launcher.launch("image/*") },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFBD59)),
             shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.width(if (isMobile) 200.dp else 250.dp).height(48.dp)
+            modifier = Modifier.width(200.dp).height(36.dp)
         ) {
-            Text("Change Image", color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 16.sp else 20.sp)
+            Text("Change Image", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
     }
 }
@@ -507,7 +514,7 @@ fun EditDetailsSection(
     isMobile: Boolean = false
 ) {
     Column(modifier = modifier) {
-        Text("Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+        Text("Name", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 18.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
         OutlinedTextField(
             value = name,
             onValueChange = { if (it.length <= 30) onNameChange(it) },
@@ -522,12 +529,12 @@ fun EditDetailsSection(
             ),
             shape = RoundedCornerShape(12.dp),
             singleLine = true,
-            textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansRegular)
+            textStyle = TextStyle(fontSize = 16.sp, fontFamily = DMSansRegular)
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text("Category", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+        Text("Category", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 18.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
         var catExpanded by remember { mutableStateOf(false) }
 
         ExposedDropdownMenuBox(
@@ -551,7 +558,7 @@ fun EditDetailsSection(
                 ),
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true,
-                textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansRegular)
+                textStyle = TextStyle(fontSize = 16.sp, fontFamily = DMSansRegular)
             )
             ExposedDropdownMenu(
                 expanded = catExpanded,
@@ -561,7 +568,7 @@ fun EditDetailsSection(
             ) {
                 categories.forEach { cat ->
                     DropdownMenuItem(
-                        text = { Text(cat, color = Color.Black, fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansRegular) },
+                        text = { Text(cat, color = Color.Black, fontSize = 16.sp, fontFamily = DMSansRegular) },
                         onClick = {
                             onCategoryChange(cat)
                             catExpanded = false
@@ -573,7 +580,7 @@ fun EditDetailsSection(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text("Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 18.sp else 24.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+        Text("Price", fontWeight = FontWeight.Bold, color = Color.Black, fontSize = if (isMobile) 18.sp else 20.sp, fontFamily = DMSansBold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
         OutlinedTextField(
             value = price,
             onValueChange = {
@@ -594,7 +601,7 @@ fun EditDetailsSection(
             ),
             shape = RoundedCornerShape(12.dp),
             singleLine = true,
-            textStyle = TextStyle(fontSize = if (isMobile) 16.sp else 20.sp, fontFamily = DMSansRegular)
+            textStyle = TextStyle(fontSize = 16.sp, fontFamily = DMSansRegular)
         )
     }
 }
@@ -621,20 +628,22 @@ fun Header(
                     }
                 }
                 
+                val brush = remember {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFFD6709),
+                            Color(0xFFFF751F),
+                            Color(0xFFFFBD59)
+                        )
+                    )
+                }
+
                 Text(
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
                     fontSize = 32.sp,
-                    style = TextStyle(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFFFD6709),
-                                Color(0xFFFF751F),
-                                Color(0xFFFFBD59)
-                            )
-                        )
-                    )
+                    style = TextStyle(brush = brush)
                 )
             }
 

@@ -9,12 +9,15 @@ import com.rakkibento.pos.data.local.dao.*
 import com.rakkibento.pos.data.local.entities.*
 import com.rakkibento.pos.utils.FirebaseUUIDGenerator
 import com.rakkibento.pos.utils.ImageUploadWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
@@ -36,6 +39,7 @@ class EditMenuViewModel(
     val pendingIsActive: StateFlow<Int?> = _pendingIsActive.asStateFlow()
 
     val allActiveIngredients: StateFlow<List<IngredientEntity>> = ingredientDao.getAllActiveIngredients()
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -48,7 +52,9 @@ class EditMenuViewModel(
             _menuItem.value = item
             _pendingIsActive.value = item?.isActive
             val allRecipes = menuRecipeDao.getRecipesForItem(firebaseId)
-            _recipes.value = allRecipes.distinctBy { it.ingredientId }
+            _recipes.value = withContext(Dispatchers.Default) {
+                allRecipes.distinctBy { it.ingredientId }
+            }
         }
     }
 
@@ -75,16 +81,18 @@ class EditMenuViewModel(
                 var localPath = currentItem.imagePath
 
                 if (imageUri != null) {
-                    val fileName = "menu_$firebaseId.jpg"
-                    val file = File(context.filesDir, "menu_images/$fileName")
-                    file.parentFile?.let { if (!it.exists()) it.mkdirs() }
-                    
-                    context.contentResolver.openInputStream(imageUri)?.use { input ->
-                        FileOutputStream(file).use { output ->
-                            input.copyTo(output)
+                    withContext(Dispatchers.IO) {
+                        val fileName = "menu_$firebaseId.jpg"
+                        val file = File(context.filesDir, "menu_images/$fileName")
+                        file.parentFile?.let { if (!it.exists()) it.mkdirs() }
+                        
+                        context.contentResolver.openInputStream(imageUri)?.use { input ->
+                            FileOutputStream(file).use { output ->
+                                input.copyTo(output)
+                            }
                         }
+                        localPath = file.absolutePath
                     }
-                    localPath = file.absolutePath
                 }
 
                 val now = System.currentTimeMillis()
