@@ -86,7 +86,7 @@ class DashboardViewModel(
 
     val totalOrdersCount = allSales.map { list ->
         val startOfToday = getStartOfToday()
-        list.count { it.fulfillmentStatus != "canceled" && it.createdAt >= startOfToday }
+        list.count { it.createdAt >= startOfToday }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val processingOrders: StateFlow<List<OrderDetails>> = allSales.map { list ->
@@ -211,6 +211,7 @@ class DashboardViewModel(
 
                         inventoryMovementDao.insertOrUpdate(movement.copy(
                             movementType = "VOID_RESTOCK",
+                            quantity = 0.0,
                             reason = "RESTORED: Order #${sale.orderNumber} cancelled (Not Prepared). Reason: $reason",
                             lastUpdated = now,
                             lastSynced = null

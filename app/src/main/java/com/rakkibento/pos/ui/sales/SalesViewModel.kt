@@ -309,7 +309,7 @@ class SalesViewModel(
                 sales = sales,
                 totalSalesAmount = totalAmount ?: 0.0,
                 totalItemsSold = totalItemsSold ?: 0.0,
-                totalOrdersCount = completedSales.size,
+                totalOrdersCount = sales.size,
                 hourlySales = hourlySalesList,
                 speedOfService = speedOfServiceList,
                 paymentMethodStats = paymentStats,

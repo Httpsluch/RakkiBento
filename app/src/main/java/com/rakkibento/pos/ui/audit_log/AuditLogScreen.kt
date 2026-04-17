@@ -262,7 +262,7 @@ fun AuditLogScreen(
                     ) {
                         if (!isMobileDevice) {
                             Sidebar(
-                                modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                                modifier = Modifier.width(200.dp),
                                 onNavigateToSettings = onNavigateToSettings,
                                 onNavigateToMenu = onNavigateToMenu,
                                 onNavigateToInventory = onNavigateToInventory,
@@ -280,7 +280,7 @@ fun AuditLogScreen(
                         ) {
                             Text(
                                 text = "SETTINGS",
-                                fontSize = if (isMobileDevice) 32.sp else 50.sp,
+                                fontSize = if (isMobileDevice) 32.sp else 42.sp,
                                 fontFamily = InterBold,
                                 fontWeight = FontWeight.Black,
                                 color = Color.Black,
@@ -329,9 +329,9 @@ fun AuditLogScreen(
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(onClick = onBack) {
-                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(32.dp))
+                                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(24.dp))
                                                 }
-                                                Text("AUDIT LOG", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text("AUDIT LOG", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                             DatePickerTrigger(
                                                 isMobile = false,
@@ -481,7 +481,7 @@ fun DatePickerTrigger(
                 Icons.Default.DateRange,
                 contentDescription = null,
                 tint = Color(0xFFFF751F),
-                modifier = Modifier.size(if (isMobile) 18.dp else 24.dp)
+                modifier = Modifier.size(if (isMobile) 18.dp else 20.dp)
             )
             if (!isMobile) {
                 Spacer(modifier = Modifier.width(8.dp))
@@ -491,7 +491,7 @@ fun DatePickerTrigger(
                 } else {
                     "Select Date Range"
                 }
-                Text(text = dateText, color = Color.Black, fontSize = 16.sp, fontFamily = InterBold)
+                Text(text = dateText, color = Color.Black, fontSize = 12.sp, fontFamily = InterBold)
             }
             if (startDate != null) {
                 Spacer(modifier = Modifier.width(if (isMobile) 4.dp else 8.dp))
@@ -499,7 +499,7 @@ fun DatePickerTrigger(
                     Icons.Default.Close,
                     contentDescription = "Clear",
                     tint = Color.Gray,
-                    modifier = Modifier.size(18.dp).clickable { onClear() }
+                    modifier = Modifier.size(14.dp).clickable { onClear() }
                 )
             }
         }
@@ -526,7 +526,7 @@ fun SortableHeader(
             label,
             fontWeight = FontWeight.Bold,
             color = Color.Black,
-            fontSize = if (label.length > 4) 14.sp else 16.sp,
+            fontSize = if (label.length > 4) 14.sp else 14.sp,
             fontFamily = InterBold,
             textAlign = TextAlign.Center
         )
@@ -573,7 +573,7 @@ fun AuditLogItem(log: AuditLogWithUsername, isMobile: Boolean = false) {
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = if (isMobile) 13.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -584,7 +584,7 @@ fun AuditLogItem(log: AuditLogWithUsername, isMobile: Boolean = false) {
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = if (isMobile) 13.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -595,7 +595,7 @@ fun AuditLogItem(log: AuditLogWithUsername, isMobile: Boolean = false) {
                 modifier = Modifier.weight(1.5f),
                 textAlign = TextAlign.Center,
                 color = Color.Black,
-                fontSize = 16.sp,
+                fontSize = 12.sp,
                 fontFamily = DMSansRegular,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -606,7 +606,7 @@ fun AuditLogItem(log: AuditLogWithUsername, isMobile: Boolean = false) {
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = if (isMobile) 13.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular
         )
         Text(
@@ -614,7 +614,7 @@ fun AuditLogItem(log: AuditLogWithUsername, isMobile: Boolean = false) {
             modifier = Modifier.weight(1.2f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = if (isMobile) 12.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular
         )
     }
@@ -674,10 +674,10 @@ fun NavigationItem(
                 painter = painterResource(id = icon),
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(20.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
@@ -717,7 +717,7 @@ fun Header(
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     style = TextStyle(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -736,7 +736,7 @@ fun Header(
                     fontFamily = DMSansBold,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 24.sp
+                    fontSize = 20.sp
                 )
             }
         }

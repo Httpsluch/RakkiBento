@@ -153,7 +153,7 @@ fun ManageAccountScreen(
                     ) {
                         if (!isMobileDevice) {
                             Sidebar(
-                                modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                                modifier = Modifier.width(200.dp),
                                 onNavigateToSettings = onNavigateToSettings,
                                 onNavigateToDashboard = onNavigateToDashboard,
                                 onNavigateToInventory = onNavigateToInventory,
@@ -171,7 +171,7 @@ fun ManageAccountScreen(
                         ) {
                             Text(
                                 text = "SETTINGS",
-                                fontSize = if (isMobileDevice) 32.sp else 50.sp,
+                                fontSize = if (isMobileDevice) 32.sp else 42.sp,
                                 fontFamily = InterBold,
                                 fontWeight = FontWeight.Black,
                                 color = Color.Black,
@@ -1134,10 +1134,10 @@ fun NavigationItem(
                 painter = painterResource(id = icon),
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(20.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
@@ -1177,7 +1177,7 @@ fun Header(
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     style = TextStyle(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -1196,7 +1196,7 @@ fun Header(
                     fontFamily = DMSansBold,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 24.sp
+                    fontSize = 20.sp
                 )
             }
         }

@@ -128,7 +128,7 @@ fun OrderScreen(
                 ) {
                     if (!isMobile) {
                         Sidebar(
-                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            modifier = Modifier.width(200.dp),
                             onNavigateToSettings = onNavigateToSettings,
                             onNavigateToDashboard = onNavigateToDashboard,
                             onNavigateToInventory = onNavigateToInventory,
@@ -146,7 +146,7 @@ fun OrderScreen(
                     ) {
                         Text(
                             text = "ORDERS",
-                            fontSize = if (isMobile) 32.sp else 50.sp,
+                            fontSize = if (isMobile) 32.sp else 42.sp,
                             fontFamily = InterBold,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
@@ -1168,7 +1168,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                 textAlign = TextAlign.Center,
                 fontWeight = FontWeight.Bold,
                 fontFamily = InterRegular,
-                fontSize = 16.sp,
+                fontSize = 14.sp,
                 color = Color.Black
             )
 
@@ -1178,7 +1178,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                     textAlign = TextAlign.Center,
                     color = Color.Black,
                     fontFamily = InterRegular,
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     style = TextStyle(lineHeight = 18.sp)
                 )
             }
@@ -1190,7 +1190,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                     textAlign = TextAlign.Center,
                     color = Color.Black,
                     fontFamily = InterRegular,
-                    fontSize = 16.sp
+                    fontSize = 14.sp
                 )
             }
 
@@ -1203,7 +1203,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                         text = statusText,
                         color = statusColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         fontFamily = InterRegular,
                         fontWeight = FontWeight.Bold
                     )
@@ -1216,7 +1216,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                 textAlign = TextAlign.Center,
                 fontWeight = FontWeight.Bold,
                 fontFamily = InterRegular,
-                fontSize = 16.sp,
+                fontSize = 14.sp,
                 color = Color.Black
             )
 
@@ -1225,7 +1225,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                 modifier = Modifier.weight(1.8f),
                 textAlign = TextAlign.Center,
                 fontFamily = InterRegular,
-                fontSize = 16.sp,
+                fontSize = 14.sp,
                 color = Color.Black
             )
         }
@@ -1242,11 +1242,11 @@ fun OrderChip(label: String, isSelected: Boolean, onClick: () -> Unit, isMobile:
     ) {
         Text(
             text = label,
-            modifier = Modifier.padding(if (isMobile) 12.dp else 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(if (isMobile) 12.dp else 12.dp, vertical = 8.dp),
             color = if (isSelected) Color.White else Color.Black,
             fontWeight = FontWeight.Bold,
             fontFamily = DMSansBold,
-            fontSize = if (isMobile) 14.sp else 16.sp
+            fontSize = if (isMobile) 14.sp else 12.sp
         )
     }
 }
@@ -1305,10 +1305,10 @@ fun NavigationItem(
                 painter = painterResource(id = icon),
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(20.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
@@ -1348,7 +1348,7 @@ fun Header(
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     style = TextStyle(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -1367,7 +1367,7 @@ fun Header(
                     fontFamily = DMSansBold,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 24.sp
+                    fontSize = 20.sp
                 )
             }
         }

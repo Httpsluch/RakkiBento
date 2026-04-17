@@ -241,7 +241,7 @@ fun EditMenuScreen(
                 ) {
                     if (!isMobile) {
                         Sidebar(
-                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            modifier = Modifier.width(200.dp),
                             onNavigateToSettings = onNavigateToSettings,
                             onNavigateToDashboard = onNavigateToDashboard,
                             onNavigateToInventory = onNavigateToInventory,
@@ -267,7 +267,7 @@ fun EditMenuScreen(
                         ) {
                             Text(
                                 text = "EDIT MENU",
-                                fontSize = if (isMobile) 32.sp else 50.sp,
+                                fontSize = if (isMobile) 32.sp else 42.sp,
                                 fontFamily = InterBold,
                                 fontWeight = FontWeight.Black,
                                 color = Color.Black
@@ -625,7 +625,7 @@ fun Header(
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     style = TextStyle(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -644,7 +644,7 @@ fun Header(
                     fontFamily = DMSansBold,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 24.sp
+                    fontSize = 20.sp
                 )
             }
         }
@@ -687,9 +687,9 @@ fun NavigationItem(label: String, icon: Int, isActive: Boolean, onClick: () -> U
     val bgColor = if (isActive) Color(0xFFFFE5B4).copy(alpha = 0.5f) else Color.Transparent
     Surface(modifier = Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(12.dp), color = bgColor) {
         Row(modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painter = painterResource(id = icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(30.dp))
+            Icon(painter = painterResource(id = icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(26.dp))
             Spacer(modifier = Modifier.width(20.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }

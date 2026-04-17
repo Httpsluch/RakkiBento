@@ -146,7 +146,7 @@ fun MenuScreen(
                 ) {
                     if (!isMobile) {
                         Sidebar(
-                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            modifier = Modifier.width(200.dp),
                             onNavigateToSettings = onNavigateToSettings,
                             onNavigateToDashboard = onNavigateToDashboard,
                             onNavigateToInventory = onNavigateToInventory,
@@ -164,7 +164,7 @@ fun MenuScreen(
                     ) {
                         Text(
                             text = "MENU",
-                            fontSize = if (isMobile) 32.sp else 50.sp,
+                            fontSize = if (isMobile) 32.sp else 42.sp,
                             fontFamily = InterBold,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
@@ -241,7 +241,7 @@ fun MenuScreen(
                                                 "INACTIVE ITEMS",
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.Gray,
-                                                fontSize = if (isMobile) 12.sp else 14.sp
+                                                fontSize = 12.sp
                                             )
                                             Spacer(modifier = Modifier.height(if (isMobile) 8.dp else 16.dp))
                                         }
@@ -622,7 +622,7 @@ fun AddMenuItemCard(isMobile: Boolean = false, onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isMobile) 236.dp else 296.dp)
+            .height(if (isMobile) 236.dp else 240.dp)
             .padding(vertical = 12.dp)
             .clickable { onClick() }
     ) {
@@ -631,10 +631,10 @@ fun AddMenuItemCard(isMobile: Boolean = false, onClick: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("ADD MENU", color = Color.White, fontFamily = InterBold, fontSize = if (isMobile) 24.sp else 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = if (isMobile) 24.sp else 32.sp)
+            Text("ADD MENU", color = Color.White, fontFamily = InterBold, fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, lineHeight = 24.sp)
             Spacer(modifier = Modifier.height(12.dp))
-            Box(modifier = Modifier.size(if (isMobile) 40.dp else 60.dp).background(Color.White, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Add, null, modifier = Modifier.size(if (isMobile) 50.dp else 60.dp), tint = Color(0xFFFFBD59))
+            Box(modifier = Modifier.size(40.dp).background(Color.White, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Add, null, modifier = Modifier.size(50.dp), tint = Color(0xFFFFBD59))
             }
         }
     }
@@ -654,7 +654,7 @@ fun MenuGridItem(
         Box {
             Column(modifier = Modifier.padding(if (isMobile) 8.dp else 12.dp)) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(if (isMobile) 150.dp else 200.dp).background(Color.White, RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxWidth().height(150.dp).background(Color.White, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     val imageSource = remember(item.imagePath, item.imageUrl) {
@@ -671,7 +671,7 @@ fun MenuGridItem(
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth().height(if (isMobile) 32.dp else 36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Row(modifier = Modifier.fillMaxWidth().height(32.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     val displayName = remember(item.name) {
                         val words = item.name.trim().split("""\s+""".toRegex())
                         if (words.size > 1) {
@@ -685,14 +685,14 @@ fun MenuGridItem(
                     Text(
                         text = displayName.uppercase(),
                         fontWeight = FontWeight.Bold, 
-                        fontSize = if (isMobile) 14.sp else 16.sp,
+                        fontSize = if (isMobile) 14.sp else 12.sp,
                         fontFamily = DMSansBold,
                         color = if (item.isActive == 1) Color.Black else Color.Gray, 
                         modifier = Modifier.weight(1f),
-                        lineHeight = if (isMobile) 14.sp else 16.sp,
+                        lineHeight = 14.sp,
                         maxLines = 2
                     )
-                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 16.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
+                    Text(text = "₱${item.price.toInt()}", fontFamily = DMSansRegular, fontWeight = FontWeight.Bold, fontSize = if (isMobile) 14.sp else 12.sp, color = if (item.isActive == 1) Color.Black else Color.Gray)
                 }
             }
         }
@@ -727,9 +727,9 @@ fun NavigationItem(label: String, icon: Int, isActive: Boolean, onClick: () -> U
     val bgColor = if (isActive) Color(0xFFFFE5B4).copy(alpha = 0.5f) else Color.Transparent
     Surface(modifier = Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(12.dp), color = bgColor) {
         Row(modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painter = painterResource(id = icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(30.dp))
+            Icon(painter = painterResource(id = icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(26.dp))
             Spacer(modifier = Modifier.width(20.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
@@ -760,7 +760,7 @@ fun Header(
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     style = TextStyle(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -779,7 +779,7 @@ fun Header(
                     fontFamily = DMSansBold,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 24.sp
+                    fontSize = 20.sp
                 )
             }
         }
@@ -797,11 +797,11 @@ fun CategoryChip(label: String, isSelected: Boolean, onClick: () -> Unit, isMobi
     ) {
         Text(
             text = label, 
-            modifier = Modifier.padding(horizontal = if (isMobile) 12.dp else 16.dp, vertical = 8.dp), 
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             fontFamily = DMSansBold, 
             color = if (isSelected) Color.White else Color.Black, 
             fontWeight = FontWeight.Bold, 
-            fontSize = if (isMobile) 14.sp else 16.sp
+            fontSize = if (isMobile) 14.sp else 12.sp
         )
     }
 }

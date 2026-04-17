@@ -259,7 +259,7 @@ fun InventoryHistoryScreen(
                 ) {
                     if (!isMobile) {
                         Sidebar(
-                            modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                            modifier = Modifier.width(200.dp),
                             onNavigateToSettings = onNavigateToSettings,
                             onNavigateToDashboard = onNavigateToDashboard,
                             onNavigateToInventory = onNavigateToInventory,
@@ -278,7 +278,7 @@ fun InventoryHistoryScreen(
                         Text(
                             text = "SETTINGS",
                             fontFamily = InterBold,
-                            fontSize = if (isMobile) 32.sp else 50.sp,
+                            fontSize = if (isMobile) 32.sp else 42.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.Black,
                             modifier = Modifier.padding(bottom = 24.dp, top = 12.dp)
@@ -324,9 +324,9 @@ fun InventoryHistoryScreen(
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             IconButton(onClick = onBack) {
-                                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(32.dp))
+                                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black, modifier = Modifier.size(24.dp))
                                             }
-                                            Text("INVENTORY HISTORY", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                            Text("INVENTORY HISTORY", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                         }
                                         DatePickerTriggerFull(
                                             startDate = startDate,
@@ -428,10 +428,10 @@ fun DatePickerTriggerFull(startDate: Long?, endDate: Long?, onClick: () -> Unit,
             Spacer(modifier = Modifier.width(8.dp))
             val df = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
             val dateText = if (startDate != null && endDate != null) "${df.format(Date(startDate))} - ${df.format(Date(endDate))}" else "Select Date Range"
-            Text(text = dateText, color = Color.Black, fontSize = 16.sp, fontFamily = InterBold)
+            Text(text = dateText, color = Color.Black, fontSize = 12.sp, fontFamily = InterBold)
             if (startDate != null) {
                 Spacer(modifier = Modifier.width(8.dp))
-                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.Gray, modifier = Modifier.size(20.dp).clickable { onClear() })
+                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.Gray, modifier = Modifier.size(16.dp).clickable { onClear() })
             }
         }
     }
@@ -458,7 +458,7 @@ fun SortableHistoryHeader(
             label,
             fontWeight = FontWeight.Bold,
             color = Color.Black,
-            fontSize = if (isMobile) { 14.sp } else 16.sp,
+            fontSize = 14.sp,
             fontFamily = InterBold,
             textAlign = TextAlign.Center
         )
@@ -512,7 +512,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = f
             modifier = Modifier.weight(1.5f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = if (isMobile) 13.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -523,7 +523,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = f
             textAlign = TextAlign.Center,
             color = typeColor,
             fontWeight = FontWeight.Bold,
-            fontSize = if (isMobile) 13.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular,
         )
         Text(
@@ -531,7 +531,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = f
             modifier = Modifier.weight(0.8f),
             textAlign = TextAlign.Center,
             color = if (movement.quantity < 0 || movement.movementType == "sale" || movement.movementType.lowercase() == "waste") Color.Red else Color.Black,
-            fontSize = if (isMobile) 13.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular,
         )
         if (!isMobile) {
@@ -540,7 +540,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = f
                 modifier = Modifier.weight(1.5f),
                 textAlign = TextAlign.Center,
                 color = Color.Black,
-                fontSize = 16.sp,
+                fontSize = 12.sp,
                 fontFamily = DMSansRegular,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -551,7 +551,7 @@ fun InventoryHistoryItem(item: MovementWithIngredientName, isMobile: Boolean = f
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
             color = Color.Black,
-            fontSize = if (isMobile) 13.sp else 16.sp,
+            fontSize = 12.sp,
             fontFamily = DMSansRegular,
         )
     }
@@ -611,10 +611,10 @@ fun NavigationItem(
                 painter = painterResource(id = icon),
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(20.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
@@ -654,7 +654,7 @@ fun Header(
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     style = TextStyle(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -673,7 +673,7 @@ fun Header(
                     fontFamily = DMSansBold,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 24.sp
+                    fontSize = 20.sp
                 )
             }
         }

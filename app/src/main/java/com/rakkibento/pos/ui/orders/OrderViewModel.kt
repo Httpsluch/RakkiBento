@@ -200,6 +200,7 @@ class OrderViewModel(
 
                         inventoryMovementDao.insertOrUpdate(movement.copy(
                             movementType = "VOID_RESTOCK",
+                            quantity = 0.0,
                             reason = "RESTORED: Order #${sale.orderNumber} cancelled (Not Prepared). Reason: $reason",
                             lastUpdated = now,
                             lastSynced = null

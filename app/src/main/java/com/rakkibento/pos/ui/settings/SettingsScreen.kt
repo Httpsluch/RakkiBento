@@ -252,7 +252,7 @@ fun SettingsScreen(
                     ) {
                         if (!isMobile) {
                             Sidebar(
-                                modifier = Modifier.width(if (isCompact) 200.dp else 250.dp),
+                                modifier = Modifier.width(200.dp),
                                 onNavigateToSettings = onNavigateToSettings,
                                 onNavigateToMenu = onNavigateToMenu,
                                 onNavigateToInventory = onNavigateToInventory,
@@ -270,7 +270,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "SETTINGS",
-                                fontSize = if (isMobile) 32.sp else 50.sp,
+                                fontSize = if (isMobile) 32.sp else 42.sp,
                                 fontFamily = InterBold,
                                 fontWeight = FontWeight.Black,
                                 color = Color.Black,
@@ -286,13 +286,13 @@ fun SettingsScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(if (isMobile) 16.dp else 24.dp)
+                                        .padding(if (isMobile) 16.dp else 20.dp)
                                         .verticalScroll(rememberScrollState())
                                 ) {
                                     // Sync Section
                                     Text(
                                         text = "Cloud Synchronization",
-                                        fontSize = if (isMobile) 20.sp else 24.sp,
+                                        fontSize = 20.sp,
                                         fontFamily = InterBold,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.Black
@@ -302,7 +302,7 @@ fun SettingsScreen(
                                         text = "Sync your local data with Firebase Firestore to keep multiple devices updated.",
                                         color = Color.Gray,
                                         fontFamily = InterRegular,
-                                        fontSize = if (isMobile) 14.sp else 18.sp
+                                        fontSize = 14.sp
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -328,7 +328,7 @@ fun SettingsScreen(
                                     // Printer Section
                                     Text(
                                         text = "Printer Configuration",
-                                        fontSize = if (isMobile) 20.sp else 24.sp,
+                                        fontSize = 20.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.Black,
                                         fontFamily = InterBold
@@ -338,7 +338,7 @@ fun SettingsScreen(
                                         text = "Configure your Bluetooth thermal printer and paper size.",
                                         color = Color.Gray,
                                         fontFamily = InterRegular,
-                                        fontSize = if (isMobile) 14.sp else 18.sp
+                                        fontSize = 14.sp
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -381,7 +381,7 @@ fun SettingsScreen(
                                         // Online Backup Section
                                         Text(
                                             text = "Online Backup",
-                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black,
                                             fontFamily = InterBold
@@ -391,7 +391,7 @@ fun SettingsScreen(
                                             text = "Secure your sales reports by automatically backing them up to Google Drive.",
                                             color = Color.Gray,
                                             fontFamily = InterRegular,
-                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                            fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.height(16.dp))
 
@@ -426,7 +426,7 @@ fun SettingsScreen(
                                         // PIN Section
                                         Text(
                                             text = "Security",
-                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black,
                                             fontFamily = InterBold
@@ -436,7 +436,7 @@ fun SettingsScreen(
                                             text = "Manage your security PIN for sensitive operations like order cancellation.",
                                             color = Color.Gray,
                                             fontFamily = InterRegular,
-                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                            fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.height(16.dp))
 
@@ -467,7 +467,7 @@ fun SettingsScreen(
 
                                         Text(
                                             text = "Account Management",
-                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black,
                                             fontFamily = InterBold
@@ -477,7 +477,7 @@ fun SettingsScreen(
                                             text = "Create and manage employee accounts, roles, and access permissions.",
                                             color = Color.Gray,
                                             fontFamily = InterRegular,
-                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                            fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.height(16.dp))
 
@@ -505,7 +505,7 @@ fun SettingsScreen(
 
                                         Text(
                                             text = "Audit Logs",
-                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black,
                                             fontFamily = InterBold
@@ -515,7 +515,7 @@ fun SettingsScreen(
                                             text = "Track all system activities, changes, and user actions for security auditing.",
                                             color = Color.Gray,
                                             fontFamily = InterRegular,
-                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                            fontSize = 14.sp
                                         )
 
                                         if (userIsAdmin) {
@@ -558,7 +558,7 @@ fun SettingsScreen(
 
                                         Text(
                                             text = "Database Management",
-                                            fontSize = if (isMobile) 20.sp else 24.sp,
+                                            fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.Black,
                                             fontFamily = InterBold
@@ -568,7 +568,7 @@ fun SettingsScreen(
                                             text = "Perform database operations like exporting data local storage.",
                                             color = Color.Gray,
                                             fontFamily = InterRegular,
-                                            fontSize = if (isMobile) 14.sp else 18.sp
+                                            fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.height(16.dp))
 
@@ -604,7 +604,7 @@ fun SettingsScreen(
                                         Text(
                                             "Log out",
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = if (isMobile) 16.sp else 18.sp,
+                                            fontSize = 16.sp,
                                             color = Color.White,
                                             fontFamily = InterBold
                                         )
@@ -1333,7 +1333,7 @@ fun ResponsiveSettingsCard(
                         title,
                         fontWeight = FontWeight.Bold,
                         fontFamily = InterBold,
-                        fontSize = 16.sp,
+                        fontSize = 14.sp,
                         color = Color.Black
                     )
 
@@ -1358,14 +1358,14 @@ fun ResponsiveSettingsCard(
                     if (statusText != null) {
                         Text(
                             text = statusText,
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             color = statusColor,
                             fontFamily = InterRegular
                         )
                     } else {
                         Text(
                             text = description,
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             color = Color.Gray,
                             fontFamily = InterRegular
                         )
@@ -1397,7 +1397,7 @@ fun ResponsiveSettingsCard(
                                         "Change Account",
                                         color = Color.White,
                                         fontFamily = InterBold,
-                                        fontSize = 16.sp)
+                                        fontSize = 12.sp)
                                 }
                             }
 
@@ -1411,7 +1411,7 @@ fun ResponsiveSettingsCard(
                                     "Disconnect",
                                     color = Color.Black,
                                     fontFamily = InterBold,
-                                    fontSize = 16.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         } else {
@@ -1434,7 +1434,7 @@ fun ResponsiveSettingsCard(
                                         buttonText,
                                         color = Color.White,
                                         fontFamily = InterBold,
-                                        fontSize = 16.sp)
+                                        fontSize = 12.sp)
                                 }
                             }
                         }
@@ -1460,7 +1460,7 @@ fun ResponsiveSettingsCard(
                                 buttonText,
                                 color = Color.White,
                                 fontFamily = InterBold,
-                                fontSize = 16.sp
+                                fontSize = 12.sp
                             )
                         }
                     }
@@ -1524,10 +1524,10 @@ fun NavigationItem(
                 painter = painterResource(id = icon),
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(20.dp))
-            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+            Text(text = label, color = contentColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         }
     }
 }
@@ -1564,7 +1564,7 @@ fun Header(userName: String, onMenuClick: (() -> Unit)? = null) {
                     text = "RAKKI BENTO",
                     fontFamily = FredokaBold,
                     fontWeight = FontWeight.Black,
-                    fontSize = 36.sp,
+                    fontSize = 32.sp,
                     style = TextStyle(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -1583,7 +1583,7 @@ fun Header(userName: String, onMenuClick: (() -> Unit)? = null) {
                     fontFamily = DMSansBold,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF751F),
-                    fontSize = 24.sp
+                    fontSize = 20.sp
                 )
             }
         }
