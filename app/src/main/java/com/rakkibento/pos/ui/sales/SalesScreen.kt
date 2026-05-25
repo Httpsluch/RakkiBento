@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +42,9 @@ import com.rakkibento.pos.ui.theme.*
 import com.rakkibento.pos.utils.PrintSalesWorker
 import com.rakkibento.pos.utils.SalesPDFExportWorker
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.text.DecimalFormat
@@ -67,9 +70,10 @@ fun SalesScreen(
     val userIsAdmin = userRole.equals("admin", ignoreCase = true)
     val context = LocalContext.current
     
-    // Automatically reset selection to Total Sales when entering screen
+    // Automatically reset selection to Total Sales and Today's Date when entering screen
     LaunchedEffect(Unit) {
         viewModel.resetSelection()
+        viewModel.selectDate(LocalDate.now())
     }
 
     var showDatePicker by remember { mutableStateOf(false) }
@@ -78,14 +82,14 @@ fun SalesScreen(
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = uiState.selectedDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            initialSelectedDateMillis = uiState.selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let {
-                        val date = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+                        val date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
                         viewModel.selectDate(date)
                     }
                     showDatePicker = false

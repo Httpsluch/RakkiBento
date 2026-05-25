@@ -36,7 +36,8 @@ data class OrderUiState(
     val orders: List<OrderDetails> = emptyList(),
     val isLoading: Boolean = false,
     val filterStatus: String = "All", // "All", "preparing", "completed", "canceled"
-    val managerPin: String? = null
+    val managerPin: String? = null,
+    val selectedDate: Long = System.currentTimeMillis()
 )
 
 class OrderViewModel(
@@ -54,10 +55,13 @@ class OrderViewModel(
     private val sharedPrefs: SharedPreferences
 ) : ViewModel() {
 
-    val statuses = listOf("All", "preparing", "completed", "canceled")
+    val statuses = listOf("All", "preparing", "completed", "canceled", "voided")
 
     private val _filterStatus = MutableStateFlow("All")
     val filterStatus: StateFlow<String> = _filterStatus.asStateFlow()
+
+    private val _selectedDate = MutableStateFlow(System.currentTimeMillis())
+    val selectedDate: StateFlow<Long> = _selectedDate.asStateFlow()
 
     private val _managerPin = MutableStateFlow(sharedPrefs.getString("manager_pin", null))
     val managerPin: StateFlow<String?> = _managerPin.asStateFlow()
@@ -80,10 +84,12 @@ class OrderViewModel(
     val uiState: StateFlow<OrderUiState> = combine(
         saleDao.getAllSales(),
         _filterStatus,
-        _managerPin
-    ) { allSales, filter, pin ->
-        val startOfToday = withContext(Dispatchers.Default) {
+        _managerPin,
+        _selectedDate
+    ) { allSales, filter, pin, dateMillis ->
+        val startOfSelectedDay = withContext(Dispatchers.Default) {
             Calendar.getInstance().apply {
+                timeInMillis = dateMillis
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)
@@ -91,10 +97,20 @@ class OrderViewModel(
             }.timeInMillis
         }
 
+        val endOfSelectedDay = withContext(Dispatchers.Default) {
+            Calendar.getInstance().apply {
+                timeInMillis = dateMillis
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+        }
+
         val dbFilter = if (filter == "preparing") "processing" else filter
         
         val filteredSales = allSales.filter { 
-            it.createdAt >= startOfToday && (filter == "All" || it.fulfillmentStatus == dbFilter)
+            it.createdAt in startOfSelectedDay..endOfSelectedDay && (filter == "All" || it.fulfillmentStatus == dbFilter)
         }
 
         val details = filteredSales.map { sale ->
@@ -117,7 +133,7 @@ class OrderViewModel(
             }
             OrderDetails(sale, itemDetailsList)
         }
-        OrderUiState(orders = details, filterStatus = filter, managerPin = pin)
+        OrderUiState(orders = details, filterStatus = filter, managerPin = pin, selectedDate = dateMillis)
     }
     .flowOn(Dispatchers.Default)
     .stateIn(
@@ -128,6 +144,10 @@ class OrderViewModel(
 
     fun setFilterStatus(status: String) {
         _filterStatus.value = status
+    }
+
+    fun setSelectedDate(dateMillis: Long) {
+        _selectedDate.value = dateMillis
     }
 
     suspend fun verifyManagerPassword(password: String): Boolean = withContext(Dispatchers.Default) {
@@ -195,8 +215,9 @@ class OrderViewModel(
                         ingredientDao.updateStock(movement.ingredientId, -movement.quantity, now)
 
                         inventoryMovementDao.insertOrUpdate(movement.copy(
+                            movementId = FirebaseUUIDGenerator.generateFirestoreId(), // Create new movement record for traceability
                             movementType = "VOID_RESTOCK",
-                            quantity = 0.0,
+                            quantity = -movement.quantity, // Positive amount to add back
                             reason = "RESTORED: Order #${sale.orderNumber} cancelled (Not Prepared). Reason: $reason",
                             lastUpdated = now,
                             lastSynced = null
@@ -206,7 +227,9 @@ class OrderViewModel(
                     // Update movements from 'sale' to 'WASTE'
                     saleMovements.forEach { movement ->
                         inventoryMovementDao.insertOrUpdate(movement.copy(
+                            movementId = FirebaseUUIDGenerator.generateFirestoreId(),
                             movementType = "WASTE",
+                            quantity = movement.quantity, // Keep it negative as it remains a deduction
                             reason = "WASTE: Order #${sale.orderNumber} cancelled (Already Prepared). Reason: $reason",
                             lastUpdated = now,
                             lastSynced = null
@@ -219,6 +242,61 @@ class OrderViewModel(
                     userId = sale.userId,
                     action = "CANCEL_ORDER",
                     description = "Cancelled order #${sale.orderNumber}. Reason: $reason. Prepared: $hasBeenPrepared",
+                    relatedTable = "sales",
+                    relatedId = saleId,
+                    lastUpdated = now
+                ))
+            }
+        }
+    }
+
+    fun voidOrder(saleId: String, reason: String, hasBeenPrepared: Boolean) {
+        viewModelScope.launch {
+            val sale = saleDao.getSaleById(saleId) ?: return@launch
+            val now = System.currentTimeMillis()
+
+            appDatabase.withTransaction {
+                saleDao.updateSale(sale.copy(
+                    fulfillmentStatus = "voided",
+                    status = "voided",
+                    cancelReason = reason,
+                    finishedAt = now,
+                    lastUpdated = now,
+                    lastSynced = null
+                ))
+
+                val saleMovements = inventoryMovementDao.getMovementsByReferenceAndType(saleId, "sale")
+
+                if (!hasBeenPrepared) {
+                    saleMovements.forEach { movement ->
+                        ingredientDao.updateStock(movement.ingredientId, -movement.quantity, now)
+                        inventoryMovementDao.insertOrUpdate(movement.copy(
+                            movementId = FirebaseUUIDGenerator.generateFirestoreId(),
+                            movementType = "VOID_RESTOCK",
+                            quantity = -movement.quantity,
+                            reason = "RESTORED: Order #${sale.orderNumber} voided (Not Prepared/Served). Reason: $reason",
+                            lastUpdated = now,
+                            lastSynced = null
+                        ))
+                    }
+                } else {
+                    saleMovements.forEach { movement ->
+                        inventoryMovementDao.insertOrUpdate(movement.copy(
+                            movementId = FirebaseUUIDGenerator.generateFirestoreId(),
+                            movementType = "WASTE",
+                            quantity = movement.quantity,
+                            reason = "WASTE: Order #${sale.orderNumber} voided (Already Prepared/Served). Reason: $reason",
+                            lastUpdated = now,
+                            lastSynced = null
+                        ))
+                    }
+                }
+                
+                auditLogDao.insertOrUpdate(AuditLogEntity(
+                    logId = FirebaseUUIDGenerator.generateFirestoreId(),
+                    userId = sale.userId,
+                    action = "VOID_ORDER",
+                    description = "Voided completed order #${sale.orderNumber}. Reason: $reason. Prepared/Served: $hasBeenPrepared",
                     relatedTable = "sales",
                     relatedId = saleId,
                     lastUpdated = now

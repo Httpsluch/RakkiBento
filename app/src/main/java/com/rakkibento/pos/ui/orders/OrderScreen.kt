@@ -2,6 +2,7 @@ package com.rakkibento.pos.ui.orders
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -35,9 +36,11 @@ import com.rakkibento.pos.R
 import com.rakkibento.pos.ui.add_order.PaymentMethod
 import com.rakkibento.pos.ui.theme.*
 import kotlinx.coroutines.launch
+import org.bouncycastle.math.raw.Mod
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrderScreen(
     userName: String,
@@ -57,6 +60,7 @@ fun OrderScreen(
 
     LaunchedEffect(Unit) {
         viewModel.setFilterStatus("All")
+        viewModel.setSelectedDate(System.currentTimeMillis())
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -144,14 +148,104 @@ fun OrderScreen(
                             .background(Color(0xFFf3f4f0))
                             .padding(horizontal = if (isMobile) 16.dp else 24.dp)
                     ) {
-                        Text(
-                            text = "ORDERS",
-                            fontSize = if (isMobile) 32.sp else 42.sp,
-                            fontFamily = InterBold,
-                            fontWeight = FontWeight.Black,
-                            color = Color.Black,
-                            modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ){
+                            Text(
+                                text = "ORDERS",
+                                fontSize = if (isMobile) 32.sp else 42.sp,
+                                fontFamily = InterBold,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                modifier = Modifier.padding(bottom = 8.dp, top = 12.dp)
+                            )
+
+                            var showDatePicker by remember { mutableStateOf(false) }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .background(Color(0xFFF5F5F5), RoundedCornerShape(8.dp))
+                                    .border(1.dp, Color(0xFFFF751F), RoundedCornerShape(8.dp))
+                                    .clickable { showDatePicker = true }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = "Select Date",
+                                    tint = Color(0xFFFF751F),
+                                    modifier = Modifier.size(if (isMobile) 20.dp else 24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(uiState.selectedDate)),
+                                    fontSize = if (isMobile) 14.sp else 18.sp,
+                                    fontFamily = InterBold,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                            }
+
+                            if (showDatePicker) {
+                                val datePickerState = rememberDatePickerState(
+                                    initialSelectedDateMillis = uiState.selectedDate
+                                )
+                                DatePickerDialog(
+                                    onDismissRequest = { showDatePicker = false },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            datePickerState.selectedDateMillis?.let {
+                                                viewModel.setSelectedDate(it)
+                                            }
+                                            showDatePicker = false
+                                        }) {
+                                            Text("OK")
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showDatePicker = false }) {
+                                            Text("Cancel")
+                                        }
+                                    }
+                                ) {
+                                    DatePicker(
+                                        state = datePickerState,
+                                        colors = DatePickerDefaults.colors(
+                                            containerColor = Color.White,
+                                            titleContentColor = Color.Black,
+                                            headlineContentColor = Color.Black,
+                                            weekdayContentColor = Color.Black,
+                                            subheadContentColor = Color.Black,
+                                            navigationContentColor = Color.Black,
+                                            selectedDayContainerColor = Color(0xFFFF751F),
+                                            selectedDayContentColor = Color.White,
+                                            dayContentColor = Color.Black,
+                                            todayContentColor = Color(0xFFFF751F),
+                                            todayDateBorderColor = Color(0xFFFF751F),
+                                            dayInSelectionRangeContainerColor = Color(0xFFFF751F).copy(alpha = 0.1f),
+                                            dayInSelectionRangeContentColor = Color(0xFFFF751F),
+                                            dateTextFieldColors = TextFieldDefaults.colors(
+                                                focusedTextColor = Color.Black,
+                                                unfocusedTextColor = Color.Black,
+                                                focusedContainerColor = Color.White,
+                                                unfocusedContainerColor = Color.White,
+                                                cursorColor = Color.Black,
+                                                focusedLabelColor = Color.Black,
+                                                unfocusedLabelColor = Color.Black,
+                                                errorContainerColor = Color.White,
+                                                errorTextColor = Color.Black,
+                                                errorIndicatorColor = Color.Black,
+                                                errorLabelColor = Color.Black,
+                                                focusedIndicatorColor = Color.Black,
+                                                unfocusedIndicatorColor = Color.LightGray
+                                            )
+                                        )
+                                    )
+                                }
+                            }
+                        }
 
                         Row(
                             modifier = Modifier
@@ -254,12 +348,30 @@ fun OrderScreen(
                                 }
 
                                 if (uiState.orders.isEmpty()) {
+                                    val isToday = remember(uiState.selectedDate) {
+                                        val today = Calendar.getInstance().apply {
+                                            set(Calendar.HOUR_OF_DAY, 0)
+                                            set(Calendar.MINUTE, 0)
+                                            set(Calendar.SECOND, 0)
+                                            set(Calendar.MILLISECOND, 0)
+                                        }.timeInMillis
+                                        val selected = Calendar.getInstance().apply {
+                                            timeInMillis = uiState.selectedDate
+                                            set(Calendar.HOUR_OF_DAY, 0)
+                                            set(Calendar.MINUTE, 0)
+                                            set(Calendar.SECOND, 0)
+                                            set(Calendar.MILLISECOND, 0)
+                                        }.timeInMillis
+                                        today == selected
+                                    }
+                                    val emptyMessage = if (isToday) "No current orders today" else "No orders for this date"
+
                                     Box(
                                         modifier = Modifier.fillMaxSize(),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "No current orders today",
+                                            text = emptyMessage,
                                             color = Color.Gray,
                                             fontSize = 18.sp,
                                             fontWeight = FontWeight.Medium
@@ -302,13 +414,17 @@ fun OrderScreen(
                     viewModel.cancelOrder(saleId, reason, prepared)
                     selectedOrder = null
                 },
+                onVoid = { saleId, reason, prepared ->
+                    viewModel.voidOrder(saleId, reason, prepared)
+                    selectedOrder = null
+                },
                 isMobileScreen = isMobile
             )
         }
     }
 }
 
-enum class DialogState { SUMMARY, COMPLETE, CANCEL }
+enum class DialogState { SUMMARY, COMPLETE, CANCEL, VOID }
 
 @Composable
 fun OrderDetailsDialog(
@@ -318,6 +434,7 @@ fun OrderDetailsDialog(
     onDismiss: () -> Unit,
     onComplete: (String, String?) -> Unit,
     onCancel: (String, String, Boolean) -> Unit,
+    onVoid: (String, String, Boolean) -> Unit,
     isMobileScreen: Boolean
 ) {
     var dialogState by remember { mutableStateOf(DialogState.SUMMARY) }
@@ -537,6 +654,35 @@ fun OrderDetailsDialog(
                                             )
                                         }
                                     }
+                                } else if (order.sale.fulfillmentStatus.lowercase() == "completed"){
+                                    Button(
+                                        onClick = { dialogState = DialogState.VOID },
+                                        modifier = if (isMobileScreen) Modifier.weight(0.8f).height(45.dp) else Modifier.weight(1.2f).height(45.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFE21A22),
+                                            disabledContainerColor = Color(0xFFD9D9D9),
+                                            disabledContentColor = Color(0xFF555555),
+                                        ),
+                                        shape = RoundedCornerShape(25.dp),
+                                        enabled = true
+                                    ) {
+                                        if (isMobileScreen) {
+                                            Icon(
+                                                Icons.Default.Block,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                "Void",
+                                                fontFamily = InterBold,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 18.sp,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -553,11 +699,22 @@ fun OrderDetailsDialog(
             )
         }
         DialogState.CANCEL -> {
-            CancelOrderDialog(
+            VoidCancelOrderDialog(
+                title = "Cancel Order",
                 managerPin = managerPin,
                 onVerifyPassword = onVerifyPassword,
                 onDismiss = { dialogState = DialogState.SUMMARY },
                 onConfirm = { reason, prepared -> onCancel(order.sale.saleId, reason, prepared) },
+                isMobileScreen = isMobileScreen
+            )
+        }
+        DialogState.VOID -> {
+            VoidCancelOrderDialog(
+                title = "Void Order",
+                managerPin = managerPin,
+                onVerifyPassword = onVerifyPassword,
+                onDismiss = { dialogState = DialogState.SUMMARY },
+                onConfirm = { reason, prepared -> onVoid(order.sale.saleId, reason, prepared) },
                 isMobileScreen = isMobileScreen
             )
         }
@@ -785,7 +942,8 @@ fun CompleteOrderDialog(
 }
 
 @Composable
-fun CancelOrderDialog(
+fun VoidCancelOrderDialog(
+    title: String,
     managerPin: String?,
     onVerifyPassword: suspend (String) -> Boolean,
     onDismiss: () -> Unit,
@@ -815,7 +973,7 @@ fun CancelOrderDialog(
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
-                        "Cancel Order",
+                        title,
                         fontWeight = FontWeight.Bold,
                         fontFamily = InterBold,
                         fontSize = if (isMobileScreen) 18.sp else 24.sp,
@@ -863,7 +1021,7 @@ fun CancelOrderDialog(
                             ) {
                                 if (authInput.isEmpty()) {
                                     Text(
-                                        if (managerPin != null) "****" else "Enter password",
+                                        (if (managerPin != null) "****" else "Enter password"),
                                         color = Color.Gray
                                     )
                                 }
@@ -1048,7 +1206,7 @@ fun CancelOrderDialog(
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Cancel", fontWeight = FontWeight.Bold, fontSize = if (isMobileScreen) 12.sp else 18.sp)
+                                Text(if (title.contains("Void")) "Void" else "Cancel", fontWeight = FontWeight.Bold, fontSize = if (isMobileScreen) 12.sp else 18.sp)
                             }
                         }
                     }
@@ -1071,6 +1229,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
         "completed" -> "COMPLETED" to Color(0xFF4CAF50)
         "processing" -> "PREPARING" to Color(0xFFFFC107)
         "canceled" -> "CANCELED" to Color(0xFFF44336)
+        "voided" -> "VOIDED" to Color(0xFFF44336)
         else -> order.sale.fulfillmentStatus.uppercase() to Color.Gray
     }
 
@@ -1120,7 +1279,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                 overflow = TextOverflow.Ellipsis
             )
 
-            if (filterStatus == "canceled" && !order.sale.cancelReason.isNullOrBlank()) {
+            if ((filterStatus == "canceled" || filterStatus == "voided") && !order.sale.cancelReason.isNullOrBlank()) {
                 Text(
                     text = "Reason: ${order.sale.cancelReason}",
                     color = Color.Red,
@@ -1183,7 +1342,7 @@ fun OrderRow(order: OrderDetails, filterStatus: String, isMobile: Boolean, onCli
                 )
             }
 
-            if (filterStatus == "canceled") {
+            if (filterStatus == "canceled" || filterStatus == "voided") {
                 Text(
                     text = order.sale.cancelReason ?: "---",
                     modifier = Modifier.weight(1.5f),

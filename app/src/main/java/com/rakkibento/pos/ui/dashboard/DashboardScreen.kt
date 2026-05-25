@@ -263,6 +263,7 @@ fun DashboardScreen(
                     viewModel.cancelOrder(saleId, reason, prepared)
                     selectedOrder = null
                 },
+                onVoid = { _, _, _ -> },
                 isMobileScreen = isMobile
             )
         }

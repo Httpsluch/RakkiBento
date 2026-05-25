@@ -109,7 +109,7 @@ class AddOrderViewModel(
         sharedPrefs.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
     }
 
-    private fun loadNextOrderNumber() {
+    fun loadNextOrderNumber() {
         viewModelScope.launch {
             val calendar = Calendar.getInstance()
             calendar.set(Calendar.HOUR_OF_DAY, 0)
@@ -477,10 +477,27 @@ class AddOrderViewModel(
                         if (!saleDao.isSaleIdTaken(saleId)) break
                     }
 
+                    // Recalculate order number inside transaction to ensure it's correct for the current day
+                    val calendar = Calendar.getInstance()
+                    calendar.set(Calendar.HOUR_OF_DAY, 0)
+                    calendar.set(Calendar.MINUTE, 0)
+                    calendar.set(Calendar.SECOND, 0)
+                    calendar.set(Calendar.MILLISECOND, 0)
+                    val startOfDay = calendar.timeInMillis
+
+                    calendar.set(Calendar.HOUR_OF_DAY, 23)
+                    calendar.set(Calendar.MINUTE, 59)
+                    calendar.set(Calendar.SECOND, 59)
+                    calendar.set(Calendar.MILLISECOND, 999)
+                    val endOfDay = calendar.timeInMillis
+
+                    val count = saleDao.getSalesCountForDay(startOfDay, endOfDay)
+                    val actualOrderNumber = count + 1
+
                     val sale = SaleEntity(
                         saleId = saleId,
                         receiptNo = "REC-${System.currentTimeMillis()}",
-                        orderNumber = state.nextOrderNumber,
+                        orderNumber = actualOrderNumber,
                         totalAmount = total,
                         paymentMethod = paymentMethod.name.lowercase(),
                         serviceType = state.serviceType.name.lowercase(),
@@ -625,7 +642,7 @@ class AddOrderViewModel(
                         logId = FirebaseUUIDGenerator.generateFirestoreId(),
                         userId = userId,
                         action = "CREATE_ORDER",
-                        description = "Created order #${state.nextOrderNumber} with total PHP ${String.format("%.2f", total)}",
+                        description = "Created order #$actualOrderNumber with total PHP ${String.format("%.2f", total)}",
                         relatedTable = "sales",
                         relatedId = saleId,
                         lastUpdated = now

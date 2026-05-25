@@ -250,6 +250,7 @@ class SettingsViewModel(
 
             val authorizationRequest = AuthorizationRequest.builder()
                 .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_FILE)))
+                // Note: Not setting account manually to avoid reauth issues on some devices
                 .build()
 
             try {
@@ -346,14 +347,14 @@ class SettingsViewModel(
 
             _driveConnectionState.value = DriveConnectionState.Loading
 
-            val account = try {
+            val accountData = try {
                 GoogleSignIn.getSignedInAccountFromIntent(data).await()
             } catch (e: Exception) {
                 _driveConnectionState.value = DriveConnectionState.Error("Account selection failed: ${e.message}")
                 return@launch
             }
 
-            val email = account.email
+            val email = accountData.email
             if (email == null) {
                 _driveConnectionState.value = DriveConnectionState.Error("Could not retrieve account email.")
                 return@launch

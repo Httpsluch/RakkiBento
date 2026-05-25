@@ -327,7 +327,11 @@ class SalesViewModel(
     fun selectDate(date: LocalDate) { _selectedDate.value = date }
     fun selectSummaryType(type: SalesSummaryType) { _selectedSummaryType.value = type; _categoryFilter.value = null}// Reset filter when switching tabs
     fun setCategoryFilter(category: String?) { _categoryFilter.value = category }
-    fun resetSelection() { _selectedSummaryType.value = SalesSummaryType.TOTAL_SALES; _categoryFilter.value = null}
+    fun resetSelection() { 
+        _selectedSummaryType.value = SalesSummaryType.TOTAL_SALES
+        _categoryFilter.value = null
+        _selectedDate.value = LocalDate.now()
+    }
 }
 
 private fun <T> Iterable<T>.averageOf(selector: (T) -> Double): Double {
